@@ -21,4 +21,4 @@ eslint 10.14.0 asks for `cross-spawn ^7.0.6`, so a newer eslint is not needed: a
 
 ## Not done
 
-- Nothing yet runs the audit before a release; ADR 0095 adds it to CI.
+- Nothing yet runs the audit before a release; a follow-up pull request adds it to CI.

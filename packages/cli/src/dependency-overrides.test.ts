@@ -18,7 +18,7 @@ function atLeast(version: string, min: [number, number, number]): boolean {
 describe('dependency overrides', () => {
   it('pnpm-workspace.yaml overrides cross-spawn to ^7.1.2', async () => {
     const workspace = await readFile(path.join(REPO, 'pnpm-workspace.yaml'), 'utf8');
-    expect(workspace).toMatch(/\noverrides:\n(?: {2}.+\n)* {2}cross-spawn: '?\^7\.1\.2'?\n/);
+    expect(workspace).toMatch(/\noverrides:\n(?: {2}.+\n)* {2}cross-spawn: (['"]?)\^7\.1\.2\1\n/);
   });
 
   it('pnpm-lock.yaml resolves every cross-spawn to 7.1.2 or later', async () => {

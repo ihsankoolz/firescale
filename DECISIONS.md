@@ -11,6 +11,9 @@ The release run for `v0.6.0-rc.1` (47316559345) failed at its audit: cross-spawn
 - `pnpm-workspace.yaml`: `overrides: { cross-spawn: ^7.1.2 }`. The lockfile now resolves cross-spawn 7.1.2 only. eslint 10.14.0 asks for `^7.0.6`, so the override stays inside its range.
 - **Failing test first:** `dependency-overrides.test.ts`, both cases seen failing on `main` (no override; `cross-spawn 7.0.6`).
 - `pnpm audit --audit-level high`: exit 1 on `main`, exit 0 on the branch (2 moderate remain, below the threshold).
+- **From the fresh review, fixed:** the override regex in the test now requires matching quotes; the ADR no longer names an ADR not yet merged. No finding was newly broken.
+
+**Pull request 2 (next): the audit in CI.**
 
 ## 0.6.0-rc.1 — the release run of 2026-11-27
 
