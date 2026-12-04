@@ -2,6 +2,16 @@
 
 A running log, newest milestone first. For each milestone: what was built, decisions made on your behalf (with the ADR), known limits, and what needs your decision. Anything you could reasonably disagree with is under "Needs your decision".
 
+## 0.6.0-rc.2 — the release run of 2026-12-04
+
+The release run for `v0.6.0-rc.1` (47316559345) failed at its audit: cross-spawn 7.0.6 through eslint, GHSA-ghv9-86vm-4v8m (critical) and GHSA-m6qr-m48x-3xhh (high), patched in 7.1.0. Nothing was published. The owner asked for the fix, the same audit in CI, and the version 0.6.0-rc.2. The owner's prompt overrides "do not change the version" for this run. No tag is pushed: the owner tags.
+
+**Pull request 1: a pnpm override for cross-spawn (ADR 0094)**
+
+- `pnpm-workspace.yaml`: `overrides: { cross-spawn: ^7.1.2 }`. The lockfile now resolves cross-spawn 7.1.2 only. eslint 10.14.0 asks for `^7.0.6`, so the override stays inside its range.
+- **Failing test first:** `dependency-overrides.test.ts`, both cases seen failing on `main` (no override; `cross-spawn 7.0.6`).
+- `pnpm audit --audit-level high`: exit 1 on `main`, exit 0 on the branch (2 moderate remain, below the threshold).
+
 ## 0.6.0-rc.1 — the release run of 2026-11-27
 
 The owner asked for 0.6.0-rc.1: serialise releases, then the version and the release notes. The owner's prompt overrides "do not change the version" for this run. No tag is pushed: the owner tags.
