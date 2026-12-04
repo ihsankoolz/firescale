@@ -1,6 +1,6 @@
 # 0093 — The release audit, and cargo-deny
 
-Status: accepted (2026-11-26, M40). Part of ADR 0092 (step 2 of the release pipeline). A new tool, so it has its own ADR (AGENTS.md: "Record any significant new dependency in an ADR").
+Status: accepted (2026-11-26, M40); amended by ADR 0095 (`pnpm audit` also runs in CI). Part of ADR 0092 (step 2 of the release pipeline). A new tool, so it has its own ADR (AGENTS.md: "Record any significant new dependency in an ADR").
 
 ## Context
 

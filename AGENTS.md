@@ -45,7 +45,7 @@ Keep this list accurate. Run `pnpm build` before `pnpm test`: the Vitest suite r
 - What npm serves, as a user gets it (read-only): `node scripts/verify-published.mjs <version> --tag latest`, then `node scripts/try-published.mjs latest` (init, check, verify, doctor in an empty folder)
 - Promotion and rollback (ADR 0092; only the Release workflow runs them for real): `node scripts/promote-npm.mjs record|promote|rollback ...`, tested against the stand-in npm in `packages/cli/src/release-promotion.test.ts`
 - The release scripts against the stand-in npm (never the real one): `FSCALE_NPM_COMMAND=scripts/fake-npm.mjs FSCALE_FAKE_NPM_STATE=<file>` (ADR 0092)
-- The release's audit (ADR 0093): `pnpm audit --audit-level high` and `cargo deny check` (needs cargo-deny 0.22.1: `cargo install --locked cargo-deny@0.22.1`)
+- The release's audit (ADR 0093; `pnpm audit` also runs in CI on every pull request and weekly, ADR 0095): `pnpm audit --audit-level high` and `cargo deny check` (needs cargo-deny 0.22.1: `cargo install --locked cargo-deny@0.22.1`)
 - Definition of done (from M7 on): `pnpm fscale verify`. The agent hooks in `.claude/`, `.codex/` and `.cursor/` run it when you try to stop.
 - Verify latency benchmark: `cargo build --release -p firescale-cli`, then `node bench/verify-bench.mjs`
 - Blame-aware verify and stop hook latency: `cargo build --release -p firescale-cli`, then `node bench/blame-bench.mjs`
