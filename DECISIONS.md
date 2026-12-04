@@ -13,7 +13,11 @@ The release run for `v0.6.0-rc.1` (47316559345) failed at its audit: cross-spawn
 - `pnpm audit --audit-level high`: exit 1 on `main`, exit 0 on the branch (2 moderate remain, below the threshold).
 - **From the fresh review, fixed:** the override regex in the test now requires matching quotes; the ADR no longer names an ADR not yet merged. No finding was newly broken.
 
-**Pull request 2 (next): the audit in CI.**
+**Pull request 2: the audit in CI (ADR 0095)**
+
+- `ci.yml`: a job `audit`, the release's `pnpm audit --audit-level high`, on every pull request, on a new weekly schedule (`41 1 * * 1`) and by hand. `tests` needs it, so `tests (pull request)` fails with it. The weekly run is the audit alone: `linux` and `docs` skip it; `desktop` names the nightly cron.
+- Reverses ADR 0093's "only in the release" for the pnpm audit, on the owner's request; ADR 0093's status says so.
+- **Failing test first:** `ci-audit.test.ts`, its four cases seen failing before `ci.yml` changed. One case requires the two workflows' audit commands to be equal.
 
 ## 0.6.0-rc.1 — the release run of 2026-11-27
 
