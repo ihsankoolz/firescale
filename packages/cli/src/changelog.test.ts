@@ -16,14 +16,21 @@ describe('CHANGELOG.md', () => {
     expect(heading).toBe(pre ? `${release} (pre-release ${pkg.version})` : pkg.version);
   });
 
-  it('offers to install only the version in package.json', async () => {
+  it('offers no other pre-release of this version: only the one in package.json', async () => {
     const pkg = JSON.parse(await readFile(path.join(REPO, 'package.json'), 'utf8')) as {
       version: string;
     };
     const changelog = await readFile(path.join(REPO, 'CHANGELOG.md'), 'utf8');
     const top = changelog.split(/^## /m)[1] ?? '';
-    const offered = [...top.matchAll(/firescale@(\d+\.\d+\.\d+[0-9A-Za-z.-]*)/g)].map((m) => m[1]);
-    expect(offered.length).toBeGreaterThan(0);
-    expect(new Set(offered)).toEqual(new Set([pkg.version]));
+    // Ends on a word character, so a sentence's full stop is not part of it.
+    const offered = [
+      ...top.matchAll(/firescale@(\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]*[0-9A-Za-z])?)/g),
+    ].map((m) => m[1] ?? '');
+    const [release, pre] = pkg.version.split(/-(.*)/s);
+    // A pre-release is installed by its version only, so its notes must give it.
+    if (pre) expect(offered).toContain(pkg.version);
+    // An older release may be named for comparison; another pre-release of this one may not.
+    const siblings = offered.filter((v) => v.startsWith(`${release ?? ''}-`));
+    expect(new Set(siblings)).toEqual(new Set(pre ? [pkg.version] : []));
   });
 });

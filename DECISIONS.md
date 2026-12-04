@@ -25,6 +25,7 @@ The release run for `v0.6.0-rc.1` (47316559345) failed at its audit: cross-spawn
 - `node scripts/bump-version.mjs 0.6.0-rc.2` (Cargo.toml, Cargo.lock, the five package.json); `--check --tag v0.6.0-rc.2` prints `0.6.0-rc.2`. The three snapshot files that hold the version follow it; their diff is the version only.
 - `CHANGELOG.md`: the heading and the two install commands name rc.2; a paragraph says rc.1 was never published, and why. Between the `v0.6.0-rc.1` tag and this branch nothing outside tests, CI and docs changed but `pnpm-lock.yaml` and `pnpm-workspace.yaml`, and no published package depends on cross-spawn.
 - **Failing test first:** `changelog.test.ts` (the top heading names the version in `package.json`; the only `firescale@<version>` it offers is that version), both seen failing after the version change and before the CHANGELOG edit.
+- **From the fresh review, fixed:** the CHANGELOG said cross-spawn was pinned (it is overridden to `^7.1.2`); the test's second case would have failed future notes that name an older release or end a version with a full stop: it now forbids only another pre-release of the same version, and still fails on an rc.1 install command (seen). Nothing newly broken.
 - The tag `v0.6.0-rc.1` stays on GitHub, pointing at a commit whose release run failed. Deleting it is the owner's call.
 - **To release:** tag `v0.6.0-rc.2` on the merge commit, title `firescale 0.6.0-rc.2`.
 

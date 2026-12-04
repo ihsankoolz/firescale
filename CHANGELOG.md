@@ -6,7 +6,7 @@ What changes for a user in each release. The reasons are in `docs/decisions/` (A
 
 Compared with 0.5.3, the last release on npm. 0.5.4 was never released; what it held is here. A pre-release is published under the npm dist-tag `next` only: `npx firescale` keeps giving 0.5.3, `npx firescale@next` or `npx firescale@0.6.0-rc.2` gives this one.
 
-**0.6.0-rc.1 was never published.** Its release run stopped at the dependency audit, before any build: cross-spawn 7.0.6, which eslint pulls in as a development dependency, has a critical and a high advisory (GHSA-ghv9-86vm-4v8m, GHSA-m6qr-m48x-3xhh; fixed in 7.1.0). cross-spawn is not in any published package. 0.6.0-rc.2 is rc.1's content with cross-spawn pinned to 7.1.2 (ADR 0094), and the same audit now runs in CI on every pull request and weekly (ADR 0095). Nothing a user runs changed between the two.
+**0.6.0-rc.1 was never published.** Its release run stopped at the dependency audit, before any build: cross-spawn 7.0.6, which eslint pulls in as a development dependency, has a critical and a high advisory (GHSA-ghv9-86vm-4v8m, GHSA-m6qr-m48x-3xhh; fixed in 7.1.0). cross-spawn is not in any published package. 0.6.0-rc.2 is rc.1's content with cross-spawn overridden to `^7.1.2` (7.1.2 today; ADR 0094), and the same audit now runs in CI on every pull request and weekly (ADR 0095). Nothing a user runs changed between the two.
 
 ### What changes for a user
 
