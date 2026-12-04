@@ -6,7 +6,10 @@ name: CI
 #   pull request labelled `release`
 #                              also macOS and Windows, Node 24
 #   every night, on main       Linux, macOS and Windows
+#   every week, on main        the dependency audit only (ADR 0095)
 #   started by hand            all of the above, plus the benchmark and npm package jobs
+# The dependency audit also runs on every pull request, docs only or not, and
+# its result is part of `tests (pull request)` (ADR 0095).
 # So a bug that shows only on macOS or Windows is found at night or on the
 # release pull request, not on the pull request that brings it (ADR 0067).
 # A push or pull request that changes only docs runs none of the test jobs,
@@ -24,6 +27,10 @@ on:
   schedule:
     # 18:17 UTC, 02:17 in the owner's time zone (UTC+8). Runs on main.
     - cron: '17 18 * * *'
+    # 01:41 UTC on Monday, 09:41 in the owner's time zone: the dependency
+    # audit alone (ADR 0095). The jobs below check `github.event.schedule`
+    # against these two strings, so change them together.
+    - cron: '41 1 * * 1'
   workflow_dispatch:
 
 # A new push to a branch, or to a pull request, cancels the run still in
@@ -146,7 +153,7 @@ jobs:
     # has a push run for the same commit, so only pull requests from forks,
     # whose pushes do not run here, get Linux from the pull request event.
     needs: changes
-    if: ${{ !cancelled() && needs.changes.outputs.code != 'false' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository) }}
+    if: ${{ !cancelled() && needs.changes.outputs.code != 'false' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository) && github.event.schedule != '41 1 * * 1' }}
     name: ubuntu-latest / node ${{ matrix.node }}
     runs-on: ubuntu-latest
     strategy:
@@ -196,9 +203,9 @@ jobs:
     # macOS and Windows minutes cost more than Linux ones, and a Windows run
     # takes over 20 minutes, so these run only at night on main, when started
     # by hand, and on a pull request labelled `release`, on one Node version
-    # (ADR 0067).
+    # (ADR 0067). Not on the weekly audit schedule (ADR 0095).
     needs: changes
-    if: ${{ !cancelled() && needs.changes.outputs.code != 'false' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || (github.event_name == 'pull_request' && contains(github.event.pull_request.labels.*.name, 'release'))) }}
+    if: ${{ !cancelled() && needs.changes.outputs.code != 'false' && (github.event.schedule == '17 18 * * *' || github.event_name == 'workflow_dispatch' || (github.event_name == 'pull_request' && contains(github.event.pull_request.labels.*.name, 'release'))) }}
     name: ${{ matrix.os }} / node 24
     runs-on: ${{ matrix.os }}
     strategy:
@@ -260,7 +267,7 @@ jobs:
     # same check; core/no-secrets-in-source reads every file). On Linux, from
     # the push, like the linux jobs.
     needs: changes
-    if: ${{ needs.changes.outputs.code == 'false' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository) }}
+    if: ${{ needs.changes.outputs.code == 'false' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository) && github.event.schedule != '41 1 * * 1' }}
     name: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && 'docs (runs in the push run)' || 'docs only' }}
     runs-on: ubuntu-latest
     steps:
@@ -302,6 +309,33 @@ jobs:
           fi
           echo "fscale check: no violations."
 
+  audit:
+    # Known vulnerabilities in the dependencies, with exactly the command of
+    # the release's audit job (ADR 0093), so an advisory is found on a pull
+    # request or within a week, not at the tag (ADR 0095). A test checks that
+    # the two commands are the same. It fails on a high or critical advisory,
+    # and the `tests` check fails with it. Not gated on `changes`: a new
+    # advisory needs no change in this repo. cargo-deny stays in the release.
+    if: ${{ github.event_name == 'pull_request' || github.event.schedule == '41 1 * * 1' || github.event_name == 'workflow_dispatch' }}
+    name: audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      # Actions are pinned to commit SHAs. The comment is the tag the SHA belongs to.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          # Nothing is installed, so there is no store to cache.
+          package-manager-cache: false
+
+      # Reads pnpm-lock.yaml; nothing is installed.
+      - name: pnpm audit
+        run: pnpm audit --audit-level high
+
   tests:
     # The one check to require (ADR 0066). It always runs, so its name is
     # evaluated: `tests (push)` in a push run, `tests (pull request)` in a pull
@@ -310,14 +344,14 @@ jobs:
     # failure when any of its copies failed. A test job's own check cannot be
     # required: skipped, it is reported under its name unexpanded, and never
     # under the name it has when it runs.
-    needs: [changes, linux, desktop, docs]
+    needs: [changes, linux, desktop, docs, audit]
     if: ${{ !cancelled() }}
-    name: ${{ github.event_name == 'push' && 'tests (push)' || github.event_name == 'pull_request' && 'tests (pull request)' || github.event_name == 'schedule' && 'tests (nightly)' || 'tests (manual)' }}
+    name: ${{ github.event_name == 'push' && 'tests (push)' || github.event_name == 'pull_request' && 'tests (pull request)' || github.event.schedule == '41 1 * * 1' && 'tests (weekly audit)' || github.event_name == 'schedule' && 'tests (nightly)' || 'tests (manual)' }}
     runs-on: ubuntu-latest
     steps:
       - name: Every job passed or was skipped
         env:
-          RESULTS: changes ${{ needs.changes.result }}, linux ${{ needs.linux.result }}, desktop ${{ needs.desktop.result }}, docs ${{ needs.docs.result }}
+          RESULTS: changes ${{ needs.changes.result }}, linux ${{ needs.linux.result }}, desktop ${{ needs.desktop.result }}, docs ${{ needs.docs.result }}, audit ${{ needs.audit.result }}
           FAILED: ${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') }}
         run: |
           echo "$RESULTS"
