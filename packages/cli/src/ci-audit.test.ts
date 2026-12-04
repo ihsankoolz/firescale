@@ -21,13 +21,17 @@ function auditCommands(jobText: string): string[] {
   return [...jobText.matchAll(/^ +run: (pnpm audit\b.*)$/gm)].map((m) => m[1] ?? '');
 }
 
-/** The weekly cron of ci.yml: day of month `*`, one day of the week. */
-function weeklyCron(text: string): string {
-  const crons = [...text.matchAll(/^ {4}- cron: '([^']+)'$/gm)].map((m) => m[1] ?? '');
-  const weekly = crons.filter((c) => /^\d+ \d+ \* \* [0-6]$/.test(c));
-  expect(weekly, `weekly cron in ${crons.join(', ')}`).toHaveLength(1);
-  return weekly[0] ?? '';
+/** The two crons of ci.yml: the nightly one, and the weekly one (day of month `*`, one day of the week). */
+function crons(text: string): { nightly: string; weekly: string } {
+  const all = [...text.matchAll(/^ {4}- cron: '([^']+)'$/gm)].map((m) => m[1] ?? '');
+  expect(all, 'the crons of ci.yml').toHaveLength(2);
+  const weekly = all.filter((c) => /^\d+ \d+ \* \* [0-6]$/.test(c));
+  const nightly = all.filter((c) => /^\d+ \d+ \* \* \*$/.test(c));
+  expect(weekly, `weekly cron in ${all.join(', ')}`).toHaveLength(1);
+  expect(nightly, `nightly cron in ${all.join(', ')}`).toHaveLength(1);
+  return { nightly: nightly[0] ?? '', weekly: weekly[0] ?? '' };
 }
+const weeklyCron = (text: string): string => crons(text).weekly;
 
 describe('.github/workflows/ci.yml: the dependency audit', () => {
   it('runs exactly the command the release runs', async () => {
@@ -56,6 +60,8 @@ describe('.github/workflows/ci.yml: the dependency audit', () => {
     const tests = job(await workflow('ci.yml'), 'tests');
     expect(tests).toMatch(/needs: \[[^\]]*\baudit\b[^\]]*\]/);
     expect(tests).toContain('audit ${{ needs.audit.result }}');
+    const cron = weeklyCron(await workflow('ci.yml'));
+    expect(tests).toContain(`github.event.schedule == '${cron}' && 'tests (weekly audit)'`);
     expect(tests).toContain(
       "FAILED: ${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') }}",
     );
@@ -63,12 +69,12 @@ describe('.github/workflows/ci.yml: the dependency audit', () => {
 
   it('the weekly run is the audit only: no test job runs for it', async () => {
     const text = await workflow('ci.yml');
-    const cron = weeklyCron(text);
+    const { nightly, weekly } = crons(text);
     for (const name of ['linux', 'docs']) {
-      expect(job(text, name)).toContain(`github.event.schedule != '${cron}'`);
+      expect(job(text, name)).toContain(`github.event.schedule != '${weekly}'`);
     }
-    // macOS and Windows run on the nightly schedule only.
-    expect(job(text, 'desktop')).toContain("github.event.schedule == '17 18 * * *'");
+    // macOS and Windows run on the nightly schedule only: the cron in on.schedule, so the two cannot drift.
+    expect(job(text, 'desktop')).toContain(`github.event.schedule == '${nightly}'`);
     expect(job(text, 'desktop')).not.toContain("github.event_name == 'schedule'");
   });
 });

@@ -6,7 +6,7 @@ name: CI
 #   pull request labelled `release`
 #                              also macOS and Windows, Node 24
 #   every night, on main       Linux, macOS and Windows
-#   every week, on main        the dependency audit only (ADR 0095)
+#   every week, on main        the dependency audit, no test job (ADR 0095)
 #   started by hand            all of the above, plus the benchmark and npm package jobs
 # The dependency audit also runs on every pull request, docs only or not, and
 # its result is part of `tests (pull request)` (ADR 0095).
