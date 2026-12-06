@@ -12,3 +12,7 @@ minimumReleaseAgeExclude:
   - '@typescript-eslint/utils@8.72.2'
   - '@typescript-eslint/visitor-keys@8.72.2'
   - typescript-eslint@8.72.2
+# cross-spawn before 7.1.0 has GHSA-ghv9-86vm-4v8m (critical) and
+# GHSA-m6qr-m48x-3xhh (high); it comes in through eslint (ADR 0094).
+overrides:
+  cross-spawn: ^7.1.2
