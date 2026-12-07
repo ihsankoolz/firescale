@@ -412,9 +412,12 @@ mod fixed_repo {
             [
                 "git fetch --no-tags origin \"$HEAD_SHA\"",
                 "gh api --paginate \"repos/$REPO/pulls/$PR/reviews\" > \"$RUNNER_TEMP/reviews.json\"",
+                // Pinned only to a version npm has (issue #126).
                 &*format!(
-                    "npx --yes firescale@{} tamper --pr-base --approvals \"$RUNNER_TEMP/reviews.json\"",
-                    firescale_core::version()
+                    "npx --yes firescale{} tamper --pr-base --approvals \"$RUNNER_TEMP/reviews.json\"",
+                    firescale_core::npm_version()
+                        .map(|version| format!("@{version}"))
+                        .unwrap_or_default()
                 ),
             ]
         );
@@ -435,6 +438,59 @@ mod fixed_repo {
         let text = f.read(STARTER).unwrap();
         assert_eq!(text.matches("          fetch-depth: 0\n").count(), 2);
         assert!(text.contains("  cancel-in-progress: ${{ github.event_name == 'pull_request' }}\n"));
+    }
+
+    #[test]
+    fn the_tamper_guard_note_says_how_to_allow_pull_request_target_on_a_public_repo() {
+        // Issue #126: on a public repo GitHub blocks pull_request_target
+        // unless the repo's Actions policy allows it, and the run never starts.
+        let f = Fixture::new(&[], Track::All).unwrap();
+        let notes = fix(&f).notes;
+        let note = notes
+            .iter()
+            .find(|n| n.starts_with("Review .github/workflows/tamper-guard.yml"))
+            .unwrap();
+        for part in [
+            "public repository",
+            "Actions policy",
+            "Settings > Actions > Policies",
+            "repos/OWNER/REPO/actions/policies",
+            "restrict_action_events",
+            "\"allowed_events\":[\"pull_request_target\"]",
+            "\"include\":[\".github/workflows/tamper-guard.yml\"]",
+        ] {
+            assert!(note.contains(part), "{part:?} not in {note}");
+        }
+    }
+
+    #[test]
+    fn a_version_npm_has_is_pinned() {
+        let guard = super::super::workflow::tamper_workflow(Some("1.2.3-rc.4"));
+        assert!(guard.contains(
+            "      - run: npx --yes firescale@1.2.3-rc.4 tamper --pr-base --approvals \"$RUNNER_TEMP/reviews.json\"\n"
+        ));
+        assert!(super::super::workflow::firescale_wrote(&guard));
+    }
+
+    #[test]
+    fn a_build_not_installed_from_npm_never_pins_its_version() {
+        // Issue #126: a source build's version may not be on npm, and a pinned
+        // `npx --yes firescale@<version>` then fails with ETARGET. This test
+        // binary is not a package from npm.
+        let f = Fixture::new(&[], Track::All).unwrap();
+        let notes = fix(&f).notes;
+        let guard = f.read(super::super::workflow::TAMPER_PATH).unwrap();
+        assert!(!guard.contains("firescale@"), "{guard}");
+        assert!(guard.contains(
+            "      - run: npx --yes firescale tamper --pr-base --approvals \"$RUNNER_TEMP/reviews.json\"\n"
+        ));
+        assert!(
+            notes
+                .iter()
+                .any(|n| n.contains("not installed from npm")
+                    && n.contains(firescale_core::version())),
+            "{notes:?}"
+        );
     }
 
     #[test]

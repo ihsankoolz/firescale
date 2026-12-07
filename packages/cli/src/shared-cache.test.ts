@@ -1,10 +1,11 @@
-import { mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { copyFile, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { runGit } from '@firescale/sdk';
 import { fixtureSet } from '@firescale/sdk/testing';
 import { afterEach, describe, expect, it } from 'vitest';
-import { commitAll, EXIT_OK, EXIT_USAGE, runCli } from './test-helpers.js';
+import { BIN, commitAll, EXIT_OK, EXIT_USAGE, runCli } from './test-helpers.js';
 
 // Faster generated CI and a shared cache (M22, ADR 0041).
 
@@ -12,6 +13,34 @@ const fixtures = fixtureSet();
 afterEach(fixtures.cleanup);
 
 const SHARED = '.firescale/shared';
+
+const temps: string[] = [];
+afterEach(async () => {
+  await Promise.all(temps.splice(0).map((dir) => rm(dir, { recursive: true, force: true })));
+});
+
+/** The version in packages/cli/package.json, which the binary carries. */
+const VERSION = (
+  JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8')) as {
+    version: string;
+  }
+).version;
+
+/** True when `bin` lies in a `node_modules/@firescale/cli-<platform>` folder, as fscale itself tells. */
+function fromNpm(bin: string): boolean {
+  const parts = bin.split(/[\\/]/);
+  return parts.some(
+    (part, i) =>
+      part === 'node_modules' &&
+      parts[i + 1] === '@firescale' &&
+      (parts[i + 2] ?? '').startsWith('cli-'),
+  );
+}
+
+async function chmodExecutable(file: string): Promise<void> {
+  const { chmod } = await import('node:fs/promises');
+  await chmod(file, 0o755);
+}
 
 /** The jobs of a workflow, by name: each job's lines, from its header to the next job. */
 function jobs(workflow: string): Map<string, string> {
@@ -37,10 +66,11 @@ function jobs(workflow: string): Map<string, string> {
 async function initWorkflow(
   files: Record<string, string> = {},
   file = '.github/workflows/ci.yml',
+  bin = BIN,
 ): Promise<string> {
   const repo = await fixtures.create({ files, track: 'no-git' });
   expect((await runGit(repo.root, ['init', '--quiet', '--initial-branch=main'])).code).toBe(0);
-  const result = await runCli(['init', '--force', '--packs', 'core'], repo.root);
+  const result = await runCli(['init', '--force', '--packs', 'core'], repo.root, {}, { bin });
   expect(result.code, result.stdout + result.stderr).toBe(EXIT_OK);
   const text = await repo.read(file);
   if (text === null) throw new Error(`init wrote no ${file}`);
@@ -67,9 +97,33 @@ describe('the generated workflow', () => {
     expect(runs).toEqual([
       'git fetch --no-tags origin "$HEAD_SHA"',
       'gh api --paginate "repos/$REPO/pulls/$PR/reviews" > "$RUNNER_TEMP/reviews.json"',
-      expect.stringMatching(
-        /^npx --yes firescale@\d+\.\d+\.\d+\S* tamper --pr-base --approvals "\$RUNNER_TEMP\/reviews\.json"$/,
-      ),
+      // Pinned only when this fscale came from npm, so npm has its version (issue #126).
+      `npx --yes firescale${fromNpm(BIN) ? `@${VERSION}` : ''} tamper --pr-base --approvals "$RUNNER_TEMP/reviews.json"`,
+    ]);
+  });
+
+  it('pins the version of an fscale installed from npm, and of no other (issue #126)', async () => {
+    const run = (text: string) => [...text.matchAll(/- run: (npx .*)$/gm)].map((m) => m[1]);
+    // The same binary, where npm puts a platform package.
+    const dir = await mkdtemp(path.join(tmpdir(), 'fscale-npm-'));
+    temps.push(dir);
+    const name = path.basename(BIN);
+    const bin = path.join(dir, 'node_modules', '@firescale', 'cli-test-x64', 'bin', name);
+    await mkdir(path.dirname(bin), { recursive: true });
+    await copyFile(BIN, bin);
+    if (process.platform !== 'win32') await chmodExecutable(bin);
+    const pinned = await initWorkflow({}, '.github/workflows/tamper-guard.yml', bin);
+    expect(run(pinned)).toEqual([
+      `npx --yes firescale@${VERSION} tamper --pr-base --approvals "$RUNNER_TEMP/reviews.json"`,
+    ]);
+    // Anywhere else, its version may not be on npm: npm's latest, never a pin.
+    const other = path.join(dir, 'target', name);
+    await mkdir(path.dirname(other), { recursive: true });
+    await copyFile(BIN, other);
+    if (process.platform !== 'win32') await chmodExecutable(other);
+    const unpinned = await initWorkflow({}, '.github/workflows/tamper-guard.yml', other);
+    expect(run(unpinned)).toEqual([
+      'npx --yes firescale tamper --pr-base --approvals "$RUNNER_TEMP/reviews.json"',
     ]);
   });
 
