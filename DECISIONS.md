@@ -20,6 +20,7 @@ The owner asked to fix the issues filed from the playground (`../firescale-playg
 - adopt's note and `docs/ci.md` say how to allow `pull_request_target` for `tamper-guard.yml` only (Settings > Actions > Policies, or `gh api` with the JSON body), checked against GitHub's docs on 2026-12-07.
 - A version is pinned only when the binary is from npm (`node_modules/@firescale/cli-*`); otherwise `npx --yes firescale`, and the note says why.
 - **Failing tests first:** two Rust tests and one Vitest test, seen failing (the Vitest one against a build without the fix). Two tests that asserted a pin from any build now expect a pin exactly when the binary is from npm (ADR 0097, "Changed tests").
+- **From the fresh review, fixed:** a guard that differs only in its pin no longer reads as older (a source build's adoption was reported by every `check` from npm, and sync swapped the pin: newly broken, test seen failing); the note's re-pin advice; `gh api` with `{owner}/{repo}`.
 
 ## 0.6.0-rc.2 — the release run of 2026-12-04
 

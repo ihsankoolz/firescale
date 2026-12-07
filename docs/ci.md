@@ -14,7 +14,7 @@
 - **A tamper guard the pull request cannot change.** `.github/workflows/tamper-guard.yml` runs only on `pull_request_target`, so GitHub takes it from the default branch's copy: a pull request cannot edit or delete it, and no skipped job of the same name passes the check in another run. It checks out the base branch, fetches the pull request's commits as git objects, and runs `npx --yes firescale@<version> tamper --pr-base` (the version of the fscale that wrote it, when that fscale was installed from npm; a build from source writes `npx --yes firescale`, npm's latest, since its version may not be on npm: ADR 0097), which compares what merging them would change with the base branch's tip, under the tip's policy. It never checks out, installs or runs the pull request's files, has no cache and a read-only token (ADR 0045). **On a public repository, GitHub does not start `pull_request_target`** until the repository's Actions policy allows it: every pull request then shows a failed run (`startup_failure`), and a required check would block them all. Before requiring it, add a policy that allows the event for this workflow only: Settings > Actions > Policies, or
 
   ```bash
-  gh api --method POST repos/OWNER/REPO/actions/policies --input policy.json
+  gh api --method POST "repos/{owner}/{repo}/actions/policies" --input policy.json
   ```
 
   with `policy.json`:

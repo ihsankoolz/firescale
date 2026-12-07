@@ -597,6 +597,44 @@ pub(crate) fn workflow(setup: &Setup) -> String {
     text
 }
 
+/// `text` with its digest line, if any, replaced by the digest of the rest.
+#[cfg(test)]
+pub(crate) fn with_digest(text: &str) -> String {
+    let text = text.replace("\r\n", "\n");
+    let mut body: String = text
+        .lines()
+        .filter(|line| !line.starts_with(DIGEST_PREFIX))
+        .map(|line| format!("{line}\n"))
+        .collect();
+    let digest = digest_of(&body);
+    body.push_str(&format!("{DIGEST_PREFIX}{digest}\n"));
+    body
+}
+
+/// The tamper guard's text with no digest line and no pinned version, so
+/// that two guards which differ only in their pin compare equal: whether it
+/// is pinned depends on how the fscale that wrote it was installed (ADR 0097).
+fn without_pin(text: &str) -> String {
+    const PINNED: &str = "- run: npx --yes firescale@";
+    text.replace("\r\n", "\n")
+        .lines()
+        .filter(|line| !line.starts_with(DIGEST_PREFIX))
+        .map(|line| match line.find(PINNED) {
+            Some(at) => {
+                let rest = &line[at + PINNED.len()..];
+                let after = rest.find(' ').map_or("", |space| &rest[space..]);
+                format!("{}- run: npx --yes firescale{after}\n", &line[..at])
+            }
+            None => format!("{line}\n"),
+        })
+        .collect()
+}
+
+/// True when two tamper guards differ at most in their pinned version.
+pub(crate) fn same_but_pin(a: &str, b: &str) -> bool {
+    without_pin(a) == without_pin(b)
+}
+
 fn digest_of(text: &str) -> String {
     firescale_core::sharedcache::short_digest(text)
 }

@@ -319,7 +319,7 @@ fn tamper_notes(pin: Option<&str>) -> Vec<String> {
     let mut note = tamper_note();
     if pin.is_none() {
         note.push_str(&format!(
-            " It runs `npx --yes firescale`, npm's latest, not firescale@{}: this fscale was not installed from npm, so its version may not be on npm, and a pinned run would fail. To pin a version, run `npx --yes firescale@<version> sync` with one that npm has.",
+            " It runs `npx --yes firescale`, npm's latest, not firescale@{}: this fscale was not installed from npm, so its version may not be on npm, and a pinned run would fail. To pin one that npm has, write it in that `run:` line (`npx --yes firescale@<version>`); the file is then yours, and sync leaves it.",
             firescale_core::version()
         ));
     }
@@ -332,7 +332,7 @@ fn tamper_notes(pin: Option<&str>) -> Vec<String> {
 fn tamper_note() -> String {
     let path = workflow::TAMPER_PATH;
     format!(
-        "Review {path}: on pull_request_target it runs `fscale tamper --pr-base` as the default branch defines it, reading the pull request's commits without running them (ADR 0045). On a public repository GitHub does not start pull_request_target until the repository's Actions policy allows it, so the check never runs: before you require it, add a policy that allows the event for {path} only (Settings > Actions > Policies), or run `gh api --method POST repos/OWNER/REPO/actions/policies --input policy.json` with policy.json {{\"name\":\"tamper guard\",\"enforcement\":\"active\",\"conditions\":{{\"workflow_path\":{{\"include\":[\"{path}\"],\"exclude\":[]}}}},\"rules\":[{{\"type\":\"restrict_action_events\",\"parameters\":{{\"allowed_events\":[\"pull_request_target\"]}}}}]}}. Then require its tamper-guard check in branch protection, and set verify.tamper to \"enforced\", to make it block."
+        "Review {path}: on pull_request_target it runs `fscale tamper --pr-base` as the default branch defines it, reading the pull request's commits without running them (ADR 0045). On a public repository GitHub does not start pull_request_target until the repository's Actions policy allows it, so the check never runs: before you require it, add a policy that allows the event for {path} only (Settings > Actions > Policies), or run `gh api --method POST repos/{{owner}}/{{repo}}/actions/policies --input policy.json` in the repository with policy.json {{\"name\":\"tamper guard\",\"enforcement\":\"active\",\"conditions\":{{\"workflow_path\":{{\"include\":[\"{path}\"],\"exclude\":[]}}}},\"rules\":[{{\"type\":\"restrict_action_events\",\"parameters\":{{\"allowed_events\":[\"pull_request_target\"]}}}}]}}. Then require its tamper-guard check in branch protection, and set verify.tamper to \"enforced\", to make it block."
     )
 }
 
@@ -361,7 +361,9 @@ fn newer_tamper(ctx: &RuleContext) -> Result<Option<(String, bool)>> {
         return Ok(None);
     };
     Ok(
-        (workflow::firescale_wrote(&text) && text.replace("\r\n", "\n") != newer)
+        // Not older when only its pin differs: that depends on how this
+        // fscale was installed, not on the file (ADR 0097).
+        (workflow::firescale_wrote(&text) && !workflow::same_but_pin(&text, &newer))
             .then_some((newer, false)),
     )
 }
