@@ -796,7 +796,12 @@ pub(crate) fn dependency_folders(root: &Path) -> Vec<String> {
     let mut found: Vec<String> = out
         .stdout
         .split('\0')
-        .filter_map(|path| path.strip_suffix('/'))
+        // A folder ends in `/`. A link to one (a `.venv` that is a link to
+        // another checkout's, issue #125) is listed as a file.
+        .filter_map(|path| {
+            path.strip_suffix('/')
+                .or_else(|| linked_dependency_folder(root, path).then_some(path))
+        })
         .map(|path| path.replace('\\', "/"))
         .filter(|path| {
             let parts: Vec<&str> = path.split('/').collect();
@@ -811,6 +816,26 @@ pub(crate) fn dependency_folders(root: &Path) -> Vec<String> {
     found.retain(|folder| !links_into_repo(root, &folder_of(root, Some(folder))));
     found.sort();
     found
+}
+
+/// True when `path` (relative to `root`) is a link to a folder that may be
+/// linked into a base worktree: one outside the repo, or another ignored
+/// dependency folder in it. Never a link to anything else in the repo: the
+/// base would run the head's files through it.
+fn linked_dependency_folder(root: &Path, path: &str) -> bool {
+    let full = root.join(path);
+    if path.is_empty() || !is_link(&full) || !full.is_dir() {
+        return false;
+    }
+    let (Ok(real_root), Ok(target)) = (root.canonicalize(), full.canonicalize()) else {
+        return false;
+    };
+    match target.strip_prefix(&real_root) {
+        Err(_) => true,
+        Ok(inside) => inside
+            .file_name()
+            .is_some_and(|name| DEPENDENCY_FOLDERS.contains(&name.to_string_lossy().as_ref())),
+    }
 }
 
 /// True when a dependency folder holds a link into the repo: a workspace
