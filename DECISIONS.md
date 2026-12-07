@@ -27,6 +27,7 @@ The owner asked to fix the issues filed from the playground (`../firescale-playg
 - Cause: git lists a link without the `/` it gives a folder, so `dependency_folders` dropped it and the base worktree had no `.venv`; the base's pytest failed for want of an interpreter.
 - A link to a folder outside the repo, or to another ignored dependency folder, is now linked in; a link to anything else in the repo never is.
 - **Failing test first:** `a_dependency_folder_that_is_a_link_to_one_elsewhere_is_linked`, seen failing. After the fix the same setup gives `OK`, `pre-existing`, "with the same output".
+- **From the fresh review, fixed:** a link to a tracked folder named `.venv` (newly broken), or to a folder holding the repo, is no longer taken; the editable-install check looks through a link and at every worktree of the repo. Tests seen failing.
 
 ## 0.6.0-rc.2 — the release run of 2026-12-04
 

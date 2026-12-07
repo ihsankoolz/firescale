@@ -10,7 +10,8 @@ Reproduced on the playground's `scenario/02-pre-existing` against `scenario/02-b
 
 ## Decision
 
-- `dependency_folders` also takes a path git lists without `/` when it is a link to a folder (`linked_dependency_folder`): one outside the repo, or another ignored dependency folder inside it (by its name). A link to anything else in the repo (a tracked `src/` named `node_modules`) is never taken: the base would run the head's files through it. A link to nothing, or to a file, is not taken.
+- `dependency_folders` also takes a path git lists without `/` when it is a link to a folder (`linked_dependency_folder`): one outside the repo that does not hold the repo, or a dependency folder inside the repo that git itself lists as wholly ignored. A link to anything else in the repo (a tracked `src/`, or a tracked folder that happens to be named `.venv`), or to a folder above the repo, is never taken: the base would reach the head's files through it. A link to nothing, or to a file, is not taken.
+- The check for an editable install or a workspace link now looks through a linked folder (the walk follows no link, so it walks the link's target), and against every checkout of the repo (`git worktree list`), not only this one: a venv shared between worktrees can hold an editable install of another checkout, whose code is neither the base's nor the head's.
 - The rest is as before: the check for a link into the repo inside the folder (a workspace package, an editable install) still applies, through the link; the folders still go into a kept base result's key, so a result kept without the link is never reused.
 - **Test, written first and seen failing:** `a_dependency_folder_that_is_a_link_to_one_elsewhere_is_linked` in `crates/core/src/blame.rs`.
 
@@ -21,4 +22,10 @@ Reproduced on the playground's `scenario/02-pre-existing` against `scenario/02-b
 
 ## Not done
 
+- An editable install written as a modern `__editable___*_finder.py`, with no `.pth` naming the folder, is not recognised; pre-existing.
+
 - When the base worktree lacks a dependency for another reason, a base step's missing interpreter or module still reads as a base failure, not as setup needed; the note then says the failure blocks, which errs toward blocking.
+
+## From the fresh review
+
+Fixed, each with a test written first and seen failing: a link to a tracked folder named `.venv` was taken (newly broken: the base would run the head's files); a link to a folder holding the repo was taken (newly reachable); a linked venv with an editable install of another worktree was taken, and the editable-install check did not look through a link at all (newly reachable through this change).
