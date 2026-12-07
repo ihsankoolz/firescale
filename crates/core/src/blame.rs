@@ -2228,8 +2228,10 @@ fn dependencies_note(path: &str) -> String {
     )
 }
 
-/// Runs each `new` failure once more on the head before it blocks (ADR
-/// 0039). A step that passes the second time is `flaky` and does not block.
+/// Runs each failure that would block once more on the head before it
+/// blocks (ADR 0039): a `new` one, and one that blocks as it would without a
+/// base, whatever the base did (ADR 0099, issue #128). A step that passes
+/// the second time is `flaky` and does not block.
 /// With per-test results, a step whose new tests all pass the second time
 /// is `flaky` too when what still fails is the base's own failure (the
 /// output evidence of ADR 0037); its new tests are labelled `flaky`.
@@ -2243,8 +2245,10 @@ fn rerun_new_failures(
 ) {
     for index in 0..report.steps.len() {
         // The check is deterministic: its result on the head is final.
+        let blocks_without_base =
+            report.steps[index].label.is_none() && report.steps[index].base.is_some();
         if report.steps[index].name == "check"
-            || report.steps[index].label != Some(Label::New)
+            || !(report.steps[index].label == Some(Label::New) || blocks_without_base)
             || report.steps[index].status != StepStatus::Failed
             || run.options.stop.load(Ordering::SeqCst)
         {
@@ -2307,8 +2311,13 @@ fn rerun_new_failures(
             continue;
         }
         say(&format!(
-            "{}: a new failure; running it once more before it blocks",
-            place(step)
+            "{}: {}; running it once more before it blocks",
+            place(step),
+            if blocks_without_base {
+                "a failure the base cannot excuse"
+            } else {
+                "a new failure"
+            }
         ));
         let Ok(again) =
             crate::verify::run_again(run.root, project, &name, &command, run.options, deadline)
@@ -2319,8 +2328,23 @@ fn rerun_new_failures(
         if again.status == StepStatus::Passed {
             step.label = Some(Label::Flaky);
             for test in &mut step.failed_tests {
-                if test.label == Some(Label::New) {
+                // A test the base failed for another reason has no label.
+                if test.label == Some(Label::New) || (blocks_without_base && test.label.is_none()) {
                     test.label = Some(Label::Flaky);
+                }
+            }
+            // The base's note said it blocks; it no longer does.
+            if blocks_without_base {
+                if let Some(base) = step.base.as_mut() {
+                    if let Some(note) = base.note.as_mut() {
+                        if let Some(why) =
+                            note.strip_suffix(", so this failure blocks as it would without a base")
+                        {
+                            *note = format!(
+                                "{why}, but it passed when run again, so it is flaky and does not block"
+                            );
+                        }
+                    }
                 }
             }
             say(&format!("{}: passed the second time: flaky", place(step)));
