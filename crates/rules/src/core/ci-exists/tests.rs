@@ -454,13 +454,36 @@ mod fixed_repo {
             "public repository",
             "Actions policy",
             "Settings > Actions > Policies",
-            "repos/OWNER/REPO/actions/policies",
+            "repos/{owner}/{repo}/actions/policies",
             "restrict_action_events",
             "\"allowed_events\":[\"pull_request_target\"]",
             "\"include\":[\".github/workflows/tamper-guard.yml\"]",
         ] {
             assert!(note.contains(part), "{part:?} not in {note}");
         }
+    }
+
+    #[test]
+    fn a_guard_that_differs_only_in_its_pin_is_not_older() {
+        // Fresh review of #126: whether the guard is pinned depends on how
+        // the running fscale was installed. A pinned guard, unedited, must
+        // not read as an older one to a build from source (nor an unpinned
+        // one to a build from npm): no finding, and sync leaves it.
+        let f = Fixture::new(&[], Track::All).unwrap();
+        fix(&f);
+        let pinned = super::super::workflow::tamper_workflow(Some("9.9.9"));
+        f.write(super::super::workflow::TAMPER_PATH, &pinned)
+            .unwrap();
+        assert!(check(&f).is_empty(), "{:?}", check(&f));
+        let again = fix(&f);
+        assert!(again.changed_files.is_empty(), "{:?}", again.changed_files);
+        assert_eq!(f.read(super::super::workflow::TAMPER_PATH).unwrap(), pinned);
+        // Any other difference still makes it older.
+        let older = pinned.replace("cancel-in-progress: true", "cancel-in-progress: false");
+        let older = super::super::workflow::with_digest(&older);
+        f.write(super::super::workflow::TAMPER_PATH, &older)
+            .unwrap();
+        assert!(!check(&f).is_empty());
     }
 
     #[test]
