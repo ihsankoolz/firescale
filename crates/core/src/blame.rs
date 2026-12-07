@@ -793,10 +793,23 @@ pub(crate) fn dependency_folders(root: &Path) -> Vec<String> {
     ) else {
         return Vec::new();
     };
-    let mut found: Vec<String> = out
+    // Folders end in `/`: git lists a folder so only when nothing in it is
+    // tracked.
+    let ignored_dirs: BTreeSet<String> = out
         .stdout
         .split('\0')
         .filter_map(|path| path.strip_suffix('/'))
+        .map(|path| path.replace('\\', "/"))
+        .collect();
+    let mut found: Vec<String> = out
+        .stdout
+        .split('\0')
+        // A link to a folder (a `.venv` that is a link to another
+        // checkout's, issue #125) is listed as a file.
+        .filter_map(|path| {
+            path.strip_suffix('/')
+                .or_else(|| linked_dependency_folder(root, path, &ignored_dirs).then_some(path))
+        })
         .map(|path| path.replace('\\', "/"))
         .filter(|path| {
             let parts: Vec<&str> = path.split('/').collect();
@@ -813,6 +826,53 @@ pub(crate) fn dependency_folders(root: &Path) -> Vec<String> {
     found
 }
 
+/// True when `path` (relative to `root`) is a link to a folder that may be
+/// linked into a base worktree: one outside the repo that does not hold
+/// it, or a dependency folder of the repo that git lists as wholly ignored
+/// (`ignored_dirs`). Never a link to anything else in the repo, nor to a
+/// folder above it: the base would reach the head's files through it.
+fn linked_dependency_folder(root: &Path, path: &str, ignored_dirs: &BTreeSet<String>) -> bool {
+    let full = root.join(path);
+    if path.is_empty() || !is_link(&full) || !full.is_dir() {
+        return false;
+    }
+    let (Ok(real_root), Ok(target)) = (root.canonicalize(), full.canonicalize()) else {
+        return false;
+    };
+    if real_root.starts_with(&target) {
+        return false;
+    }
+    match target.strip_prefix(&real_root) {
+        Err(_) => true,
+        Ok(inside) => {
+            let inside = inside.to_string_lossy().replace('\\', "/");
+            ignored_dirs.contains(&inside)
+                && inside
+                    .rsplit('/')
+                    .next()
+                    .is_some_and(|name| DEPENDENCY_FOLDERS.contains(&name))
+        }
+    }
+}
+
+/// Every checkout of this repo, canonical: `root` and its other worktrees.
+/// A dependency folder shared between them (issue #125) may point at any.
+fn checkouts(root: &Path) -> Vec<PathBuf> {
+    let mut out: Vec<PathBuf> = root.canonicalize().into_iter().collect();
+    if let Ok(list) = run_git(root, &["worktree", "list", "--porcelain"]) {
+        for line in list.stdout.lines() {
+            if let Some(path) = line.strip_prefix("worktree ") {
+                if let Ok(real) = Path::new(path).canonicalize() {
+                    if !out.contains(&real) {
+                        out.push(real);
+                    }
+                }
+            }
+        }
+    }
+    out
+}
+
 /// True when a dependency folder holds a link into the repo: a workspace
 /// package in `node_modules`, or an editable install in a virtual
 /// environment. Linked into the base worktree it would make the base run
@@ -821,8 +881,14 @@ fn links_into_repo(root: &Path, folder: &Path) -> bool {
     let Ok(real_root) = root.canonicalize() else {
         return true;
     };
-    let points_in =
-        |path: &Path| fs::canonicalize(path).is_ok_and(|target| target.starts_with(&real_root));
+    // Any checkout of the repo: a folder linked from another worktree can
+    // point into that one's files (issue #125).
+    let trees = checkouts(root);
+    let points_in = |path: &Path| {
+        fs::canonicalize(path).is_ok_and(|target| {
+            target.starts_with(&real_root) || trees.iter().any(|t| target.starts_with(t))
+        })
+    };
     let name = folder
         .file_name()
         .map(|name| name.to_string_lossy().into_owned());
@@ -849,9 +915,14 @@ fn links_into_repo(root: &Path, folder: &Path) -> bool {
     }
     // A virtual environment: an editable install leaves a `.pth` or an
     // `.egg-link` naming a folder of the repo.
-    let shown = real_root.to_string_lossy().into_owned();
-    let plain = root.to_string_lossy().into_owned();
-    ignore::WalkBuilder::new(folder)
+    let mut named: Vec<String> = vec![
+        real_root.to_string_lossy().replace('\\', "/"),
+        root.to_string_lossy().replace('\\', "/"),
+    ];
+    named.extend(trees.iter().map(|t| t.to_string_lossy().replace('\\', "/")));
+    // Through a link to the folder itself: the walk follows no link.
+    let walked = fs::canonicalize(folder).unwrap_or_else(|_| folder.to_path_buf());
+    ignore::WalkBuilder::new(&walked)
         .hidden(false)
         .git_ignore(false)
         .follow_links(false)
@@ -865,7 +936,7 @@ fn links_into_repo(root: &Path, folder: &Path) -> bool {
         .any(|entry| {
             fs::read_to_string(entry.path()).is_ok_and(|text| {
                 let text = text.replace('\\', "/");
-                text.contains(&shown.replace('\\', "/")) || text.contains(&plain.replace('\\', "/"))
+                named.iter().any(|name| text.contains(name.as_str()))
             })
         })
 }
@@ -2926,6 +2997,112 @@ mod tests {
             violation_id("core/x", "a.txt", "bad"),
             violation_id("core/x", "b.txt", "bad")
         );
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_dependency_folder_that_is_a_link_to_one_elsewhere_is_linked() {
+        // Issue #125: `.venv` a link to another checkout's venv (git
+        // worktrees). git lists a link without the `/` it gives a folder, and
+        // the base worktree got no `.venv` at all.
+        let fixture = committed();
+        let root = fixture.root();
+        let elsewhere = Fixture::new(&[(".venv/bin/python", "")], Track::NoGit).unwrap();
+        fs::create_dir_all(root.join("svc")).unwrap();
+        fs::write(root.join(".gitignore"), ".venv\nnode_modules\n").unwrap();
+        std::os::unix::fs::symlink(elsewhere.root().join(".venv"), root.join("svc/.venv")).unwrap();
+        assert_eq!(dependency_folders(root), ["svc/.venv"]);
+        // A link to a folder the repo tracks is not a dependency folder: the
+        // base would run the head's files through it.
+        fs::create_dir_all(root.join("src")).unwrap();
+        fs::write(root.join("src/app.py"), "x = 1\n").unwrap();
+        std::os::unix::fs::symlink("../src", root.join("svc/node_modules")).unwrap();
+        assert_eq!(dependency_folders(root), ["svc/.venv"]);
+        // A link to nothing, or to a file, is not one either.
+        fs::create_dir_all(root.join("gone")).unwrap();
+        std::os::unix::fs::symlink("missing", root.join("gone/venv")).unwrap();
+        fs::write(root.join("gone/x.txt"), "x\n").unwrap();
+        fs::write(root.join(".gitignore"), ".venv\nnode_modules\nvenv\n").unwrap();
+        assert_eq!(dependency_folders(root), ["svc/.venv"]);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_link_to_a_tracked_folder_or_an_ancestor_is_never_linked() {
+        // Fresh review of #125: a link into the repo is taken only when it
+        // reaches an ignored dependency folder git lists as one; a tracked
+        // folder named `.venv` would make the base run the head's files.
+        let fixture = committed();
+        let root = fixture.root();
+        fs::create_dir_all(root.join("tools/.venv")).unwrap();
+        fs::write(root.join("tools/.venv/x.py"), "x = 1\n").unwrap();
+        git(root, &["add", "--force", "tools/.venv/x.py"]);
+        git(
+            root,
+            &["commit", "--quiet", "--no-verify", "-m", "tracked venv"],
+        );
+        fs::create_dir_all(root.join("s3")).unwrap();
+        fs::write(root.join(".gitignore"), ".venv\nnode_modules\n").unwrap();
+        std::os::unix::fs::symlink("../tools/.venv", root.join("s3/.venv")).unwrap();
+        assert!(
+            dependency_folders(root).is_empty(),
+            "{:?}",
+            dependency_folders(root)
+        );
+        // A link to a folder that holds the repo reaches the head's files too.
+        std::os::unix::fs::symlink("..", root.join("node_modules")).unwrap();
+        assert!(
+            dependency_folders(root).is_empty(),
+            "{:?}",
+            dependency_folders(root)
+        );
+        // A link to an ignored dependency folder of the repo is taken.
+        fs::create_dir_all(root.join("shared/.venv/bin")).unwrap();
+        fs::remove_file(root.join("s3/.venv")).unwrap();
+        std::os::unix::fs::symlink("../shared/.venv", root.join("s3/.venv")).unwrap();
+        assert_eq!(dependency_folders(root), ["s3/.venv", "shared/.venv"]);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_linked_venv_with_an_editable_install_of_another_worktree_is_never_linked() {
+        // Fresh review of #125: the shared venv of the #125 setup can hold an
+        // editable install of another worktree of the same repo; the base
+        // would then import that checkout's code, neither the base's nor the
+        // head's.
+        let fixture = committed();
+        let root = fixture.root();
+        let other = Fixture::new(&[], Track::NoGit).unwrap();
+        let other_tree = other.root().join("main-checkout");
+        git(
+            root,
+            &[
+                "worktree",
+                "add",
+                "--quiet",
+                "--detach",
+                &other_tree.to_string_lossy(),
+            ],
+        );
+        let venv = Fixture::new(&[], Track::NoGit).unwrap();
+        let site = venv.root().join(".venv/lib/python3.12/site-packages");
+        fs::create_dir_all(&site).unwrap();
+        fs::write(
+            site.join("__editable__.app-0.1.pth"),
+            format!("{}\n", other_tree.join("src").to_string_lossy()),
+        )
+        .unwrap();
+        fs::create_dir_all(root.join("svc")).unwrap();
+        fs::write(root.join(".gitignore"), ".venv\n").unwrap();
+        std::os::unix::fs::symlink(venv.root().join(".venv"), root.join("svc/.venv")).unwrap();
+        assert!(
+            dependency_folders(root).is_empty(),
+            "{:?}",
+            dependency_folders(root)
+        );
+        // Without the editable install it is taken.
+        fs::remove_file(site.join("__editable__.app-0.1.pth")).unwrap();
+        assert_eq!(dependency_folders(root), ["svc/.venv"]);
     }
 
     #[cfg(unix)]
