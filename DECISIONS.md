@@ -14,6 +14,13 @@ The owner asked to fix the issues filed from the playground (`../firescale-playg
 - After the fix, adopt on the same commit writes `npm ci` in `frontend` in both jobs, and verify no longer reports SETUP for frontend once it is installed.
 - **From the fresh review, fixed:** a Python lockfile next to a `package.json` counted as a Node lockfile; a workspace member with a lockfile of its own got a second install (both newly broken, tests seen failing). Tests added for one shared download cache and the yarn note. Unquoted `working-directory:` is pre-existing: ADR 0096, Not done.
 
+**Pull request 2: #126, the tamper guard on a public repository, and its pin (ADR 0097)**
+
+- Reproduced on the playground's commit before adoption: adopt's note said only to require the check; the workflow pinned `firescale@0.6.0-rc.2`, the source build's version.
+- adopt's note and `docs/ci.md` say how to allow `pull_request_target` for `tamper-guard.yml` only (Settings > Actions > Policies, or `gh api` with the JSON body), checked against GitHub's docs on 2026-12-07.
+- A version is pinned only when the binary is from npm (`node_modules/@firescale/cli-*`); otherwise `npx --yes firescale`, and the note says why.
+- **Failing tests first:** two Rust tests and one Vitest test, seen failing (the Vitest one against a build without the fix). Two tests that asserted a pin from any build now expect a pin exactly when the binary is from npm (ADR 0097, "Changed tests").
+
 ## 0.6.0-rc.2 — the release run of 2026-12-04
 
 The release run for `v0.6.0-rc.1` (47316559345) failed at its audit: cross-spawn 7.0.6 through eslint, GHSA-ghv9-86vm-4v8m (critical) and GHSA-m6qr-m48x-3xhh (high), patched in 7.1.0. Nothing was published. The owner asked for the fix, the same audit in CI, and the version 0.6.0-rc.2. The owner's prompt overrides "do not change the version" for this run. No tag is pushed: the owner tags.
