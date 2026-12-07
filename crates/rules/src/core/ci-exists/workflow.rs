@@ -59,6 +59,13 @@ const INSTALL_PLACEHOLDER: &str = "# Add the step that installs your dependencie
 pub(crate) struct Setup {
     /// The root's Node package manager, when there is one.
     pub node: Option<Node>,
+    /// Node projects in a subfolder with a lockfile of their own, which the
+    /// root's install does not reach (issue #124): (folder, manager, install
+    /// commands).
+    pub node_folders: Vec<(String, String, Vec<&'static str>)>,
+    /// Node projects in a subfolder with a lockfile whose install firescale
+    /// does not know for CI (yarn, bun).
+    pub node_other: Vec<String>,
     /// Python projects installed with pip: (folder, install command).
     pub python: Vec<(String, String)>,
     /// Python projects firescale cannot install in CI (uv, poetry, pipenv).
@@ -83,6 +90,42 @@ impl Setup {
             manager: manager.clone(),
             install: super::super::install::ci_install_commands(manager, &facts.lockfiles),
         });
+        let mut node_folders = Vec::new();
+        let mut node_other = Vec::new();
+        // A subfolder project with no Node lockfile of its own installs from
+        // the root, and a workspace member installs with its workspace: the
+        // root's install covers both. A Python lockfile (poetry.lock, uv.lock)
+        // next to a package.json is not a Node one.
+        const NODE_LOCKFILES: [&str; 5] = [
+            "package-lock.json",
+            "pnpm-lock.yaml",
+            "yarn.lock",
+            "bun.lock",
+            "bun.lockb",
+        ];
+        for project in facts.projects.iter().filter(|p| {
+            p.kind == "node"
+                && p.root != "."
+                && p.source != firescale_core::facts::source::WORKSPACE
+                && p.lockfiles
+                    .iter()
+                    .any(|l| NODE_LOCKFILES.contains(&l.as_str()))
+        }) {
+            let install = project.package_manager.as_deref().and_then(|manager| {
+                super::super::install::ci_install_commands(manager, &project.lockfiles)
+                    .map(|commands| (manager.to_owned(), commands))
+            });
+            match install {
+                Some((manager, commands)) => {
+                    node_folders.push((project.root.clone(), manager, commands));
+                }
+                None => node_other.push(project.root.clone()),
+            }
+        }
+        node_folders.sort();
+        node_folders.dedup();
+        node_other.sort();
+        node_other.dedup();
         let mut python = Vec::new();
         let mut python_other = Vec::new();
         for project in facts.projects.iter().filter(|p| p.kind == "python") {
@@ -112,6 +155,8 @@ impl Setup {
         python_other.dedup();
         Self {
             node,
+            node_folders,
+            node_other,
             python,
             python_other,
             python_version_file: has_python_version,
@@ -129,6 +174,12 @@ impl Setup {
         {
             notes.push(format!(
                 "{PATH} has no install step: firescale does not know the install command for CI with your package manager. Add it where the comment says."
+            ));
+        }
+        if !self.node_other.is_empty() {
+            notes.push(format!(
+                "{PATH} does not install the Node projects in {}: firescale does not know the install command for CI with their package manager. Add their install steps.",
+                self.node_other.join(", ")
             ));
         }
         if !self.python_other.is_empty() {
@@ -173,26 +224,55 @@ struct DownloadCache {
     files: &'static str,
 }
 
+/// The Node package managers the workflow installs with: the root's, then
+/// the subfolders', each once.
+fn node_managers(setup: &Setup) -> Vec<&str> {
+    let mut managers: Vec<&str> = Vec::new();
+    let root = setup
+        .node
+        .as_ref()
+        .filter(|node| node.install.is_some())
+        .map(|node| node.manager.as_str());
+    for manager in root
+        .into_iter()
+        .chain(setup.node_folders.iter().map(|(_, m, _)| m.as_str()))
+    {
+        if !managers.contains(&manager) {
+            managers.push(manager);
+        }
+    }
+    managers
+}
+
+/// Every Node install command of the workflow, with its folder (`.` for the root).
+fn node_installs(setup: &Setup) -> Vec<(&str, &'static str)> {
+    let mut out = Vec::new();
+    if let Some(install) = setup.node.as_ref().and_then(|node| node.install.as_ref()) {
+        out.extend(install.iter().map(|c| (".", *c)));
+    }
+    for (folder, _, install) in &setup.node_folders {
+        out.extend(install.iter().map(|c| (folder.as_str(), *c)));
+    }
+    out
+}
+
 fn download_caches(setup: &Setup) -> Vec<DownloadCache> {
     let mut caches = Vec::new();
-    if let Some(node) = &setup.node {
-        if node.install.is_some() {
-            match node.manager.as_str() {
-                "npm" => caches.push(DownloadCache {
-                    id: "npm",
-                    find_dir: "npm config get cache",
-                    key: "npm",
-                    files:
-                        "'**/package-lock.json', '**/npm-shrinkwrap.json', '!**/node_modules/**'",
-                }),
-                "pnpm" => caches.push(DownloadCache {
-                    id: "pnpm",
-                    find_dir: "pnpm store path --silent",
-                    key: "pnpm",
-                    files: "'**/pnpm-lock.yaml', '!**/node_modules/**'",
-                }),
-                _ => {}
-            }
+    for manager in node_managers(setup) {
+        match manager {
+            "npm" => caches.push(DownloadCache {
+                id: "npm",
+                find_dir: "npm config get cache",
+                key: "npm",
+                files: "'**/package-lock.json', '**/npm-shrinkwrap.json', '!**/node_modules/**'",
+            }),
+            "pnpm" => caches.push(DownloadCache {
+                id: "pnpm",
+                find_dir: "pnpm store path --silent",
+                key: "pnpm",
+                files: "'**/pnpm-lock.yaml', '!**/node_modules/**'",
+            }),
+            _ => {}
         }
     }
     if !setup.python.is_empty() {
@@ -265,15 +345,13 @@ fn job(lines: &mut Lines, setup: &Setup, kind: Job) {
         }
     }
     let caches = download_caches(setup);
-    // pnpm itself first, so its store path can be asked.
-    if let Some(node) = &setup.node {
-        if let Some(install) = &node.install {
-            for command in install
-                .iter()
-                .filter(|c| c.starts_with("npm install --global"))
-            {
-                lines.push(6, &format!("- run: {command}"));
-            }
+    // pnpm itself first, so its store path can be asked. Once, whatever
+    // the number of folders that need it.
+    let mut global: Vec<&str> = Vec::new();
+    for (_, command) in node_installs(setup) {
+        if command.starts_with("npm install --global") && !global.contains(&command) {
+            global.push(command);
+            lines.push(6, &format!("- run: {command}"));
         }
     }
     for cache in &caches {
@@ -315,6 +393,15 @@ fn job(lines: &mut Lines, setup: &Setup, kind: Job) {
                 }
             }
             None => lines.push(6, INSTALL_PLACEHOLDER),
+        }
+    }
+    for (folder, _, install) in &setup.node_folders {
+        for command in install
+            .iter()
+            .filter(|c| !c.starts_with("npm install --global"))
+        {
+            lines.push(6, &format!("- run: {command}"));
+            lines.push(8, &format!("working-directory: {folder}"));
         }
     }
     for (folder, install) in &setup.python {
