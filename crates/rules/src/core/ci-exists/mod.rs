@@ -301,9 +301,10 @@ pub(crate) fn create_starter(ctx: &RuleContext) -> Result<FixResult> {
         "Review {STARTER}: it runs `npx firescale verify` (only what a pull request changes, against its base) and keeps a shared step cache written from the default branch only. Add anything your project needs before that step (services, secrets, other toolchains)."
     )];
     if !occupied(&on_disk(ctx.root(), workflow::TAMPER_PATH)) {
-        ctx.create_tracked(workflow::TAMPER_PATH, &workflow::tamper_workflow())?;
+        let pin = firescale_core::npm_version();
+        ctx.create_tracked(workflow::TAMPER_PATH, &workflow::tamper_workflow(pin))?;
         changed_files.push(workflow::TAMPER_PATH.to_owned());
-        notes.push(TAMPER_NOTE.to_owned());
+        notes.extend(tamper_notes(pin));
     }
     notes.extend(setup.notes());
     Ok(FixResult {
@@ -312,7 +313,28 @@ pub(crate) fn create_starter(ctx: &RuleContext) -> Result<FixResult> {
     })
 }
 
-const TAMPER_NOTE: &str = "Review .github/workflows/tamper-guard.yml: on pull_request_target it runs `fscale tamper --pr-base` as the default branch defines it, reading the pull request's commits without running them (ADR 0045). Require its tamper-guard check in branch protection, and set verify.tamper to \"enforced\", to make it block.";
+/// The note on a new tamper guard's workflow: what to review, how to let
+/// it start on a public repository, and, when its version is not pinned, why.
+fn tamper_notes(pin: Option<&str>) -> Vec<String> {
+    let mut note = tamper_note();
+    if pin.is_none() {
+        note.push_str(&format!(
+            " It runs `npx --yes firescale`, npm's latest, not firescale@{}: this fscale was not installed from npm, so its version may not be on npm, and a pinned run would fail. To pin one that npm has, write it in that `run:` line (`npx --yes firescale@<version>`); the file is then yours, and sync leaves it.",
+            firescale_core::version()
+        ));
+    }
+    vec![note]
+}
+
+/// The note on the tamper guard's workflow. On a public repository GitHub
+/// does not start `pull_request_target` unless an Actions policy allows it
+/// (issue #126): the note says how to allow it for this one file only.
+fn tamper_note() -> String {
+    let path = workflow::TAMPER_PATH;
+    format!(
+        "Review {path}: on pull_request_target it runs `fscale tamper --pr-base` as the default branch defines it, reading the pull request's commits without running them (ADR 0045). On a public repository GitHub does not start pull_request_target until the repository's Actions policy allows it, so the check never runs: before you require it, add a policy that allows the event for {path} only (Settings > Actions > Policies), or run `gh api --method POST repos/{{owner}}/{{repo}}/actions/policies --input policy.json` in the repository with policy.json {{\"name\":\"tamper guard\",\"enforcement\":\"active\",\"conditions\":{{\"workflow_path\":{{\"include\":[\"{path}\"],\"exclude\":[]}}}},\"rules\":[{{\"type\":\"restrict_action_events\",\"parameters\":{{\"allowed_events\":[\"pull_request_target\"]}}}}]}}. Then require its tamper-guard check in branch protection, and set verify.tamper to \"enforced\", to make it block."
+    )
+}
 
 /// The tamper guard's workflow to write now: when the CI workflow is one
 /// firescale wrote and nobody has edited, and the tamper guard's file is
@@ -327,7 +349,7 @@ fn newer_tamper(ctx: &RuleContext) -> Result<Option<(String, bool)>> {
         return Ok(None);
     }
     let path = on_disk(ctx.root(), workflow::TAMPER_PATH);
-    let newer = workflow::tamper_workflow();
+    let newer = workflow::tamper_workflow(firescale_core::npm_version());
     if !occupied(&path) {
         let ignored = ctx.git().is_ignored(workflow::TAMPER_PATH)?;
         return Ok((!ignored).then_some((newer, true)));
@@ -339,7 +361,9 @@ fn newer_tamper(ctx: &RuleContext) -> Result<Option<(String, bool)>> {
         return Ok(None);
     };
     Ok(
-        (workflow::firescale_wrote(&text) && text.replace("\r\n", "\n") != newer)
+        // Not older when only its pin differs: that depends on how this
+        // fscale was installed, not on the file (ADR 0097).
+        (workflow::firescale_wrote(&text) && !workflow::same_but_pin(&text, &newer))
             .then_some((newer, false)),
     )
 }
@@ -509,7 +533,9 @@ impl BuiltinRule for CiExists {
                 Some((text, true)) => {
                     ctx.create_tracked(workflow::TAMPER_PATH, &text)?;
                     result.changed_files.push(workflow::TAMPER_PATH.to_owned());
-                    result.notes.push(TAMPER_NOTE.to_owned());
+                    result
+                        .notes
+                        .extend(tamper_notes(firescale_core::npm_version()));
                 }
                 Some((text, false)) => {
                     ctx.write(workflow::TAMPER_PATH, &text)?;

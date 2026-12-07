@@ -11,7 +11,32 @@
 | `tamper-guard` (`tamper-guard.yml`) | every pull request (`pull_request_target`) | `fscale tamper --pr-base`: what merging the change would weaken | none                                         |
 
 - **Only what a pull request reaches.** `fscale verify --affected --pr-base` runs the projects the change can affect ([affected.md](affected.md)) and judges each failure against the base branch ([verify.md](verify.md)): only new failures block. The base is the one GitHub's event names (the merge commit's first parent), not a ref in the clone that the change's install scripts could move.
-- **A tamper guard the pull request cannot change.** `.github/workflows/tamper-guard.yml` runs only on `pull_request_target`, so GitHub takes it from the default branch's copy: a pull request cannot edit or delete it, and no skipped job of the same name passes the check in another run. It checks out the base branch, fetches the pull request's commits as git objects, and runs `npx --yes firescale@<version> tamper --pr-base`, which compares what merging them would change with the base branch's tip, under the tip's policy. It never checks out, installs or runs the pull request's files, has no cache and a read-only token (ADR 0045). Mark it as a required check, and set `verify.tamper` to `"enforced"` on the default branch, to make it block. A changed snapshot or expected value blocks there until someone other than the author, with write access, approves the pull request's last commit; the workflow reads the reviews with its own read-only token (`pull-requests: read`). After approving, re-run the workflow (ADR 0046).
+- **A tamper guard the pull request cannot change.** `.github/workflows/tamper-guard.yml` runs only on `pull_request_target`, so GitHub takes it from the default branch's copy: a pull request cannot edit or delete it, and no skipped job of the same name passes the check in another run. It checks out the base branch, fetches the pull request's commits as git objects, and runs `npx --yes firescale@<version> tamper --pr-base` (the version of the fscale that wrote it, when that fscale was installed from npm; a build from source writes `npx --yes firescale`, npm's latest, since its version may not be on npm: ADR 0097), which compares what merging them would change with the base branch's tip, under the tip's policy. It never checks out, installs or runs the pull request's files, has no cache and a read-only token (ADR 0045). **On a public repository, GitHub does not start `pull_request_target`** until the repository's Actions policy allows it: every pull request then shows a failed run (`startup_failure`), and a required check would block them all. Before requiring it, add a policy that allows the event for this workflow only: Settings > Actions > Policies, or
+
+  ```bash
+  gh api --method POST "repos/{owner}/{repo}/actions/policies" --input policy.json
+  ```
+
+  with `policy.json`:
+
+  ```json
+  {
+    "name": "tamper guard",
+    "enforcement": "active",
+    "conditions": {
+      "workflow_path": { "include": [".github/workflows/tamper-guard.yml"], "exclude": [] }
+    },
+    "rules": [
+      {
+        "type": "restrict_action_events",
+        "parameters": { "allowed_events": ["pull_request_target"] }
+      }
+    ]
+  }
+  ```
+
+  Other workflows keep GitHub's default. The workflow has a read-only token and no secrets, and never runs the pull request's files. Then mark it as a required check, and set `verify.tamper` to `"enforced"` on the default branch, to make it block. A changed snapshot or expected value blocks there until someone other than the author, with write access, approves the pull request's last commit; the workflow reads the reviews with its own read-only token (`pull-requests: read`). After approving, re-run the workflow (ADR 0046).
+
 - **Full history.** Every job checks out with `fetch-depth: 0`, so the merge base is in the clone. In a shallow clone that lacks it, verify runs every project and says to fetch the history.
 - **`--jobs 2`** runs two projects at once. If your projects share something that cannot be shared (one test database), edit the workflow.
 - **A superseded run is cancelled.** A new push to a pull request cancels its run in progress. Each push to the default branch has a concurrency group of its own, so its run is never cancelled.

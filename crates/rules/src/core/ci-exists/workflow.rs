@@ -476,8 +476,10 @@ fn job(lines: &mut Lines, setup: &Setup, kind: Job) {
 pub(crate) const TAMPER_PATH: &str = ".github/workflows/tamper-guard.yml";
 
 /// The tamper guard's workflow (ADR 0045). LF line endings; the last line
-/// is its digest, as for the CI workflow.
-pub(crate) fn tamper_workflow() -> String {
+/// is its digest, as for the CI workflow. It runs `firescale@<pin>`, or
+/// npm's `latest` without a pin: a version is pinned only when it is known
+/// to be on npm (issue #126).
+pub(crate) fn tamper_workflow(pin: Option<&str>) -> String {
     let mut lines = Lines(Vec::new());
     for line in [
         "# Created by firescale (core/ci-exists). `fscale sync` replaces this file",
@@ -541,8 +543,8 @@ pub(crate) fn tamper_workflow() -> String {
     lines.push(
         6,
         &format!(
-            "- run: npx --yes firescale@{} tamper --pr-base --approvals \"$RUNNER_TEMP/reviews.json\"",
-            firescale_core::version()
+            "- run: npx --yes firescale{} tamper --pr-base --approvals \"$RUNNER_TEMP/reviews.json\"",
+            pin.map(|version| format!("@{version}")).unwrap_or_default()
         ),
     );
     let mut text = lines.0.join("\n");
@@ -593,6 +595,44 @@ pub(crate) fn workflow(setup: &Setup) -> String {
     let digest = digest_of(&text);
     text.push_str(&format!("{DIGEST_PREFIX}{digest}\n"));
     text
+}
+
+/// `text` with its digest line, if any, replaced by the digest of the rest.
+#[cfg(test)]
+pub(crate) fn with_digest(text: &str) -> String {
+    let text = text.replace("\r\n", "\n");
+    let mut body: String = text
+        .lines()
+        .filter(|line| !line.starts_with(DIGEST_PREFIX))
+        .map(|line| format!("{line}\n"))
+        .collect();
+    let digest = digest_of(&body);
+    body.push_str(&format!("{DIGEST_PREFIX}{digest}\n"));
+    body
+}
+
+/// The tamper guard's text with no digest line and no pinned version, so
+/// that two guards which differ only in their pin compare equal: whether it
+/// is pinned depends on how the fscale that wrote it was installed (ADR 0097).
+fn without_pin(text: &str) -> String {
+    const PINNED: &str = "- run: npx --yes firescale@";
+    text.replace("\r\n", "\n")
+        .lines()
+        .filter(|line| !line.starts_with(DIGEST_PREFIX))
+        .map(|line| match line.find(PINNED) {
+            Some(at) => {
+                let rest = &line[at + PINNED.len()..];
+                let after = rest.find(' ').map_or("", |space| &rest[space..]);
+                format!("{}- run: npx --yes firescale{after}\n", &line[..at])
+            }
+            None => format!("{line}\n"),
+        })
+        .collect()
+}
+
+/// True when two tamper guards differ at most in their pinned version.
+pub(crate) fn same_but_pin(a: &str, b: &str) -> bool {
+    without_pin(a) == without_pin(b)
 }
 
 fn digest_of(text: &str) -> String {
