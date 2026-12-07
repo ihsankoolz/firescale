@@ -155,8 +155,8 @@ core/ci-exists
 +          GH_TOKEN: \${{ github.token }}
 +          REPO: \${{ github.repository }}
 +          PR: \${{ github.event.pull_request.number }}
-+      - run: npx --yes firescale@0.6.0-rc.2 tamper --pr-base --approvals "$RUNNER_TEMP/reviews.json"
-+# firescale-workflow: a638b5854be0efe445a8226cc7597929
++      - run: npx --yes firescale tamper --pr-base --approvals "$RUNNER_TEMP/reviews.json"
++# firescale-workflow: 2c11415754ad215f9dc228019758a5c0
 
 core/gitignore-basics
   would create .gitignore
@@ -198,7 +198,7 @@ Left for you afterwards: 2 violations that a fix cannot repair. A person or an a
 
 To review afterwards:
   core/ci-exists: Review .github/workflows/ci.yml: it runs \`npx firescale verify\` (only what a pull request changes, against its base) and keeps a shared step cache written from the default branch only. Add anything your project needs before that step (services, secrets, other toolchains).
-  core/ci-exists: Review .github/workflows/tamper-guard.yml: on pull_request_target it runs \`fscale tamper --pr-base\` as the default branch defines it, reading the pull request's commits without running them (ADR 0045). Require its tamper-guard check in branch protection, and set verify.tamper to "enforced", to make it block.
+  core/ci-exists: Review .github/workflows/tamper-guard.yml: on pull_request_target it runs \`fscale tamper --pr-base\` as the default branch defines it, reading the pull request's commits without running them (ADR 0045). On a public repository GitHub does not start pull_request_target until the repository's Actions policy allows it, so the check never runs: before you require it, add a policy that allows the event for .github/workflows/tamper-guard.yml only (Settings > Actions > Policies), or run \`gh api --method POST repos/OWNER/REPO/actions/policies --input policy.json\` with policy.json {"name":"tamper guard","enforcement":"active","conditions":{"workflow_path":{"include":[".github/workflows/tamper-guard.yml"],"exclude":[]}},"rules":[{"type":"restrict_action_events","parameters":{"allowed_events":["pull_request_target"]}}]}. Then require its tamper-guard check in branch protection, and set verify.tamper to "enforced", to make it block. It runs \`npx --yes firescale\`, npm's latest, not firescale@0.6.0-rc.2: this fscale was not installed from npm, so its version may not be on npm, and a pinned run would fail. To pin a version, run \`npx --yes firescale@<version> sync\` with one that npm has.
   core/readme-setup: README.md is a skeleton. Describe the project and complete the Install and Usage sections.
 "
 `;
@@ -229,7 +229,7 @@ Left for you: 2 violations that a fix cannot repair. A person or an agent has to
 
 To review:
   core/ci-exists: Review .github/workflows/ci.yml: it runs \`npx firescale verify\` (only what a pull request changes, against its base) and keeps a shared step cache written from the default branch only. Add anything your project needs before that step (services, secrets, other toolchains).
-  core/ci-exists: Review .github/workflows/tamper-guard.yml: on pull_request_target it runs \`fscale tamper --pr-base\` as the default branch defines it, reading the pull request's commits without running them (ADR 0045). Require its tamper-guard check in branch protection, and set verify.tamper to "enforced", to make it block.
+  core/ci-exists: Review .github/workflows/tamper-guard.yml: on pull_request_target it runs \`fscale tamper --pr-base\` as the default branch defines it, reading the pull request's commits without running them (ADR 0045). On a public repository GitHub does not start pull_request_target until the repository's Actions policy allows it, so the check never runs: before you require it, add a policy that allows the event for .github/workflows/tamper-guard.yml only (Settings > Actions > Policies), or run \`gh api --method POST repos/OWNER/REPO/actions/policies --input policy.json\` with policy.json {"name":"tamper guard","enforcement":"active","conditions":{"workflow_path":{"include":[".github/workflows/tamper-guard.yml"],"exclude":[]}},"rules":[{"type":"restrict_action_events","parameters":{"allowed_events":["pull_request_target"]}}]}. Then require its tamper-guard check in branch protection, and set verify.tamper to "enforced", to make it block. It runs \`npx --yes firescale\`, npm's latest, not firescale@0.6.0-rc.2: this fscale was not installed from npm, so its version may not be on npm, and a pinned run would fail. To pin a version, run \`npx --yes firescale@<version> sync\` with one that npm has.
   core/readme-setup: README.md is a skeleton. Describe the project and complete the Install and Usage sections.
 
 Next: review the changes with \`git status\` and \`git diff\`, then commit them.
@@ -259,7 +259,7 @@ Left for you: no violations.
 
 To review:
   core/ci-exists: Review .github/workflows/ci.yml: it runs \`npx firescale verify\` (only what a pull request changes, against its base) and keeps a shared step cache written from the default branch only. Add anything your project needs before that step (services, secrets, other toolchains).
-  core/ci-exists: Review .github/workflows/tamper-guard.yml: on pull_request_target it runs \`fscale tamper --pr-base\` as the default branch defines it, reading the pull request's commits without running them (ADR 0045). Require its tamper-guard check in branch protection, and set verify.tamper to "enforced", to make it block.
+  core/ci-exists: Review .github/workflows/tamper-guard.yml: on pull_request_target it runs \`fscale tamper --pr-base\` as the default branch defines it, reading the pull request's commits without running them (ADR 0045). On a public repository GitHub does not start pull_request_target until the repository's Actions policy allows it, so the check never runs: before you require it, add a policy that allows the event for .github/workflows/tamper-guard.yml only (Settings > Actions > Policies), or run \`gh api --method POST repos/OWNER/REPO/actions/policies --input policy.json\` with policy.json {"name":"tamper guard","enforcement":"active","conditions":{"workflow_path":{"include":[".github/workflows/tamper-guard.yml"],"exclude":[]}},"rules":[{"type":"restrict_action_events","parameters":{"allowed_events":["pull_request_target"]}}]}. Then require its tamper-guard check in branch protection, and set verify.tamper to "enforced", to make it block. It runs \`npx --yes firescale\`, npm's latest, not firescale@0.6.0-rc.2: this fscale was not installed from npm, so its version may not be on npm, and a pinned run would fail. To pin a version, run \`npx --yes firescale@<version> sync\` with one that npm has.
   core/readme-setup: README.md is a skeleton. Describe the project and complete the Install and Usage sections.
 
 Next: review the changes with \`git status\` and \`git diff\`, then commit them.
@@ -352,7 +352,7 @@ To review:
   agent-ready/verify-hook: Codex runs a project's hooks only in a trusted project, and only after you approve the hook once in Codex (and again after it changes).
   agent-ready/agent-permissions: .cursor/cli.json follows Cursor's CLI permission format as far as it could be checked; Cursor's own docs could not be read when it was written. Check it once in Cursor.
   core/ci-exists: Review .github/workflows/ci.yml: it runs \`npx firescale verify\` (only what a pull request changes, against its base) and keeps a shared step cache written from the default branch only. Add anything your project needs before that step (services, secrets, other toolchains).
-  core/ci-exists: Review .github/workflows/tamper-guard.yml: on pull_request_target it runs \`fscale tamper --pr-base\` as the default branch defines it, reading the pull request's commits without running them (ADR 0045). Require its tamper-guard check in branch protection, and set verify.tamper to "enforced", to make it block.
+  core/ci-exists: Review .github/workflows/tamper-guard.yml: on pull_request_target it runs \`fscale tamper --pr-base\` as the default branch defines it, reading the pull request's commits without running them (ADR 0045). On a public repository GitHub does not start pull_request_target until the repository's Actions policy allows it, so the check never runs: before you require it, add a policy that allows the event for .github/workflows/tamper-guard.yml only (Settings > Actions > Policies), or run \`gh api --method POST repos/OWNER/REPO/actions/policies --input policy.json\` with policy.json {"name":"tamper guard","enforcement":"active","conditions":{"workflow_path":{"include":[".github/workflows/tamper-guard.yml"],"exclude":[]}},"rules":[{"type":"restrict_action_events","parameters":{"allowed_events":["pull_request_target"]}}]}. Then require its tamper-guard check in branch protection, and set verify.tamper to "enforced", to make it block. It runs \`npx --yes firescale\`, npm's latest, not firescale@0.6.0-rc.2: this fscale was not installed from npm, so its version may not be on npm, and a pinned run would fail. To pin a version, run \`npx --yes firescale@<version> sync\` with one that npm has.
   core/readme-setup: README.md is a skeleton. Describe the project and complete the Install and Usage sections.
 
 Next: review the changes with \`git status\` and \`git diff\`, then commit them.

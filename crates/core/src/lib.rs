@@ -62,9 +62,56 @@ pub fn version() -> &'static str {
     env!("CARGO_PKG_VERSION")
 }
 
+/// This fscale's version, when it runs from one of firescale's packages on
+/// npm (`@firescale/cli-<platform>`, as npm, pnpm and npx install it), so the
+/// version is one npm has. `None` for a build from source, or a binary
+/// copied anywhere else: its version may not be on npm (issue #126).
+#[must_use]
+pub fn npm_version() -> Option<&'static str> {
+    let exe = std::env::current_exe().ok()?;
+    installed_from_npm(&exe).then(version)
+}
+
+/// True when `exe` lies in a `node_modules/@firescale/cli-<platform>` folder.
+#[must_use]
+pub fn installed_from_npm(exe: &std::path::Path) -> bool {
+    let parts: Vec<String> = exe
+        .components()
+        .map(|part| part.as_os_str().to_string_lossy().into_owned())
+        .collect();
+    parts
+        .windows(3)
+        .any(|w| w[0] == "node_modules" && w[1] == "@firescale" && w[2].starts_with("cli-"))
+}
+
 #[cfg(test)]
 mod tests {
     use super::version;
+
+    #[test]
+    fn a_binary_in_a_firescale_platform_package_is_installed_from_npm() {
+        use super::installed_from_npm;
+        use std::path::Path;
+        for yes in [
+            "/home/a/.npm/_npx/1f2e/node_modules/@firescale/cli-linux-x64/bin/fscale",
+            "/repo/node_modules/.pnpm/@firescale+cli-darwin-arm64@0.6.0/node_modules/@firescale/cli-darwin-arm64/bin/fscale",
+            "/repo/node_modules/@firescale/cli-win32-x64/bin/fscale.exe",
+        ] {
+            assert!(installed_from_npm(Path::new(yes)), "{yes}");
+        }
+        for no in [
+            "/repo/target/debug/fscale",
+            "/repo/target/release/fscale",
+            "/usr/local/bin/fscale",
+            "/repo/node_modules/@firescale/sdk/bin/fscale",
+            "/repo/node_modules/firescale/bin/fscale",
+            "/x/@firescale/cli-linux-x64/bin/fscale",
+        ] {
+            assert!(!installed_from_npm(Path::new(no)), "{no}");
+        }
+        // This test binary is not one.
+        assert_eq!(super::npm_version(), None);
+    }
 
     /// A release version: `MAJOR.MINOR.PATCH` with an optional `-<pre>`
     /// part of ASCII letters, digits, `.` and `-`: the rule of
