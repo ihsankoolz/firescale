@@ -517,6 +517,84 @@ mod fixed_repo {
     }
 
     #[test]
+    fn a_node_project_in_a_subfolder_installs_in_its_folder() {
+        // Issue #124: frontend/ with its own lockfile and no root package.json,
+        // next to Python services.
+        let f = Fixture::new(
+            &[
+                (
+                    "frontend/package.json",
+                    "{\"name\":\"web\",\"scripts\":{\"test\":\"vitest run\"}}\n",
+                ),
+                ("frontend/package-lock.json", "{}\n"),
+                ("svc/requirements-dev.txt", "pytest\n"),
+                ("svc/main.py", "x = 1\n"),
+                ("svc/pytest.ini", ""),
+            ],
+            Track::All,
+        )
+        .unwrap();
+        assert_eq!(fix(&f).notes.len(), 2);
+        let text = f.read(STARTER).unwrap();
+        assert_eq!(
+            text.matches("      - run: npm ci\n        working-directory: frontend\n")
+                .count(),
+            2
+        );
+        // Its downloads are cached as a root project's are.
+        assert_eq!(
+            text.matches("run: echo \"dir=$(npm config get cache)\" >> \"$GITHUB_OUTPUT\"")
+                .count(),
+            2
+        );
+        assert!(!text.contains("      - run: npm ci\n      -"));
+        assert!(check(&f).is_empty());
+    }
+
+    #[test]
+    fn a_pnpm_project_in_a_subfolder_installs_pnpm_then_its_lockfile_in_its_folder() {
+        let f = Fixture::new(
+            &[
+                ("web/package.json", "{\"name\":\"web\"}\n"),
+                ("web/pnpm-lock.yaml", "lockfileVersion: '9.0'\n"),
+            ],
+            Track::All,
+        )
+        .unwrap();
+        fix(&f);
+        let text = f.read(STARTER).unwrap();
+        let job = pull_request_job(&text);
+        let pnpm = job.find("- run: npm install --global pnpm").unwrap();
+        let store = job.find("pnpm store path --silent").unwrap();
+        let install = job
+            .find("- run: pnpm install --frozen-lockfile\n        working-directory: web")
+            .unwrap();
+        assert!(pnpm < store && store < install);
+        assert_eq!(job.matches("npm install --global pnpm").count(), 1);
+        assert!(check(&f).is_empty());
+    }
+
+    #[test]
+    fn workspace_members_are_installed_by_the_root_install_only() {
+        let f = Fixture::new(
+            &[
+                (
+                    "package.json",
+                    "{\"name\":\"root\",\"workspaces\":[\"packages/*\"]}\n",
+                ),
+                ("package-lock.json", "{}\n"),
+                ("packages/a/package.json", "{\"name\":\"a\"}\n"),
+            ],
+            Track::All,
+        )
+        .unwrap();
+        fix(&f);
+        let text = f.read(STARTER).unwrap();
+        assert_eq!(text.matches("- run: npm ci").count(), 2);
+        assert!(!text.contains("working-directory: packages/a"));
+    }
+
+    #[test]
     fn another_package_manager_gets_a_placeholder_and_a_note() {
         for (lock, manager) in [("yarn.lock", "yarn"), ("bun.lock", "bun")] {
             let f = Fixture::new(
