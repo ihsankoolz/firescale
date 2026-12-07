@@ -2930,6 +2930,33 @@ mod tests {
 
     #[cfg(unix)]
     #[test]
+    fn a_dependency_folder_that_is_a_link_to_one_elsewhere_is_linked() {
+        // Issue #125: `.venv` a link to another checkout's venv (git
+        // worktrees). git lists a link without the `/` it gives a folder, and
+        // the base worktree got no `.venv` at all.
+        let fixture = committed();
+        let root = fixture.root();
+        let elsewhere = Fixture::new(&[(".venv/bin/python", "")], Track::NoGit).unwrap();
+        fs::create_dir_all(root.join("svc")).unwrap();
+        fs::write(root.join(".gitignore"), ".venv\nnode_modules\n").unwrap();
+        std::os::unix::fs::symlink(elsewhere.root().join(".venv"), root.join("svc/.venv")).unwrap();
+        assert_eq!(dependency_folders(root), ["svc/.venv"]);
+        // A link to a folder the repo tracks is not a dependency folder: the
+        // base would run the head's files through it.
+        fs::create_dir_all(root.join("src")).unwrap();
+        fs::write(root.join("src/app.py"), "x = 1\n").unwrap();
+        std::os::unix::fs::symlink("../src", root.join("svc/node_modules")).unwrap();
+        assert_eq!(dependency_folders(root), ["svc/.venv"]);
+        // A link to nothing, or to a file, is not one either.
+        fs::create_dir_all(root.join("gone")).unwrap();
+        std::os::unix::fs::symlink("missing", root.join("gone/venv")).unwrap();
+        fs::write(root.join("gone/x.txt"), "x\n").unwrap();
+        fs::write(root.join(".gitignore"), ".venv\nnode_modules\nvenv\n").unwrap();
+        assert_eq!(dependency_folders(root), ["svc/.venv"]);
+    }
+
+    #[cfg(unix)]
+    #[test]
     fn a_node_modules_with_a_workspace_link_is_never_linked() {
         let fixture = committed();
         let root = fixture.root();
