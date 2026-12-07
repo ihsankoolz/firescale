@@ -16,6 +16,7 @@
 - **`--jobs 2`** runs two projects at once. If your projects share something that cannot be shared (one test database), edit the workflow.
 - **A superseded run is cancelled.** A new push to a pull request cancels its run in progress. Each push to the default branch has a concurrency group of its own, so its run is never cancelled.
 - **The push trigger** names your default branch (from `origin/HEAD`, or the branch of a new repo), else `main` and `master`.
+- **Installs.** The root's Node install (`npm ci`, or `pnpm install --frozen-lockfile`), then each Node project in a subfolder with a lockfile of its own, in its folder (ADR 0096); a subfolder without a lockfile is a workspace member, which the root's install covers. Each Python project with a requirements file gets `python -m pip install` in its folder. For yarn, bun, uv, poetry and pipenv, `init` says to add the step.
 - **Download caches.** npm, pnpm and pip keep their download folders in the GitHub Actions cache, keyed on the lockfile or requirements lists. Not `node_modules`.
 - **Every action is pinned** to a commit, with its tag in a comment.
 

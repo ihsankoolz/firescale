@@ -2,6 +2,17 @@
 
 A running log, newest milestone first. For each milestone: what was built, decisions made on your behalf (with the ADR), known limits, and what needs your decision. Anything you could reasonably disagree with is under "Needs your decision".
 
+## Issues #123 to #128, the release read-back, and 0.6.0-rc.3 — the run of 2026-12-07
+
+The owner asked to fix the issues filed from the playground (`../firescale-playground`), one pull request each in the order #124, #126, #125, #128, #127, #123; to make the release's registry read-back wait longer and name a missing package; then 0.6.0-rc.3, with the fixes in `CHANGELOG.md`, and all seven scenarios run again. The owner's prompt overrides "do not change the version" for the last pull request. No tag is pushed. Reproductions use `scripts/scenario.mjs local` on the scenario branches that exist; `create` is not run, because it first closes the playground's open scenario pull requests and deletes their branches on GitHub. The issues about `adopt` have no scenario case: they are reproduced on the playground's commit before adoption (6f07ad5), in a scratch copy.
+
+**Pull request 1: #124, Node projects in a subfolder get an install step (ADR 0096)**
+
+- Reproduced: `fscale adopt` on 6f07ad5 wrote `pip install` for both services and nothing for `frontend/`.
+- `Setup.node_folders`: a Node project outside the root with its own lockfile gets `npm ci` (or pnpm's two commands) with `working-directory`, in both jobs. A workspace member keeps the root's one install.
+- **Failing tests first:** two in `crates/rules/src/core/ci-exists/tests.rs`, seen failing; a third guards the workspace case.
+- After the fix, adopt on the same commit writes `npm ci` in `frontend` in both jobs, and verify no longer reports SETUP for frontend once it is installed.
+
 ## 0.6.0-rc.2 — the release run of 2026-12-04
 
 The release run for `v0.6.0-rc.1` (47316559345) failed at its audit: cross-spawn 7.0.6 through eslint, GHSA-ghv9-86vm-4v8m (critical) and GHSA-m6qr-m48x-3xhh (high), patched in 7.1.0. Nothing was published. The owner asked for the fix, the same audit in CI, and the version 0.6.0-rc.2. The owner's prompt overrides "do not change the version" for this run. No tag is pushed: the owner tags.
