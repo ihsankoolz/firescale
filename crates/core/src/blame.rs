@@ -2982,6 +2982,85 @@ mod tests {
 
     #[cfg(unix)]
     #[test]
+    fn a_link_to_a_tracked_folder_or_an_ancestor_is_never_linked() {
+        // Fresh review of #125: a link into the repo is taken only when it
+        // reaches an ignored dependency folder git lists as one; a tracked
+        // folder named `.venv` would make the base run the head's files.
+        let fixture = committed();
+        let root = fixture.root();
+        fs::create_dir_all(root.join("tools/.venv")).unwrap();
+        fs::write(root.join("tools/.venv/x.py"), "x = 1\n").unwrap();
+        git(root, &["add", "--force", "tools/.venv/x.py"]);
+        git(
+            root,
+            &["commit", "--quiet", "--no-verify", "-m", "tracked venv"],
+        );
+        fs::create_dir_all(root.join("s3")).unwrap();
+        fs::write(root.join(".gitignore"), ".venv\nnode_modules\n").unwrap();
+        std::os::unix::fs::symlink("../tools/.venv", root.join("s3/.venv")).unwrap();
+        assert!(
+            dependency_folders(root).is_empty(),
+            "{:?}",
+            dependency_folders(root)
+        );
+        // A link to a folder that holds the repo reaches the head's files too.
+        std::os::unix::fs::symlink("..", root.join("node_modules")).unwrap();
+        assert!(
+            dependency_folders(root).is_empty(),
+            "{:?}",
+            dependency_folders(root)
+        );
+        // A link to an ignored dependency folder of the repo is taken.
+        fs::create_dir_all(root.join("shared/.venv/bin")).unwrap();
+        fs::remove_file(root.join("s3/.venv")).unwrap();
+        std::os::unix::fs::symlink("../shared/.venv", root.join("s3/.venv")).unwrap();
+        assert_eq!(dependency_folders(root), ["s3/.venv", "shared/.venv"]);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_linked_venv_with_an_editable_install_of_another_worktree_is_never_linked() {
+        // Fresh review of #125: the shared venv of the #125 setup can hold an
+        // editable install of another worktree of the same repo; the base
+        // would then import that checkout's code, neither the base's nor the
+        // head's.
+        let fixture = committed();
+        let root = fixture.root();
+        let other = Fixture::new(&[], Track::NoGit).unwrap();
+        let other_tree = other.root().join("main-checkout");
+        git(
+            root,
+            &[
+                "worktree",
+                "add",
+                "--quiet",
+                "--detach",
+                &other_tree.to_string_lossy(),
+            ],
+        );
+        let venv = Fixture::new(&[], Track::NoGit).unwrap();
+        let site = venv.root().join(".venv/lib/python3.12/site-packages");
+        fs::create_dir_all(&site).unwrap();
+        fs::write(
+            site.join("__editable__.app-0.1.pth"),
+            format!("{}\n", other_tree.join("src").to_string_lossy()),
+        )
+        .unwrap();
+        fs::create_dir_all(root.join("svc")).unwrap();
+        fs::write(root.join(".gitignore"), ".venv\n").unwrap();
+        std::os::unix::fs::symlink(venv.root().join(".venv"), root.join("svc/.venv")).unwrap();
+        assert!(
+            dependency_folders(root).is_empty(),
+            "{:?}",
+            dependency_folders(root)
+        );
+        // Without the editable install it is taken.
+        fs::remove_file(site.join("__editable__.app-0.1.pth")).unwrap();
+        assert_eq!(dependency_folders(root), ["svc/.venv"]);
+    }
+
+    #[cfg(unix)]
+    #[test]
     fn a_node_modules_with_a_workspace_link_is_never_linked() {
         let fixture = committed();
         let root = fixture.root();
