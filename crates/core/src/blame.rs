@@ -793,14 +793,22 @@ pub(crate) fn dependency_folders(root: &Path) -> Vec<String> {
     ) else {
         return Vec::new();
     };
+    // Folders end in `/`: git lists a folder so only when nothing in it is
+    // tracked.
+    let ignored_dirs: BTreeSet<String> = out
+        .stdout
+        .split('\0')
+        .filter_map(|path| path.strip_suffix('/'))
+        .map(|path| path.replace('\\', "/"))
+        .collect();
     let mut found: Vec<String> = out
         .stdout
         .split('\0')
-        // A folder ends in `/`. A link to one (a `.venv` that is a link to
-        // another checkout's, issue #125) is listed as a file.
+        // A link to a folder (a `.venv` that is a link to another
+        // checkout's, issue #125) is listed as a file.
         .filter_map(|path| {
             path.strip_suffix('/')
-                .or_else(|| linked_dependency_folder(root, path).then_some(path))
+                .or_else(|| linked_dependency_folder(root, path, &ignored_dirs).then_some(path))
         })
         .map(|path| path.replace('\\', "/"))
         .filter(|path| {
@@ -819,10 +827,11 @@ pub(crate) fn dependency_folders(root: &Path) -> Vec<String> {
 }
 
 /// True when `path` (relative to `root`) is a link to a folder that may be
-/// linked into a base worktree: one outside the repo, or another ignored
-/// dependency folder in it. Never a link to anything else in the repo: the
-/// base would run the head's files through it.
-fn linked_dependency_folder(root: &Path, path: &str) -> bool {
+/// linked into a base worktree: one outside the repo that does not hold
+/// it, or a dependency folder of the repo that git lists as wholly ignored
+/// (`ignored_dirs`). Never a link to anything else in the repo, nor to a
+/// folder above it: the base would reach the head's files through it.
+fn linked_dependency_folder(root: &Path, path: &str, ignored_dirs: &BTreeSet<String>) -> bool {
     let full = root.join(path);
     if path.is_empty() || !is_link(&full) || !full.is_dir() {
         return false;
@@ -830,12 +839,38 @@ fn linked_dependency_folder(root: &Path, path: &str) -> bool {
     let (Ok(real_root), Ok(target)) = (root.canonicalize(), full.canonicalize()) else {
         return false;
     };
+    if real_root.starts_with(&target) {
+        return false;
+    }
     match target.strip_prefix(&real_root) {
         Err(_) => true,
-        Ok(inside) => inside
-            .file_name()
-            .is_some_and(|name| DEPENDENCY_FOLDERS.contains(&name.to_string_lossy().as_ref())),
+        Ok(inside) => {
+            let inside = inside.to_string_lossy().replace('\\', "/");
+            ignored_dirs.contains(&inside)
+                && inside
+                    .rsplit('/')
+                    .next()
+                    .is_some_and(|name| DEPENDENCY_FOLDERS.contains(&name))
+        }
     }
+}
+
+/// Every checkout of this repo, canonical: `root` and its other worktrees.
+/// A dependency folder shared between them (issue #125) may point at any.
+fn checkouts(root: &Path) -> Vec<PathBuf> {
+    let mut out: Vec<PathBuf> = root.canonicalize().into_iter().collect();
+    if let Ok(list) = run_git(root, &["worktree", "list", "--porcelain"]) {
+        for line in list.stdout.lines() {
+            if let Some(path) = line.strip_prefix("worktree ") {
+                if let Ok(real) = Path::new(path).canonicalize() {
+                    if !out.contains(&real) {
+                        out.push(real);
+                    }
+                }
+            }
+        }
+    }
+    out
 }
 
 /// True when a dependency folder holds a link into the repo: a workspace
@@ -846,8 +881,14 @@ fn links_into_repo(root: &Path, folder: &Path) -> bool {
     let Ok(real_root) = root.canonicalize() else {
         return true;
     };
-    let points_in =
-        |path: &Path| fs::canonicalize(path).is_ok_and(|target| target.starts_with(&real_root));
+    // Any checkout of the repo: a folder linked from another worktree can
+    // point into that one's files (issue #125).
+    let trees = checkouts(root);
+    let points_in = |path: &Path| {
+        fs::canonicalize(path).is_ok_and(|target| {
+            target.starts_with(&real_root) || trees.iter().any(|t| target.starts_with(t))
+        })
+    };
     let name = folder
         .file_name()
         .map(|name| name.to_string_lossy().into_owned());
@@ -874,9 +915,14 @@ fn links_into_repo(root: &Path, folder: &Path) -> bool {
     }
     // A virtual environment: an editable install leaves a `.pth` or an
     // `.egg-link` naming a folder of the repo.
-    let shown = real_root.to_string_lossy().into_owned();
-    let plain = root.to_string_lossy().into_owned();
-    ignore::WalkBuilder::new(folder)
+    let mut named: Vec<String> = vec![
+        real_root.to_string_lossy().replace('\\', "/"),
+        root.to_string_lossy().replace('\\', "/"),
+    ];
+    named.extend(trees.iter().map(|t| t.to_string_lossy().replace('\\', "/")));
+    // Through a link to the folder itself: the walk follows no link.
+    let walked = fs::canonicalize(folder).unwrap_or_else(|_| folder.to_path_buf());
+    ignore::WalkBuilder::new(&walked)
         .hidden(false)
         .git_ignore(false)
         .follow_links(false)
@@ -890,7 +936,7 @@ fn links_into_repo(root: &Path, folder: &Path) -> bool {
         .any(|entry| {
             fs::read_to_string(entry.path()).is_ok_and(|text| {
                 let text = text.replace('\\', "/");
-                text.contains(&shown.replace('\\', "/")) || text.contains(&plain.replace('\\', "/"))
+                named.iter().any(|name| text.contains(name.as_str()))
             })
         })
 }
