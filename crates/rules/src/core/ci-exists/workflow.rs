@@ -92,13 +92,25 @@ impl Setup {
         });
         let mut node_folders = Vec::new();
         let mut node_other = Vec::new();
-        // A subfolder project with no lockfile of its own is a workspace
-        // member, or installs from the root: the root's install covers it.
-        for project in facts
-            .projects
-            .iter()
-            .filter(|p| p.kind == "node" && p.root != "." && !p.lockfiles.is_empty())
-        {
+        // A subfolder project with no Node lockfile of its own installs from
+        // the root, and a workspace member installs with its workspace: the
+        // root's install covers both. A Python lockfile (poetry.lock, uv.lock)
+        // next to a package.json is not a Node one.
+        const NODE_LOCKFILES: [&str; 5] = [
+            "package-lock.json",
+            "pnpm-lock.yaml",
+            "yarn.lock",
+            "bun.lock",
+            "bun.lockb",
+        ];
+        for project in facts.projects.iter().filter(|p| {
+            p.kind == "node"
+                && p.root != "."
+                && p.source != firescale_core::facts::source::WORKSPACE
+                && p.lockfiles
+                    .iter()
+                    .any(|l| NODE_LOCKFILES.contains(&l.as_str()))
+        }) {
             let install = project.package_manager.as_deref().and_then(|manager| {
                 super::super::install::ci_install_commands(manager, &project.lockfiles)
                     .map(|commands| (manager.to_owned(), commands))
@@ -247,23 +259,20 @@ fn node_installs(setup: &Setup) -> Vec<(&str, &'static str)> {
 fn download_caches(setup: &Setup) -> Vec<DownloadCache> {
     let mut caches = Vec::new();
     for manager in node_managers(setup) {
-        {
-            match manager {
-                "npm" => caches.push(DownloadCache {
-                    id: "npm",
-                    find_dir: "npm config get cache",
-                    key: "npm",
-                    files:
-                        "'**/package-lock.json', '**/npm-shrinkwrap.json', '!**/node_modules/**'",
-                }),
-                "pnpm" => caches.push(DownloadCache {
-                    id: "pnpm",
-                    find_dir: "pnpm store path --silent",
-                    key: "pnpm",
-                    files: "'**/pnpm-lock.yaml', '!**/node_modules/**'",
-                }),
-                _ => {}
-            }
+        match manager {
+            "npm" => caches.push(DownloadCache {
+                id: "npm",
+                find_dir: "npm config get cache",
+                key: "npm",
+                files: "'**/package-lock.json', '**/npm-shrinkwrap.json', '!**/node_modules/**'",
+            }),
+            "pnpm" => caches.push(DownloadCache {
+                id: "pnpm",
+                find_dir: "pnpm store path --silent",
+                key: "pnpm",
+                files: "'**/pnpm-lock.yaml', '!**/node_modules/**'",
+            }),
+            _ => {}
         }
     }
     if !setup.python.is_empty() {

@@ -12,6 +12,7 @@ The owner asked to fix the issues filed from the playground (`../firescale-playg
 - `Setup.node_folders`: a Node project outside the root with its own lockfile gets `npm ci` (or pnpm's two commands) with `working-directory`, in both jobs. A workspace member keeps the root's one install.
 - **Failing tests first:** two in `crates/rules/src/core/ci-exists/tests.rs`, seen failing; a third guards the workspace case.
 - After the fix, adopt on the same commit writes `npm ci` in `frontend` in both jobs, and verify no longer reports SETUP for frontend once it is installed.
+- **From the fresh review, fixed:** a Python lockfile next to a `package.json` counted as a Node lockfile; a workspace member with a lockfile of its own got a second install (both newly broken, tests seen failing). Tests added for one shared download cache and the yarn note. Unquoted `working-directory:` is pre-existing: ADR 0096, Not done.
 
 ## 0.6.0-rc.2 — the release run of 2026-12-04
 
