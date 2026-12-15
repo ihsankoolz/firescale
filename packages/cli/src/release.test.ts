@@ -414,6 +414,19 @@ describe('scripts/publish-npm.mjs', () => {
     expect(result.stdout.match(/checked {2}firescale@1\.2\.3/g)).toHaveLength(1);
   });
 
+  it('keeps waiting through a registry read that fails, and says so (review of ADR 0102)', async () => {
+    const npm = await fakeNpm();
+    const result = await publish(await artifacts('1.2.3'), '1.2.3', npm.env, {
+      FSCALE_FAKE_NPM_FLAKY: 'cli-linux-x64@1.2.3:2',
+    });
+    expect(result.stderr).toBe('');
+    expect(result.code).toBe(0);
+    expect(result.stdout).toMatch(
+      /waiting {2}@firescale\/cli-linux-x64@1\.2\.3: could not read it \(/,
+    );
+    expect(result.stdout).toContain('checked  @firescale/cli-linux-x64@1.2.3');
+  });
+
   it('gives up after about ten minutes of growing gaps, naming every package that is still missing', async () => {
     const npm = await fakeNpm();
     const result = await publish(await artifacts('1.2.3'), '1.2.3', npm.env, {
@@ -692,8 +705,13 @@ describe('scripts/release-rerun.mjs', () => {
     published = new Set();
   });
 
-  const run = (attempt: string, extra: Record<string, string> = {}, advice = false) =>
-    node('release-rerun.mjs', ['--version', '1.2.3', ...(advice ? ['--advice'] : [])], {
+  const run = (
+    attempt: string,
+    extra: Record<string, string> = {},
+    advice = false,
+    flags: string[] = [],
+  ) =>
+    node('release-rerun.mjs', ['--version', '1.2.3', ...(advice ? ['--advice'] : []), ...flags], {
       GITHUB_EVENT_NAME: 'push',
       GITHUB_REF_TYPE: 'tag',
       GITHUB_RUN_ATTEMPT: attempt,
@@ -723,6 +741,50 @@ describe('scripts/release-rerun.mjs', () => {
     expect(result.stdout).toContain('on npm   @firescale/cli-win32-arm64@1.2.3');
   });
 
+  it('refuses a later attempt once staging began to publish, though npm shows nothing yet (review of ADR 0102)', async () => {
+    // npm can take minutes to show a publish: the marker staging uploads
+    // before its first npm publish decides, whatever npm shows.
+    const dir = await scratch();
+    await writeFile(path.join(dir, 'publish-started.txt'), '1.2.3\n');
+    const result = await node('release-rerun.mjs', ['--version', '1.2.3', '--marker', dir], {
+      GITHUB_EVENT_NAME: 'push',
+      GITHUB_REF_TYPE: 'tag',
+      GITHUB_RUN_ATTEMPT: '2',
+      GITHUB_STEP_SUMMARY: '',
+      FSCALE_NPM_COMMAND: '',
+      FSCALE_FAKE_NPM_STATE: '',
+      FSCALE_NPM_REGISTRY: registry,
+    });
+    expect(result.code).toBe(1);
+    expect(result.stderr).toContain(
+      'staging began to publish 1.2.3 in an earlier attempt of this run',
+    );
+    expect(result.stderr).toContain('Do not re-run this release');
+    // An empty marker folder (no earlier publish) lets it go on.
+    const empty = await scratch();
+    const go = await node('release-rerun.mjs', ['--version', '1.2.3', '--marker', empty], {
+      GITHUB_EVENT_NAME: 'push',
+      GITHUB_REF_TYPE: 'tag',
+      GITHUB_RUN_ATTEMPT: '2',
+      GITHUB_STEP_SUMMARY: '',
+      FSCALE_NPM_COMMAND: '',
+      FSCALE_FAKE_NPM_STATE: '',
+      FSCALE_NPM_REGISTRY: registry,
+    });
+    expect(go.code, go.stderr).toBe(0);
+  });
+
+  it('with --any-attempt, refuses even a first attempt when the version is on npm: a tag pushed again (review of ADR 0102)', async () => {
+    published = new Set(['@firescale/sdk']);
+    const result = await run('1', {}, false, ['--any-attempt']);
+    expect(result.code).toBe(1);
+    expect(result.stderr).toContain(
+      '1 of the 8 packages of 1.2.3 are already on npm: @firescale/sdk@1.2.3.',
+    );
+    published = new Set();
+    expect((await run('1', {}, false, ['--any-attempt'])).code).toBe(0);
+  });
+
   it('lets a later attempt go on when nothing of the version is on npm', async () => {
     const result = await run('3');
     expect(result.code, result.stderr).toBe(0);
@@ -750,6 +812,7 @@ describe('scripts/release-rerun.mjs', () => {
     );
     const result = await run('2', { FSCALE_FAKE_NPM_STATE: state });
     expect(result.code, result.stderr).toBe(0);
+    expect(result.stdout).toContain('none of the 8 packages of 1.2.3 is on npm');
   });
 
   it('with --advice, says whether a re-run is safe, in the job summary too, and never fails', async () => {
@@ -767,6 +830,12 @@ describe('scripts/release-rerun.mjs', () => {
     const safe = await run('1', { GITHUB_STEP_SUMMARY: summary }, true);
     expect(safe.code).toBe(0);
     expect(safe.stdout).toContain('**Safe to re-run.** None of the 8 packages of 1.2.3 is on npm');
+    // Once staging began to publish, never safe, whatever npm shows yet.
+    const marker = await scratch();
+    await writeFile(path.join(marker, 'publish-started.txt'), '1.2.3\n');
+    const started = await run('1', { GITHUB_STEP_SUMMARY: summary }, true, ['--marker', marker]);
+    expect(started.code).toBe(0);
+    expect(started.stdout).toContain('**Not safe to re-run.** Staging began to publish 1.2.3');
   });
 });
 
@@ -1036,21 +1105,37 @@ describe('.github/workflows/release.yml', () => {
       const body = job(text, name);
       const at = body.indexOf(gate);
       expect(at, name).toBeGreaterThan(-1);
-      // Before any download of the run's artifacts, and before any build.
-      for (const later of ['actions/download-artifact', 'cargo build', 'Read the version']) {
+      // Before any download of a package tarball (the marker publish-started
+      // is read first, for the gate), and before any build.
+      for (const later of ['pattern: npm-*', 'name: npm-', 'cargo build']) {
         const found = body.indexOf(later);
-        if (found > -1 && !(name === 'version' && later === 'Read the version')) {
-          expect(at, `${name}: ${later}`).toBeLessThan(found);
-        }
+        if (found > -1) expect(at, `${name}: ${later}`).toBeLessThan(found);
       }
+      const marker = body.indexOf('name: publish-started');
+      expect(marker, name).toBeGreaterThan(-1);
+      expect(marker, name).toBeLessThan(at);
     }
     // Every job that downloads a package tarball has the gate.
     for (const name of ['smoke', 'staging', 'promote']) {
       expect(job(text, name)).toMatch(/download-artifact[\s\S]*(pattern: npm-\*|name: npm-)/);
     }
+    // Staging leaves a marker before its first npm publish; every gate and
+    // the advice read it (npm can lag behind a publish).
+    const staging = job(text, 'staging');
+    const marker = staging.indexOf('name: publish-started');
+    expect(marker).toBeGreaterThan(-1);
+    expect(marker).toBeLessThan(staging.indexOf('node scripts/publish-npm.mjs'));
+    for (const name of ['version', 'build', 'smoke', 'staging', 'promote', 'rerun-advice']) {
+      expect(job(text, name), name).toContain('--marker release-marker');
+    }
+    // A tag pushed again for a version on npm is refused at once.
+    expect(job(text, 'version')).toContain(`${gate} --marker release-marker --any-attempt`);
     const advice = job(text, 'rerun-advice');
     expect(advice).toContain("contains(needs.*.result, 'failure')");
-    expect(advice).toContain('node scripts/release-rerun.mjs --version "$VERSION" --advice');
+    expect(advice).toContain("contains(needs.*.result, 'cancelled')");
+    expect(advice).toContain(
+      'node scripts/release-rerun.mjs --version "$VERSION" --marker release-marker --advice',
+    );
     for (const name of ['version', 'build', 'smoke', 'staging', 'promote', 'rollback']) {
       expect(advice).toMatch(new RegExp(`needs:\\s*\\[[^\\]]*\\b${name}\\b`));
     }

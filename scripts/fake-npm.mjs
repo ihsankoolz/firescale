@@ -12,6 +12,8 @@
 //   FSCALE_FAKE_NPM_CORRUPT  a publish whose arguments contain this text stores the wrong bytes
 //   FSCALE_FAKE_NPM_LATE     <text>:<n>: a view of a version whose spec contains <text> answers
 //                            404 for its first n reads, as npm does while it processes a publish
+//   FSCALE_FAKE_NPM_FLAKY    <text>:<n>: a view of a published version whose spec contains <text>
+//                            fails for its first n reads, as a registry that is down does (not a 404)
 //
 // What it understands:
 //   --version
@@ -119,6 +121,17 @@ if (command === 'publish') {
   const [name, version] = splitSpec(args[1] ?? '');
   const field = args[2];
   const pkg = state.packages[name];
+  if (env.FSCALE_FAKE_NPM_FLAKY && version !== undefined && pkg && version in pkg.versions) {
+    const [text, count] = env.FSCALE_FAKE_NPM_FLAKY.split(':');
+    if (text && (args[1] ?? '').includes(text)) {
+      state.flakyReads ??= {};
+      const seen = (state.flakyReads[args[1]] ?? 0) + 1;
+      state.flakyReads[args[1]] = seen;
+      save(state);
+      if (seen <= Number(count))
+        npmError('ETIMEDOUT', `network timeout reading ${args[1]} (stand-in)`);
+    }
+  }
   if (env.FSCALE_FAKE_NPM_LATE && version !== undefined && pkg && version in pkg.versions) {
     const [text, count] = env.FSCALE_FAKE_NPM_LATE.split(':');
     if (text && (args[1] ?? '').includes(text)) {

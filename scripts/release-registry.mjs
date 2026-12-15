@@ -278,10 +278,24 @@ export async function checkOnRegistry(steps, version, { tag, gaps = READBACK_GAP
     const still = [];
     for (const step of pending) {
       const label = `${step.name}@${version}`;
-      const document = await versionDocument(step.name, version);
-      const got = document?.dist?.integrity;
+      // A read that fails (the registry down for a moment) is a state to
+      // wait through, not the end of the read-back.
+      const unread = (error) => {
+        if (!(error instanceof ReleaseError)) throw error;
+        const why = error.message.replace(/ Nothing more was done\. Run the job again\.$/, '');
+        return { final: `${label} could not be read: ${why}`, now: `could not read it (${why})` };
+      };
+      let document;
       let problem;
-      if (document === undefined) {
+      try {
+        document = await versionDocument(step.name, version);
+      } catch (error) {
+        problem = unread(error);
+      }
+      const got = document?.dist?.integrity;
+      if (problem) {
+        // Read again in the next round.
+      } else if (document === undefined) {
         problem = { final: `${label} is not on the registry`, now: 'not on the registry yet' };
       } else if (got !== want.get(step)) {
         // Bytes do not change once published: no point in reading again.
@@ -289,8 +303,13 @@ export async function checkOnRegistry(steps, version, { tag, gaps = READBACK_GAP
           `${label} on the registry is not the bytes of ${path.basename(step.file)} (registry ${got ?? 'none'}, tarball ${want.get(step)}). Do not promote ${version}, and do not re-run this release: ship a new version (RELEASING.md).`,
         );
       } else if (tag !== undefined) {
-        const now = (await distTags(step.name))[tag];
-        if (now !== version) {
+        let now;
+        try {
+          now = (await distTags(step.name))[tag];
+        } catch (error) {
+          problem = unread(error);
+        }
+        if (!problem && now !== version) {
           const what = `${tag} is ${now ?? 'not set'}, not ${version}`;
           problem = {
             final: `${tag} of ${step.name} is ${now ?? 'not set'}, not ${version}`,
