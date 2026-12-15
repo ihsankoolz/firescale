@@ -1,0 +1,57 @@
+# Dependabot opens the pull requests for dependency updates (ADR 0106): the
+# Rust crates (Cargo.toml and Cargo.lock), the npm packages (pnpm-lock.yaml)
+# and the actions the workflows use (pinned to commit SHAs, ADR 0009). Once a
+# week. Minor and patch updates come in one pull request per ecosystem; a
+# major update comes in a pull request of its own. CI runs on each, the
+# dependency audit included (ADR 0095, ADR 0103), and one is merged only when
+# it is green (RELEASING.md).
+version: 2
+updates:
+  - package-ecosystem: cargo
+    directory: /
+    schedule:
+      interval: weekly
+    # A new release waits three days before it is proposed (version updates
+    # only; a security update is not held back).
+    cooldown:
+      default-days: 3
+    commit-message:
+      prefix: chore
+      include: scope
+    groups:
+      cargo-minor-and-patch:
+        applies-to: version-updates
+        patterns: ['*']
+        update-types: ['minor', 'patch']
+
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    # pnpm refuses a version younger than its minimumReleaseAge (one day by
+    # default), so the lockfile update would fail on a newer one.
+    cooldown:
+      default-days: 3
+    commit-message:
+      prefix: chore
+      include: scope
+    groups:
+      npm-minor-and-patch:
+        applies-to: version-updates
+        patterns: ['*']
+        update-types: ['minor', 'patch']
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 3
+    commit-message:
+      prefix: chore
+      include: scope
+    groups:
+      actions-minor-and-patch:
+        applies-to: version-updates
+        patterns: ['*']
+        update-types: ['minor', 'patch']
