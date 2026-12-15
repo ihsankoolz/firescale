@@ -15,6 +15,15 @@ updates:
     # only; a security update is not held back).
     cooldown:
       default-days: 3
+    # Held for the declared rust-version, 1.85 (ADR 0033): these next
+    # versions need Rust 1.90. CI builds with rust-toolchain.toml's newer
+    # Rust, so a green pull request would not show the break. Raise
+    # rust-version first, then drop the hold.
+    ignore:
+      - dependency-name: tree-sitter
+        versions: ['>=0.27']
+      - dependency-name: tree-sitter-language
+        versions: ['>=0.1.8']
     commit-message:
       prefix: chore
       include: scope

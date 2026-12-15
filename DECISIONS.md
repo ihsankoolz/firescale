@@ -22,9 +22,10 @@ A running log, newest milestone first. For each milestone: what was built, decis
 
 **Pull request 3: Dependabot (ADR 0106)**
 
-- `.github/dependabot.yml`: `cargo`, `npm` and `github-actions`, weekly, at `/`. One group per ecosystem for minor and patch updates (version updates only); a major update opens its own pull request. A cooldown of three days on each. Commits read `chore(deps): ...`.
+- `.github/dependabot.yml`: `cargo`, `npm` and `github-actions`, weekly, at `/`. One group per ecosystem for minor and patch updates (version updates only); a major update opens its own pull request. A cooldown of three days on each. Commits read `chore(deps): ...` (`chore(deps-dev)` for npm). `tree-sitter` and `tree-sitter-language` are held below the versions that need Rust 1.90 (`rust-version` is 1.85).
 - Checked first, and recorded in the ADR (docs, then dependabot-core's source where the docs are silent). An exact Cargo pin is rewritten to the new exact version (`=1.0.230` to `=1.0.231`). A SHA-pinned action gets the new SHA, and its `# vX.Y.Z` comment the new tag. The cross-spawn override is not documented either way; its test would fail a pull request that changed it. pnpm's `minimumReleaseAge` is one day by default; the three-day cooldown stays past it. pnpm 12 is supported (docs: v7 to v12), and its lockfile 9.0 (dependabot-core #16169). So npm is included.
-- `RELEASING.md`: Dependabot's pull requests run CI, the audit included; merge one only when it is green, and before a version pull request, not between it and the tag.
+- `RELEASING.md`: Dependabot's pull requests run CI, the audit included, and the Linux tests; add the label `release` to a Cargo or Actions one for macOS and Windows. Merge one only when it is green, and before a version pull request, not between it and the tag.
+- **From the fresh review, fixed:** without the hold, a green grouped Cargo pull request would have broken the declared MSRV (test seen failing first); wrong claims about the test matrix and the commit prefix.
 - **Failing test first:** `dependabot.test.ts`, three cases, seen failing (`ENOENT`).
 
 ## Issues #123 to #128, the release read-back, and 0.6.0-rc.3 — the run of 2026-12-07
