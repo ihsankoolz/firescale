@@ -2,13 +2,23 @@
 
 What changes for a user in each release. The reasons are in `docs/decisions/` (ADR numbers below) and `DECISIONS.md`. Releasing is in `RELEASING.md`.
 
-## 0.6.0 (pre-release 0.6.0-rc.3)
+## 0.6.0 (pre-release 0.6.0-rc.4)
 
-Compared with 0.5.3, the last release on npm. 0.5.4 was never released; what it held is here. A pre-release is published under the npm dist-tag `next` only: `npx firescale` keeps giving 0.5.3, `npx firescale@0.6.0-rc.3` gives this one, and `npx firescale@next` once its release run has moved `next` to it.
+Compared with 0.5.3, the last release on npm. 0.5.4 was never released; what it held is here. A pre-release is published under the npm dist-tag `next` only: `npx firescale` keeps giving 0.5.3, `npx firescale@0.6.0-rc.4` gives this one, and `npx firescale@next` once its release run has moved `next` to it.
 
 **0.6.0-rc.1 was never published.** Its release run stopped at the dependency audit, before any build: cross-spawn 7.0.6, which eslint pulls in as a development dependency, has a critical and a high advisory (GHSA-ghv9-86vm-4v8m, GHSA-m6qr-m48x-3xhh; fixed in 7.1.0). cross-spawn is not in any published package. 0.6.0-rc.2 is rc.1's content with cross-spawn overridden to `^7.1.2` (7.1.2 today; ADR 0094), and the same audit now runs in CI on every pull request and weekly (ADR 0095). Nothing a user runs changed between the two.
 
-**0.6.0-rc.2 is on npm under `next`, but its release run never finished.** It published all eight packages on 2026-12-06, then gave up reading them back after a minute, while npm was still processing them. A re-run built the packages again, and the rebuilt Windows binaries did not match the published ones (the linker stamps each build with its time), so the run stopped there (ADR 0102). rc.2's staging tests never ran. 0.6.0-rc.3 holds the fixes below; use it instead.
+**0.6.0-rc.2 is on npm under `next`, but its release run never finished.** It published all eight packages on 2026-12-06, then gave up reading them back after a minute, while npm was still processing them. A re-run built the packages again, and the rebuilt Windows binaries did not match the published ones (the linker stamps each build with its time), so the run stopped there (ADR 0102). rc.2's staging tests never ran. 0.6.0-rc.3 held the fixes for it; use 0.6.0-rc.4 instead.
+
+**0.6.0-rc.3 is on npm under `next`, but its release run never finished either.** Its first run stopped at the dependency audit, before any build (ADR 0103). The second (run 49561110566) failed on its first attempt, before anything was published, when GitHub gave a macOS build no runner; its second attempt published all eight packages on 2026-12-15, then read them back: seven showed within five minutes, but npm was slow to show `@firescale/cli-linux-x64`, and the read-back's ten minutes ran out first. So the run stopped there, and its staging tests on Linux, Windows and macOS and the real repos never ran. The package showed some minutes later. Its bytes were checked afterwards: npm holds the right `sha512` for all eight. A release run is never re-run once it has published (ADR 0102), so 0.6.0-rc.4 replaces rc.3 under `next`, with a full release run. It is rc.3 with the release fixes below; nothing a user runs changes between the two.
+
+### Since 0.6.0-rc.3
+
+Release fixes only. Each line says how to see it.
+
+- **The read-back after publishing waits thirty minutes** (ADR 0104), in growing gaps, printing each package's state every round, and names any package that never shows. The staging tests never start without all eight. The staging job's time limit is 50 minutes, so with a registry that answers it cannot cut the read-back short. See it: `scripts/release-registry.mjs`, `READBACK_GAPS_MS`.
+- **When a release run cannot say whether a re-run is safe** (ADR 0105), `RELEASING.md` says what to check by hand: that the run has no `publish-started` artifact, and that `npm view <package>@<version> version` finds none of the eight. In the first attempt of rc.3's second run, GitHub never gave a build job a runner, and skipped the job that gives that answer. The job's condition is right for every cancel that could be reproduced, and it stays.
+- **Dependabot** (ADR 0106) opens weekly pull requests for the Rust crates, the npm packages and the GitHub Actions: minor and patch updates in one pull request per ecosystem, a major in its own. CI and its dependency audit run on each. `tree-sitter` and `tree-sitter-language` are held for the declared Rust 1.85. See it: `.github/dependabot.yml`, and `RELEASING.md`, "Dependency updates from Dependabot".
 
 ### Since 0.6.0-rc.2
 
@@ -72,7 +82,7 @@ Each line says how to see it, with a command where there is one.
 
 ### For CS464
 
-- **Run `fscale sync` once after upgrading, or `fscale sync --check` fails**: the AGENTS.md block changed (ADR 0084). This is a pre-release, so upgrade by version, once the tag's run has published it under `next`: `npx --yes firescale@0.6.0-rc.3 sync`. It also moves the stop hooks' pin to `firescale@0.6.0-rc.3`; the next `fscale sync` of a later version moves it again.
+- **Run `fscale sync` once after upgrading, or `fscale sync --check` fails**: the AGENTS.md block changed (ADR 0084). This is a pre-release, so upgrade by version, once the tag's run has published it under `next`: `npx --yes firescale@0.6.0-rc.4 sync`. It also moves the stop hooks' pin to `firescale@0.6.0-rc.4`; the next `fscale sync` of a later version moves it again.
 - **Every step runs once more after the upgrade**: the version is in the step key, and so are `.env` and `.env.local`.
 - **The slow suite can carry an expected time**, so a fresh worktree's `--budget` run leaves it out: add `"expected": "1h 40m"` to `verify.projects["backend/ledger_service"].test` (a `test` written as a plain command becomes `{ "command": "<the command>", "expected": "1h 40m" }`), then `fscale verify --dry-run --budget 30m`.
 - **A branch whose test edits hit the tamper guard runs its pytest step once more** in a worktree, within `verify.baseBudget` (ADR 0089). It never fails verify.

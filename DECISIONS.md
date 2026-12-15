@@ -4,7 +4,7 @@ A running log, newest milestone first. For each milestone: what was built, decis
 
 ## 0.6.0-rc.4 — release fixes, the run of 2026-12-15
 
-0.6.0-rc.3 is on npm under `next` (all eight packages, their bytes checked afterwards), but its release run (49561110566) failed at the registry read-back: `@firescale/cli-linux-x64` had not shown after ten minutes, and showed some minutes later with the right `sha512`. Its staging tests and the real repos never ran. On attempt 1 of the same run, GitHub never gave `build / darwin-x64` a macOS runner and cancelled it after 15 minutes, and the job `can this run be re-run` was skipped. The owner asked for release fixes only, one pull request each, then 0.6.0-rc.4 to replace rc.3 on `next` with a full, clean run. The owner's prompt overrides "do not change the version". Worktree `../fs-rc4-wt`. The tamper guard and the hook matching are left for 0.6.1.
+0.6.0-rc.3 is on npm under `next` (all eight packages, their bytes checked afterwards), but its release run (49561110566) failed at the registry read-back: `@firescale/cli-linux-x64` had not shown after ten minutes, and showed some minutes later with the right `sha512`. Its staging tests and the real repos never ran. On attempt 1 of the same run, GitHub never gave `build / darwin-x64` a macOS runner and cancelled it after 15 minutes, and the job `can this run be re-run` was skipped. The owner asked for release fixes only, one pull request each, then 0.6.0-rc.4 to replace rc.3 on `next` with a full, clean run. The owner's prompt overrides "do not change the version". Worktree `../fs-rc4-wt`, removed at the end. The tamper guard and the hook matching are left for 0.6.1. Merged: #141 (pull request 1), #142 (2), #143 (3), #144 (4); pull request 5 is the version.
 
 **Pull request 1: the read-back waits thirty minutes (ADR 0104)**
 
@@ -33,6 +33,24 @@ A running log, newest milestone first. For each milestone: what was built, decis
 - ADR 0102's "Not done" names the way to make a re-run safe again: the MSVC linker's `/Brepro` through `-C link-arg=/Brepro` in `.cargo/config.toml` for the two Windows targets (or `/DEBUG:NONE`, no PDB), with `--remap-path-prefix` as optional hardening. rustc already passes `/PDBALTPATH:%_PDB%`; it documents no switch of its own; cargo's `trim-paths` is nightly only. Microsoft does not document `/Brepro` (not in the linker options list), and `link.exe` comes from the runner image, which is not pinned. So it must be shown on the runner first: two runs by hand with the same Windows sums, and again after an image update.
 - **From the fresh review, fixed:** the note had `/PDBALTPATH` as a step to take (rustc already passes it) and path remapping as needed (no path differed); it now names the unpinned linker and `CARGO_ENCODED_RUSTFLAGS`; the test's "nothing passes it yet" now reads `.cargo/config.toml`, `Cargo.toml`, the build scripts and both workflows.
 - **Failing test first:** `ADR 0102 writes down reproducible Windows builds ...`, seen failing; it also requires that nothing passes `/Brepro` yet.
+
+**Pull request 5: version 0.6.0-rc.4 and `CHANGELOG.md`**
+
+- `node scripts/bump-version.mjs 0.6.0-rc.4` (Cargo.toml, Cargo.lock, the five package.json). The three snapshot files that hold the version (`agent-files`, `hooks`, `scaffold`) follow it; each differs from the old one in the version only (checked with the version masked).
+- **Failing test first:** `changelog.test.ts`, both cases seen failing after the bump; the second caught the upgrade line that still offered `firescale@0.6.0-rc.3`.
+- `CHANGELOG.md`: the heading and install commands name rc.4; a paragraph on rc.3 (on npm under `next`, all eight checked on 2026-12-15 with `npm view`; its read-back gave up on `@firescale/cli-linux-x64`, which npm showed late; its staging tests and the real repos never ran; its bytes were checked afterwards); a section "Since 0.6.0-rc.3" with items 1 to 3.
+- Labelled `release`, so macOS and Windows run.
+- **From the fresh review, fixed:** the rc.3 paragraph now tells the second run's two attempts apart (the runner cancel, then the publish); the 50-minute limit holds "with a registry that answers" (ADR 0104); the rc.2 paragraph points to rc.4. Pre-existing, not changed: `release-rerun.mjs`'s message and `RELEASING.md` give `0.6.0-rc.4` as the example of a next pre-release, which reads oddly if rc.4's own run fails; a placeholder would be better.
+- **To release:** tag `v0.6.0-rc.4` on the merge commit, title `firescale 0.6.0-rc.4`. No tag was pushed. Do not re-run rc.3's run 49561110566.
+
+**Needs your decision (this run)**
+
+- **The tamper guard's report on #141:** two read-back tests changed their expected values (ten minutes to thirty, as asked). It is report-only, and #141 was merged on green; the pull request flags it for your approval.
+- **A re-run advice from outside the run** (ADR 0105, Not done): a workflow started by `workflow_run` when a Release run completes would answer even when GitHub skips the run's own jobs, as in rc.3. It is a new workflow reading another run's artifacts (`actions: read`).
+- **Safe release re-runs** (ADR 0102, Not done): try `/Brepro` (two Release runs by hand on a branch, same Windows sums, and again after an image update), or continue a re-run from sums recorded at publishing. Until then any failure past publishing costs a new version.
+- **Dependabot** (ADR 0106): turn on Dependabot security updates in the repository's settings (a setting, not a file)? Add an MSRV job to CI, so the `tree-sitter` holds are checked, not kept by hand? Keep the scaffold's action pins (`workflow.rs`) in step with the workflows'?
+- **The read-back's worst cases** (ADR 0104, from the fresh review): a per-fetch timeout and a wall-clock deadline in `checkOnRegistry`, so a failing registry or a hung publish cannot reach the job's 50-minute limit before the read-back names what is missing.
+- Still open from the run before (below): #128's partial per-test results, #127's `@next` and `@latest` hooks, the loose hook matcher (these wait for 0.6.1), and the weekly schedule that GitHub turns off after 60 quiet days.
 
 ## Issues #123 to #128, the release read-back, and 0.6.0-rc.3 — the run of 2026-12-07
 
