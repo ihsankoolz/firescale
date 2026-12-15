@@ -40,6 +40,7 @@ A running log, newest milestone first. For each milestone: what was built, decis
 - **Failing test first:** `changelog.test.ts`, both cases seen failing after the bump; the second caught the upgrade line that still offered `firescale@0.6.0-rc.3`.
 - `CHANGELOG.md`: the heading and install commands name rc.4; a paragraph on rc.3 (on npm under `next`, all eight checked on 2026-12-15 with `npm view`; its read-back gave up on `@firescale/cli-linux-x64`, which npm showed late; its staging tests and the real repos never ran; its bytes were checked afterwards); a section "Since 0.6.0-rc.3" with items 1 to 3.
 - Labelled `release`, so macOS and Windows run.
+- **From the fresh review, fixed:** the rc.3 paragraph now tells the second run's two attempts apart (the runner cancel, then the publish); the 50-minute limit holds "with a registry that answers" (ADR 0104); the rc.2 paragraph points to rc.4. Pre-existing, not changed: `release-rerun.mjs`'s message and `RELEASING.md` give `0.6.0-rc.4` as the example of a next pre-release, which reads oddly if rc.4's own run fails; a placeholder would be better.
 - **To release:** tag `v0.6.0-rc.4` on the merge commit, title `firescale 0.6.0-rc.4`. No tag was pushed. Do not re-run rc.3's run 49561110566.
 
 **Needs your decision (this run)**
