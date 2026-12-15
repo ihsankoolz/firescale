@@ -340,6 +340,10 @@ describe('scripts/publish-npm.mjs', () => {
     expect(first.code).toBe(1);
     expect(first.stderr).toContain('npm publish failed for @firescale/sdk@1.2.3');
     expect(first.stderr).toContain('run the job again');
+    // Six went out, so this release may not be run again (ADR 0102).
+    expect(first.stderr).toContain(
+      '6 of the 8 packages of 1.2.3 are on npm, so do not re-run this release: ship a new version',
+    );
     // firescale itself was never attempted.
     expect(await npm.calls()).toHaveLength(7);
 
@@ -1048,7 +1052,7 @@ describe('.github/workflows/release.yml', () => {
     expect(advice).toContain("contains(needs.*.result, 'failure')");
     expect(advice).toContain('node scripts/release-rerun.mjs --version "$VERSION" --advice');
     for (const name of ['version', 'build', 'smoke', 'staging', 'promote', 'rollback']) {
-      expect(advice).toMatch(new RegExp(`needs: \\[[^\\]]*\\b${name}\\b`));
+      expect(advice).toMatch(new RegExp(`needs:\\s*\\[[^\\]]*\\b${name}\\b`));
     }
     // The stand-in's registry file is named only in a rehearsal.
     expect(text).not.toContain('FSCALE_FAKE_NPM_STATE: rehearsal/registry.json');
@@ -1099,6 +1103,7 @@ describe('.github/workflows/release.yml', () => {
       'smoke-latest',
       'rollback',
       'issue',
+      'rerun-advice',
     ]);
     const turnedOff = /^\s*(- )?[\w-]*cache[\w-]*: (false|none)$/i;
     const found = names.flatMap((name) =>
