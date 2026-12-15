@@ -2,6 +2,17 @@
 
 A running log, newest milestone first. For each milestone: what was built, decisions made on your behalf (with the ADR), known limits, and what needs your decision. Anything you could reasonably disagree with is under "Needs your decision".
 
+## 0.6.0-rc.4 — release fixes, the run of 2026-12-15
+
+0.6.0-rc.3 is on npm under `next` (all eight packages, their bytes checked afterwards), but its release run (49561110566) failed at the registry read-back: `@firescale/cli-linux-x64` had not shown after ten minutes, and showed some minutes later with the right `sha512`. Its staging tests and the real repos never ran. On attempt 1 of the same run, GitHub never gave `build / darwin-x64` a macOS runner and cancelled it after 15 minutes, and the job `can this run be re-run` was skipped. The owner asked for release fixes only, one pull request each, then 0.6.0-rc.4 to replace rc.3 on `next` with a full, clean run. The owner's prompt overrides "do not change the version". Worktree `../fs-rc4-wt`. The tamper guard and the hook matching are left for 0.6.1.
+
+**Pull request 1: the read-back waits thirty minutes (ADR 0104)**
+
+- `READBACK_GAPS_MS`: the first ten minutes as before (5 s to 60 s), then ten gaps of 120 s: thirty minutes, 24 reads, each package's state printed every round. A package that never shows still fails the job, by name; the staging tests never start without all eight.
+- The staging job's `timeout-minutes`: 25 to 50. A test requires at least the read-back plus fifteen minutes, read from `READBACK_GAPS_MS`.
+- Promotion's three reads are unchanged.
+- **Failing tests first:** the two read-back cases (now thirty minutes, `of 30m waited`) and the new timeout case, each seen failing.
+
 ## Issues #123 to #128, the release read-back, and 0.6.0-rc.3 — the run of 2026-12-07
 
 The owner asked to fix the issues filed from the playground (`../firescale-playground`), one pull request each in the order #124, #126, #125, #128, #127, #123; to make the release's registry read-back wait longer and name a missing package; then 0.6.0-rc.3, with the fixes in `CHANGELOG.md`, and all seven scenarios run again. The owner's prompt overrides "do not change the version" for the last pull request. No tag is pushed. Reproductions use `scripts/scenario.mjs local` on the scenario branches that exist; `create` is not run, because it first closes the playground's open scenario pull requests and deletes their branches on GitHub. The issues about `adopt` have no scenario case: they are reproduced on the playground's commit before adoption (6f07ad5), in a scratch copy.
