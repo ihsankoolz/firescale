@@ -12,9 +12,9 @@ rust-version = "1.85"
 [workspace.dependencies]
 firescale-core = { path = "crates/core" }
 firescale-rules = { path = "crates/rules" }
-serde = { version = "=1.0.229", features = ["derive"] }
+serde = { version = "=1.0.230", features = ["derive"] }
 # preserve_order: config keys are reported in the order the user wrote them.
-serde_json = { version = "=1.0.154", features = ["preserve_order"] }
+serde_json = { version = "=1.0.157", features = ["preserve_order"] }
 tempfile = "=3.27.0"
 ignore = "=0.4.34"
 globset = "=0.4.21"
