@@ -338,7 +338,8 @@ jobs:
     runs-on: ubuntu-latest
     environment: staging
     # The read-back alone may take thirty minutes (READBACK_GAPS_MS, ADR 0104):
-    # the job's limit must never cut it short.
+    # the limit leaves it room, for a registry that answers. A registry that
+    # keeps failing, or a hung publish, can still reach the limit.
     timeout-minutes: 50
     # A rehearsal uses the stand-in for npm, and its registry file (ADR 0092).
     # For a tag push the expression is empty: the real npm.

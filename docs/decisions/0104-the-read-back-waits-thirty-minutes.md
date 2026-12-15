@@ -25,9 +25,16 @@ Written first and seen failing:
 
 ## Consequences
 
-- A read-back that gives up now takes thirty minutes, not ten. A staging job that is cut off at 50 minutes is a hung publish, not a slow registry.
+- A read-back that gives up now takes thirty minutes, not ten. With a registry that answers, the job ends well inside 50 minutes; a cut-off at 50 minutes is a registry that keeps failing or a hung publish (Not done).
 - Up to 24 rounds of public reads of at most eight packages.
 
 ## Not done
 
 - Whether npm can be slower still. Thirty minutes is three times the rc.3 case, which showed "some minutes" after ten. If a package ever needs longer, the job fails as before, naming it; nothing is published twice.
+
+## From the fresh review
+
+Nothing newly broken. Two pre-existing cases, logged and not fixed (each ends in a failed staging job and "ship a new version", as before; the ratio of limit to worst case is about the old one):
+
+- **A registry that keeps failing.** A read that fails is tried three times, 2 s and 4 s apart, with no timeout of its own on the fetch. With all eight failing for the whole read-back, each round costs about 48 s more than its gap, about 19 minutes over 24 rounds, and the job's 50-minute limit can end it before the read-back names the missing packages. A per-fetch timeout (`AbortSignal.timeout`) and a wall-clock deadline in `checkOnRegistry` would fix it.
+- **A hung publish.** Each `npm publish` may take ten minutes before it is stopped (`publish-npm.mjs`). One hang still fits (about 47 minutes); two, plus a full read-back, do not. That was so with the old limit too.
