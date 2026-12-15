@@ -247,40 +247,78 @@ export async function distTags(name) {
 }
 
 /**
- * Checks that the registry holds the bytes of each tarball, and that `tag`
- * (when given) points at the version. Reads again for a while: a new version
- * or tag can take a moment to show.
+ * The gaps between reads while the registry catches up after a publish: from
+ * 5 s, growing to 60 s, ten minutes in all. npm can take minutes to
+ * show a new version (the rc.2 release run gave up after one).
  */
-export async function checkOnRegistry(steps, version, { tag, attempts = 10, wait = 6000 } = {}) {
-  for (const step of steps) {
-    const label = `${step.name}@${version}`;
-    const want = await integrity(step.file);
-    let problem = '';
-    for (let attempt = 1; attempt <= attempts; attempt += 1) {
+export const READBACK_GAPS_MS = [5_000, 10_000, 15_000, 30_000, ...Array(9).fill(60_000)];
+
+/** 1m 05s, 10m, 0s. */
+function shortTime(ms) {
+  const seconds = Math.round(ms / 1000);
+  const minutes = Math.floor(seconds / 60);
+  if (minutes === 0) return `${seconds}s`;
+  const rest = seconds % 60;
+  return rest === 0 ? `${minutes}m` : `${minutes}m ${String(rest).padStart(2, '0')}s`;
+}
+
+/**
+ * Checks that the registry holds the bytes of each tarball, and that `tag`
+ * (when given) points at the version. Reads again, in the growing `gaps`, for
+ * the packages that are not there yet, and prints the state of each while it
+ * waits. Bytes that differ fail at once: they never change once published.
+ */
+export async function checkOnRegistry(steps, version, { tag, gaps = READBACK_GAPS_MS } = {}) {
+  const total = gaps.reduce((sum, gap) => sum + gap, 0);
+  const want = new Map();
+  for (const step of steps) want.set(step, await integrity(step.file));
+  let pending = [...steps];
+  let waited = 0;
+  for (let round = 0; ; round += 1) {
+    const still = [];
+    for (const step of pending) {
+      const label = `${step.name}@${version}`;
       const document = await versionDocument(step.name, version);
       const got = document?.dist?.integrity;
+      let problem;
       if (document === undefined) {
-        problem = `${label} is not on the registry`;
-      } else if (got !== want) {
+        problem = { final: `${label} is not on the registry`, now: 'not on the registry yet' };
+      } else if (got !== want.get(step)) {
         // Bytes do not change once published: no point in reading again.
         throw new ReleaseError(
-          `${label} on the registry is not the bytes of ${path.basename(step.file)} (registry ${got ?? 'none'}, tarball ${want}). Do not promote ${version}: ship a new patch version.`,
+          `${label} on the registry is not the bytes of ${path.basename(step.file)} (registry ${got ?? 'none'}, tarball ${want.get(step)}). Do not promote ${version}, and do not re-run this release: ship a new version (RELEASING.md).`,
         );
-      } else if (tag !== undefined && (await distTags(step.name))[tag] !== version) {
-        problem = `${tag} of ${step.name} is ${(await distTags(step.name))[tag] ?? 'not set'}, not ${version}`;
-      } else {
-        problem = '';
-        break;
+      } else if (tag !== undefined) {
+        const now = (await distTags(step.name))[tag];
+        if (now !== version) {
+          const what = `${tag} is ${now ?? 'not set'}, not ${version}`;
+          problem = {
+            final: `${tag} of ${step.name} is ${now ?? 'not set'}, not ${version}`,
+            now: what,
+          };
+        }
       }
-      if (attempt < attempts) await sleep(waitMs(wait));
-    }
-    if (problem) {
-      throw new ReleaseError(
-        `${problem} after ${attempts} reads. Check the package on npmjs.com; then run the job again.`,
+      if (problem) {
+        still.push({ step, label, problem });
+        continue;
+      }
+      process.stdout.write(
+        `checked  ${label}: the registry has the bytes of ${path.basename(step.file)}${tag ? `, ${tag} is ${version}` : ''}\n`,
       );
     }
-    process.stdout.write(
-      `checked  ${label}: the registry has the bytes of ${path.basename(step.file)}${tag ? `, ${tag} is ${version}` : ''}\n`,
-    );
+    if (still.length === 0) return;
+    if (round >= gaps.length) {
+      throw new ReleaseError(
+        `after ${shortTime(total)} of reads, ${still.length} of the ${steps.length} packages are not as they should be: ${still.map((s) => s.problem.final).join('; ')}. Check them on npmjs.com. Do not re-run this release: a re-run would build the packages again, with other bytes (ADR 0102). If they show up later, ${version} is published but not checked: ship a new version (RELEASING.md).`,
+      );
+    }
+    for (const { label, problem } of still) {
+      process.stdout.write(
+        `waiting  ${label}: ${problem.now} (read ${round + 1}, ${shortTime(waited)} of ${shortTime(total)} waited)\n`,
+      );
+    }
+    await sleep(waitMs(gaps[round]));
+    waited += gaps[round];
+    pending = still.map((s) => s.step);
   }
 }

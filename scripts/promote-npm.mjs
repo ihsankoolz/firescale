@@ -181,7 +181,7 @@ async function promote(options) {
   checkNpm();
   const steps = plan(await tarballs(path.resolve(options.dir)), options.version);
   // The bytes once more, after the approval: what moves to latest is what was built.
-  await checkOnRegistry(steps, options.version, { attempts: 3 });
+  await checkOnRegistry(steps, options.version, { gaps: [6000, 6000] });
   // Nothing moves unless every latest is where the record left it, or already moved by this run.
   const current = {};
   for (const name of PACKAGES) {
