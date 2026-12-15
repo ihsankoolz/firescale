@@ -48,6 +48,12 @@ The owner asked to fix the issues filed from the playground (`../firescale-playg
 - **From the fresh review, fixed:** the first version stopped counting the native binary's path (`node_modules/@firescale/...`), which would have hidden that hook's removal (newly broken, test seen failing). Docs corrected. **Not done:** the guard's loose matcher and doctor's message (pre-existing; ADR 0100).
 - This narrows `--affected` and the step key for the `npx --yes firescale` form only, at the owner's request in #127.
 
+**Pull request 6: #123, the preview's push branches (ADR 0101)**
+
+- Reproduced on the playground's commit before adoption (6f07ad5), set up as in the issue (two local branches, pushed, no `origin/HEAD`), with a build of `main`: `adopt --dry-run` showed `branches: [master]`, and `adopt` wrote `[main, master]`.
+- Cause: the preview runs in a scratch copy made by `git init`, with no branch or remote, so the default branch was the copy's unborn `master`. The copy now records the real repo's answer in `.git/firescale-default-branch`, read while the real repo is still read.
+- **Failing tests first:** one in `scratch.rs` and one through the CLI in `scaffold.test.ts`, both seen failing. After the fix, the repro's dry run shows `[main, master]`.
+
 **Needs your decision (this run)**
 
 - #128, partial per-test results (ADR 0099, Not done): a step the base cannot excuse whose second run fails only on the base's own tests still blocks; a `new` step in that shape is `flaky`. Counting its unlabelled tests as new would make a pass easier.
