@@ -592,7 +592,7 @@ describe('fscale adopt', () => {
     expect(preview.code, preview.stderr).toBe(EXIT_OK);
     const real = await runCli(['adopt'], repo.root);
     expect(real.code, real.stderr).toBe(EXIT_OK);
-    const written = await repo.read('.github/workflows/ci.yml');
+    const written = (await repo.read('.github/workflows/ci.yml')) ?? '';
     const branches = written.split('\n').filter((line) => line.includes('branches:'));
     expect(branches.length).toBeGreaterThan(0);
     for (const line of branches) expect(preview.stdout).toContain(`+${line}\n`);
