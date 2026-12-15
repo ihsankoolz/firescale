@@ -343,11 +343,16 @@ impl Git {
         if !self.is_repo()? {
             return Ok(None);
         }
+        let safe = |name: &str| {
+            !name.is_empty()
+                && name
+                    .bytes()
+                    .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'.' | b'/'))
+        };
         let recorded = self.root.join(".git").join(RECORDED_DEFAULT_BRANCH);
-        if recorded.is_file() {
-            let name = std::fs::read_to_string(&recorded).unwrap_or_default();
+        if let Ok(name) = std::fs::read_to_string(&recorded) {
             let name = name.trim();
-            return Ok((!name.is_empty()).then(|| name.to_owned()));
+            return Ok(safe(name).then(|| name.to_owned()));
         }
         let line = |args: &[&str]| -> Option<String> {
             run_git(&self.root, args)
@@ -374,12 +379,7 @@ impl Git {
                 }
             }
         };
-        Ok(branch.filter(|name| {
-            !name.is_empty()
-                && name
-                    .bytes()
-                    .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'.' | b'/'))
-        }))
+        Ok(branch.filter(|name| safe(name)))
     }
 
     /// Repo-relative paths in the git index, sorted. Empty outside a git repo.

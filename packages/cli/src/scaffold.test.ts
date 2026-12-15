@@ -571,7 +571,13 @@ describe('fscale adopt', () => {
     // default branch to name, and both runs must say so the same way.
     const repo = await bare();
     const git = (...args: string[]) =>
-      run('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', ...args], { cwd: repo.root });
+      run(
+        'git',
+        ['-c', 'user.name=t', '-c', 'user.email=t@t', '-c', 'commit.gpgsign=false', ...args],
+        {
+          cwd: repo.root,
+        },
+      );
     await git('checkout', '--quiet', '-B', 'main');
     await git('add', '--all');
     await git('commit', '--quiet', '--no-verify', '-m', 'init');

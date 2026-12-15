@@ -263,6 +263,8 @@ mod tests {
                 "-c",
                 "user.name=t",
                 "-c",
+                "commit.gpgsign=false",
+                "-c",
                 "user.email=t@t",
                 "commit",
                 "--quiet",

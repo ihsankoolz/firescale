@@ -53,6 +53,7 @@ The owner asked to fix the issues filed from the playground (`../firescale-playg
 - Reproduced on the playground's commit before adoption (6f07ad5), set up as in the issue (two local branches, pushed, no `origin/HEAD`), with a build of `main`: `adopt --dry-run` showed `branches: [master]`, and `adopt` wrote `[main, master]`.
 - Cause: the preview runs in a scratch copy made by `git init`, with no branch or remote, so the default branch was the copy's unborn `master`. The copy now records the real repo's answer in `.git/firescale-default-branch`, read while the real repo is still read.
 - **Failing tests first:** one in `scratch.rs` and one through the CLI in `scaffold.test.ts`, both seen failing. After the fix, the repro's dry run shows `[main, master]`.
+- **From the fresh review:** nothing newly broken; the recorded name goes through the YAML-safe filter, an unreadable file falls back to git, test commits are unsigned. Pre-existing (ADR 0101, Not done): `newer_starter` reads the live repo's branches, so a written `ci.yml` can read as older in a pull request's CI; `branch-name`'s preview; a separate default-branch rule in `blame.rs`.
 
 **Needs your decision (this run)**
 
