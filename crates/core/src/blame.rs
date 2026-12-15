@@ -2245,8 +2245,13 @@ fn rerun_new_failures(
 ) {
     for index in 0..report.steps.len() {
         // The check is deterministic: its result on the head is final.
-        let blocks_without_base =
-            report.steps[index].label.is_none() && report.steps[index].base.is_some();
+        // Not a step left out of the base run for its known time (ADR
+        // 0062): a second run of it could not end within the budget either.
+        let blocks_without_base = report.steps[index].label.is_none()
+            && report.steps[index]
+                .base
+                .as_ref()
+                .is_some_and(|base| base.status != BaseStatus::OverBudget);
         if report.steps[index].name == "check"
             || !(report.steps[index].label == Some(Label::New) || blocks_without_base)
             || report.steps[index].status != StepStatus::Failed
@@ -2288,12 +2293,28 @@ fn rerun_new_failures(
         }
         // A failing test of the change itself is never excused as flaky
         // (ADR 0073): it stays new, and a second run would change nothing.
+        // When the base cannot excuse the step, every failing test counts,
+        // one it fails the same way too (fresh review of #128).
+        let every: Vec<crate::verify::FailedTest>;
+        let considered = if blocks_without_base {
+            every = step
+                .failed_tests
+                .iter()
+                .map(|test| crate::verify::FailedTest {
+                    id: test.id.clone(),
+                    label: Some(Label::New),
+                })
+                .collect();
+            &every
+        } else {
+            &step.failed_tests
+        };
         let own = own_tests(
             run.root,
             run.changed,
             step.command.as_deref(),
             step.project.as_deref(),
-            &step.failed_tests,
+            considered,
             &dir,
         );
         if let Some((file, id)) = own.first() {
@@ -2333,8 +2354,10 @@ fn rerun_new_failures(
         if again.status == StepStatus::Passed {
             step.label = Some(Label::Flaky);
             for test in &mut step.failed_tests {
-                // A test the base failed for another reason has no label.
-                if test.label == Some(Label::New) || (blocks_without_base && test.label.is_none()) {
+                // The whole step passed: with no base to excuse it, every
+                // failing test passed the second time, also one that fails
+                // on the base too (the summary then says just that).
+                if test.label == Some(Label::New) || blocks_without_base {
                     test.label = Some(Label::Flaky);
                 }
             }
