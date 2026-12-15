@@ -40,6 +40,10 @@ The owner asked to fix the issues filed from the playground (`../firescale-playg
 - **Not done** (ADR 0099): partial per-test results on the new path still block (counting them would make a pass easier: under "Needs your decision" below); a pre-existing wording issue on `new` steps.
 - With the fix, the same loop on the playground gave on run 10: `verify: OK - no new failures; flaky (failed, then passed when run again)`, note `...for a different reason: tests/test_flaky.py::test_sometimes_fails; it passed when run again, so it is flaky and does not block.`
 
+**Needs your decision (this run)**
+
+- #128, partial per-test results (ADR 0099, Not done): a step the base cannot excuse whose second run fails only on the base's own tests still blocks; a `new` step in that shape is `flaky`. Counting its unlabelled tests as new would make a pass easier.
+
 ## 0.6.0-rc.2 — the release run of 2026-12-04
 
 The release run for `v0.6.0-rc.1` (47316559345) failed at its audit: cross-spawn 7.0.6 through eslint, GHSA-ghv9-86vm-4v8m (critical) and GHSA-m6qr-m48x-3xhh (high), patched in 7.1.0. Nothing was published. The owner asked for the fix, the same audit in CI, and the version 0.6.0-rc.2. The owner's prompt overrides "do not change the version" for this run. No tag is pushed: the owner tags.
