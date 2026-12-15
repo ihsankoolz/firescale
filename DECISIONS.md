@@ -72,6 +72,13 @@ The owner asked to fix the issues filed from the playground (`../firescale-playg
 - `CHANGELOG.md`: the heading and install commands name rc.3; a paragraph says rc.2 is on npm under `next` but its release run never finished (the read-back gave up, a re-run rebuilt other Windows bytes) and its staging tests never ran; a section "Since 0.6.0-rc.2" with each fix of this run (#123 to #128 and the release changes).
 - **To release:** tag `v0.6.0-rc.3` on the merge commit, title `firescale 0.6.0-rc.3`. No tag was pushed.
 
+**The scenarios, 2026-12-15** (playground pull request #26, `SCENARIOS.md`)
+
+- All seven run locally against a release build of `main` at 07d5af5 (0.6.0-rc.3; the same tree as the version pull request's), and in CI on the playground's #19 to #25 (0.5.3, npm's `latest`). Each is as expected.
+- The one difference: scenario 4 lists 3 findings locally and 2 in CI. 0.5.3 predates `runner-weakened`, so `|| exit 0` is missing there; explained, not a bug.
+- #125 and #128 were also run in their own setups with this build. A linked `.venv` gives `pre-existing ... with the same output`. The 1-in-9 flaky path came up on run 5 of a loop and gave `flaky`, with the note that it passed when run again.
+- The release of rc.3 was not started: no tag was pushed.
+
 **Needs your decision (this run)**
 
 - #128, partial per-test results (ADR 0099, Not done): a step the base cannot excuse whose second run fails only on the base's own tests still blocks; a `new` step in that shape is `flaky`. Counting its unlabelled tests as new would make a pass easier.
