@@ -23,6 +23,8 @@ describe('.github/dependabot.yml', () => {
     expect(text).toMatch(/^version: 2\n/m);
     const all = entries(text);
     expect([...all.keys()].sort()).toEqual(['cargo', 'github-actions', 'npm']);
+    // One entry each: a second one would be lost in the map above.
+    expect(text.match(/^ {2}- package-ecosystem: /gm)).toHaveLength(3);
     for (const [ecosystem, entry] of all) {
       expect(entry, ecosystem).toMatch(/\n {4}directory: '?\/'?\n/);
       expect(entry, ecosystem).toMatch(/\n {4}schedule:\n {6}interval: '?weekly'?\n/);
@@ -39,6 +41,22 @@ describe('.github/dependabot.yml', () => {
       expect(groups, ecosystem).toMatch(/\n {8}update-types: \['minor', 'patch'\]\n?/);
       // A major is not in the group, so Dependabot opens it on its own.
       expect(groups, ecosystem).not.toContain('major');
+    }
+  });
+
+  it('holds the crates whose next versions need a newer Rust than rust-version (ADR 0033)', async () => {
+    // CI builds with rust-toolchain.toml's Rust, not the declared 1.85, so a
+    // green pull request would not show that the MSRV broke.
+    const cargo = entries(await config()).get('cargo') ?? '';
+    const manifest = await readFile(path.join(REPO, 'Cargo.toml'), 'utf8');
+    expect(manifest).toMatch(/^rust-version = "1\.85"$/m);
+    for (const [name, from] of [
+      ['tree-sitter', '0.27'],
+      ['tree-sitter-language', '0.1.8'],
+    ] as const) {
+      expect(cargo, name).toContain(
+        `      - dependency-name: ${name}\n        versions: ['>=${from}']\n`,
+      );
     }
   });
 
