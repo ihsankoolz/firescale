@@ -1161,6 +1161,37 @@ describe('.github/workflows/release.yml', () => {
     ).toHaveLength(4);
   });
 
+  it('says whether a re-run is safe after any failed or cancelled job, and RELEASING.md says what to do when it does not run (ADR 0105)', async () => {
+    const text = await read();
+    const advice = job(text, 'rerun-advice');
+    // It needs every other job of the workflow, so a cancel anywhere reaches its condition.
+    const jobs = [...(text.split(/\njobs:\n/)[1] ?? '').matchAll(/^ {2}([a-z][\w-]*):$/gm)].map(
+      (m) => m[1],
+    );
+    expect(jobs.length).toBeGreaterThan(10);
+    const needs = /needs:\s*\[([^\]]*)\]/
+      .exec(advice)?.[1]
+      ?.split(',')
+      .map((n) => n.trim())
+      .filter((n) => n !== '');
+    expect(needs?.sort()).toEqual(jobs.filter((name) => name !== 'rerun-advice').sort());
+    // always(): it runs after a cancel too, the run's or a job's (runs 49573923424 and
+    // 49574427404: needs.<matrix job>.result was 'cancelled', and this condition was true).
+    expect(advice).toMatch(
+      /if: >-\n\s+always\(\) && needs\.version\.outputs\.version != ''\n\s+&& \(contains\(needs\.\*\.result, 'failure'\) \|\| contains\(needs\.\*\.result, 'cancelled'\)\)\n/,
+    );
+    // The rc.3 run: GitHub skipped it after a job no runner picked up. RELEASING.md says
+    // what to check by hand when the run has no answer.
+    const releasing = await readFile(path.join(REPO, 'RELEASING.md'), 'utf8');
+    expect(releasing).toContain(
+      'does not say **Safe to re-run** or **Not safe to re-run** (the job **can this run be re-run** was skipped',
+    );
+    expect(releasing).toContain("/artifacts?name=publish-started\" --jq '.total_count'");
+    expect(releasing).toContain(
+      'npm view <package>@<version> version --registry https://registry.npmjs.org',
+    );
+  });
+
   it('pins every action to a commit', async () => {
     const uses = (await read()).match(/uses: .+/g) ?? [];
     expect(uses.length).toBeGreaterThan(8);

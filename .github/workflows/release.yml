@@ -767,7 +767,12 @@ jobs:
     # ADR 0102: after a failure or a cancel, whether a re-run is safe, in the
     # run's summary. Never safe once a package of the version is on npm: a
     # re-run would build it again, with other bytes (the Windows binaries
-    # always differ), and the gate refuses it.
+    # always differ), and the gate refuses it. It needs every other job, so a
+    # cancel anywhere reaches its condition (ADR 0105: a running leg cancelled
+    # on its time limit, and a never-started leg cancelled with the run, each
+    # gave 'cancelled'). In the rc.3 run GitHub skipped it anyway, after a job
+    # no runner picked up: RELEASING.md says what to check by hand when the
+    # run gives no answer.
     needs:
       [
         version,

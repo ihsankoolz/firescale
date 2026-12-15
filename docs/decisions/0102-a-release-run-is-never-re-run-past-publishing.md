@@ -1,6 +1,6 @@
 # 0102 — A release run is never re-run past publishing; the read-back waits ten minutes
 
-Status: accepted (2026-12-15). Amends ADR 0092 (staging and production through dist-tags): its "built to be run again" no longer holds once a package is on npm, and a re-run of promotion is refused. The read-back's ten minutes are thirty since ADR 0104.
+Status: accepted (2026-12-15). Amends ADR 0092 (staging and production through dist-tags): its "built to be run again" no longer holds once a package is on npm, and a re-run of promotion is refused. The read-back's ten minutes are thirty since ADR 0104. ADR 0105 adds what to check by hand when the job `can this run be re-run` does not run.
 
 ## Context
 

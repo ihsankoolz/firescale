@@ -13,6 +13,13 @@ A running log, newest milestone first. For each milestone: what was built, decis
 - Promotion's three reads are unchanged.
 - **Failing tests first:** the two read-back cases (now thirty minutes, `of 30m waited`) and the new timeout case, each seen failing.
 
+**Pull request 2: the re-run advice after a job GitHub cancels (ADR 0105)**
+
+- GitHub's docs (expressions, contexts, workflow cancellation, limits; read 2026-12-15) do not explain the skip. They are silent on a matrix job's result with a cancelled leg, and on jobs not yet started when GitHub cancels one.
+- Two experiments on a throwaway orphan branch (deleted afterwards), with the advice job's exact condition. A leg GitHub cancelled on its time limit (run 49573923424), and a leg no runner picked up, then the run cancelled (run 49574427404). Each gave `needs.build.result` `cancelled`, and the advice ran. So the condition is right. What GitHub did in the rc.3 run, skipping every remaining job at once after a hosted job was "not acquired", could not be reproduced or explained.
+- **No condition can be shown to cover it.** The condition stays, pinned by a test (it needs every other job; `always()`; `failure` or `cancelled`). `RELEASING.md` now says what to do when the advice is skipped or missing: check that the run has no `publish-started` artifact, and run `npm view <package>@<version> version` for all eight; a re-run is safe only if both show nothing.
+- **Failing test first:** the new workflow and `RELEASING.md` case, seen failing on `RELEASING.md`.
+
 ## Issues #123 to #128, the release read-back, and 0.6.0-rc.3 — the run of 2026-12-07
 
 The owner asked to fix the issues filed from the playground (`../firescale-playground`), one pull request each in the order #124, #126, #125, #128, #127, #123; to make the release's registry read-back wait longer and name a missing package; then 0.6.0-rc.3, with the fixes in `CHANGELOG.md`, and all seven scenarios run again. The owner's prompt overrides "do not change the version" for the last pull request. No tag is pushed. Reproductions use `scripts/scenario.mjs local` on the scenario branches that exist; `create` is not run, because it first closes the playground's open scenario pull requests and deletes their branches on GitHub. The issues about `adopt` have no scenario case: they are reproduced on the playground's commit before adoption (6f07ad5), in a scratch copy.
