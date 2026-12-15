@@ -1198,11 +1198,23 @@ describe('.github/workflows/release.yml', () => {
       'utf8',
     );
     const notDone = adr.split(/\n## Not done\n/)[1]?.split(/\n## /)[0] ?? '';
-    for (const flag of ['-C link-arg=/Brepro', '/PDBALTPATH:%_PDB%', '--remap-path-prefix']) {
+    for (const flag of ['-C link-arg=/Brepro', '/DEBUG:NONE', '--remap-path-prefix']) {
       expect(notDone, flag).toContain(flag);
     }
-    // Written down, not built: nothing passes the flag yet.
-    expect(await read()).not.toContain('Brepro');
+    // Written down, not built: nothing passes the flag yet, where the ADR says
+    // it would go or anywhere else a build reads flags from.
+    expect(notDone).toContain('`.cargo/config.toml`');
+    for (const file of [
+      ['.cargo', 'config.toml'],
+      ['.cargo', 'config'],
+      ['Cargo.toml'],
+      ['.github', 'workflows', 'release.yml'],
+      ['.github', 'workflows', 'ci.yml'],
+      ...['cli', 'core', 'rules', 'testkit'].map((crate) => ['crates', crate, 'build.rs']),
+    ]) {
+      const text = await readFile(path.join(REPO, ...file), 'utf8').catch(() => '');
+      expect(text, file.join('/')).not.toMatch(/Brepro/i);
+    }
   });
 
   it('pins every action to a commit', async () => {
