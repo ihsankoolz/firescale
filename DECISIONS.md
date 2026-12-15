@@ -30,7 +30,8 @@ A running log, newest milestone first. For each milestone: what was built, decis
 
 **Pull request 4: reproducible Windows builds, written down in ADR 0102 (not built)**
 
-- ADR 0102's "Not done" names the way to make a re-run safe again: the MSVC linker's `/Brepro` through `-C link-arg=/Brepro` in `.cargo/config.toml` for the two Windows targets, `/PDBALTPATH:%_PDB%` (or `/DEBUG:NONE`), and `--remap-path-prefix`. rustc documents no switch of its own; cargo's `trim-paths` is nightly only. Microsoft does not document `/Brepro` (not in the linker options list), so it must be shown on the runner first: two runs by hand, the same Windows sums.
+- ADR 0102's "Not done" names the way to make a re-run safe again: the MSVC linker's `/Brepro` through `-C link-arg=/Brepro` in `.cargo/config.toml` for the two Windows targets (or `/DEBUG:NONE`, no PDB), with `--remap-path-prefix` as optional hardening. rustc already passes `/PDBALTPATH:%_PDB%`; it documents no switch of its own; cargo's `trim-paths` is nightly only. Microsoft does not document `/Brepro` (not in the linker options list), and `link.exe` comes from the runner image, which is not pinned. So it must be shown on the runner first: two runs by hand with the same Windows sums, and again after an image update.
+- **From the fresh review, fixed:** the note had `/PDBALTPATH` as a step to take (rustc already passes it) and path remapping as needed (no path differed); it now names the unpinned linker and `CARGO_ENCODED_RUSTFLAGS`; the test's "nothing passes it yet" now reads `.cargo/config.toml`, `Cargo.toml`, the build scripts and both workflows.
 - **Failing test first:** `ADR 0102 writes down reproducible Windows builds ...`, seen failing; it also requires that nothing passes `/Brepro` yet.
 
 ## Issues #123 to #128, the release read-back, and 0.6.0-rc.3 — the run of 2026-12-07
