@@ -21,13 +21,15 @@ interface Answer {
 /**
  * Writes a stand-in for `tool` into `dir`. Its first run on the head fails
  * with `failing`; every later run, and every run on the base commit, passes
- * with `passing`. Each run is logged to `calls.log` as `head` or `base`.
+ * with `passing`. With `onBase`, every run on the base commit fails with it
+ * instead. Each run is logged to `calls.log` as `head` or `base`.
  */
 async function writeFlakyTool(
   dir: string,
   tool: string,
   failing: Answer,
   passing: Answer,
+  onBase?: Answer,
 ): Promise<void> {
   await mkdir(dir, { recursive: true });
   const script = [
@@ -40,17 +42,19 @@ async function writeFlakyTool(
     "const marker = path.join(__dirname, 'ran-once');",
     'const first = !base && !fs.existsSync(marker);',
     "if (first) fs.writeFileSync(marker, 'x');",
-    "const answer = JSON.parse(fs.readFileSync(path.join(__dirname, 'answers.json'), 'utf8'))[first ? 'failing' : 'passing'];",
+    "const answers = JSON.parse(fs.readFileSync(path.join(__dirname, 'answers.json'), 'utf8'));",
+    'const failsOnBase = base && answers.onBase !== undefined;',
+    "const answer = failsOnBase ? answers.onBase : answers[first ? 'failing' : 'passing'];",
     "const words = [...(process.env.PYTEST_ADDOPTS || '').matchAll(/'([^']*)'|(\\S+)/g)].map((m) => m[1] ?? m[2]);",
     "const report = /^--junitxml=(.+)$/.exec(words.find((w) => w.startsWith('--junitxml=')) || '');",
     'if (report && answer.junit) fs.writeFileSync(report[1], answer.junit);',
     'if (answer.out) process.stdout.write(answer.out);',
     'if (answer.err) process.stderr.write(answer.err);',
-    'process.exit(first ? 1 : 0);',
+    'process.exit(first || failsOnBase ? 1 : 0);',
     '',
   ].join('\n');
   await writeFile(path.join(dir, 'tool.cjs'), script);
-  await writeFile(path.join(dir, 'answers.json'), JSON.stringify({ failing, passing }));
+  await writeFile(path.join(dir, 'answers.json'), JSON.stringify({ failing, passing, onBase }));
   await writeFile(path.join(dir, 'calls.log'), '');
   if (process.platform === 'win32') {
     await writeFile(path.join(dir, `${tool}.cmd`), `@"${process.execPath}" "%~dp0tool.cjs" %*\r\n`);
@@ -210,7 +214,11 @@ const RUNNERS: Runner[] = [
 ];
 
 /** A repo on a `feature` branch off `main`, whose only step is the runner's command. */
-async function repoWith(runner: Runner, files: Record<string, string> = runner.files) {
+async function repoWith(
+  runner: Runner,
+  files: Record<string, string> = runner.files,
+  onBase?: Answer,
+) {
   const repo = await fixtures.create({
     files: {
       'firescale.config.json': JSON.stringify({
@@ -227,7 +235,7 @@ async function repoWith(runner: Runner, files: Record<string, string> = runner.f
   await commitAll(root, 'base');
   expect((await runGit(root, ['checkout', '--quiet', '-b', 'feature'])).code).toBe(0);
   const tools = path.join(root, '..', `${path.basename(root)}-tools`);
-  await writeFlakyTool(tools, runner.tool, runner.failing, runner.passing);
+  await writeFlakyTool(tools, runner.tool, runner.failing, runner.passing, onBase);
   const current = process.env['PATH'] ?? process.env['Path'] ?? '';
   const env = {
     PATH: `${tools}${path.delimiter}${current}`,
@@ -292,6 +300,30 @@ describe('a failing test that passes when run again', () => {
       expect(await calls()).toEqual(['head', 'base', 'head']);
     });
   }
+
+  it('is never run again when the change edited its file and the base fails it another way (#128)', async () => {
+    // Issue #128 runs once more a failure the base cannot excuse. That
+    // second run must not excuse a failing test of the change itself either:
+    // here its tests have no label, as the base fails them for another reason.
+    const [pytestRunner] = RUNNERS;
+    if (!pytestRunner) throw new Error('no pytest runner');
+    const { verify, append, calls } = await repoWith(pytestRunner, pytestRunner.files, {
+      out: '===== test session starts =====\nFAILED tests/test_pay.py::test_charges - assert 3 == 5\n',
+      junit: junit('<failure message="assert 3 == 5">another trace</failure>'),
+    });
+    await append(pytestRunner.testFile, comment(pytestRunner));
+
+    const result = await verify('--json');
+    expect(result.code).toBe(EXIT_VIOLATIONS);
+    const { report, step } = testStep(result.stdout);
+    expect(step.status).toBe('failed');
+    expect(step.label).toBeUndefined();
+    expect(report.ok).toBe(false);
+    expect(report.notes?.join('\n')).toContain(
+      `test: not run again, and it still blocks: 1 failing test is in a file this change added or edited (tests/test_pay.py: ${pytestRunner.id}). A failing test of the change itself is never labelled flaky (ADR 0073).`,
+    );
+    expect(await calls()).toEqual(['head', 'base']);
+  });
 
   it('stays new when the change added the test file', async () => {
     const [, vitestRunner] = RUNNERS;
