@@ -65,6 +65,13 @@ The owner asked to fix the issues filed from the playground (`../firescale-playg
 - **Failing tests first:** the read-back cases, the gate's six cases and the workflow case, all seen failing; from the fresh review, three more (the marker, `--any-attempt`, a failed read), seen failing.
 - **From the fresh review, fixed:** the gate and the advice trusted npm's lag (the marker); a re-pushed tag passed (`--any-attempt`); a registry error ended the read-back; the advice skipped cancels; stale comments and wording.
 
+**Pull request 8: version 0.6.0-rc.3 and `CHANGELOG.md`**
+
+- `node scripts/bump-version.mjs 0.6.0-rc.3` (Cargo.toml, Cargo.lock, the five package.json). The three snapshot files that hold the version follow it; each differs from the old one in the version only (checked with the version masked).
+- **Failing test first:** `changelog.test.ts`, both cases seen failing after the bump and before the CHANGELOG edit.
+- `CHANGELOG.md`: the heading and install commands name rc.3; a paragraph says rc.2 is on npm under `next` but its release run never finished (the read-back gave up, a re-run rebuilt other Windows bytes) and its staging tests never ran; a section "Since 0.6.0-rc.2" with each fix of this run (#123 to #128 and the release changes).
+- **To release:** tag `v0.6.0-rc.3` on the merge commit, title `firescale 0.6.0-rc.3`. No tag was pushed.
+
 **Needs your decision (this run)**
 
 - #128, partial per-test results (ADR 0099, Not done): a step the base cannot excuse whose second run fails only on the base's own tests still blocks; a `new` step in that shape is `flaky`. Counting its unlabelled tests as new would make a pass easier.

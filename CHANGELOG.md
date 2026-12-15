@@ -2,11 +2,25 @@
 
 What changes for a user in each release. The reasons are in `docs/decisions/` (ADR numbers below) and `DECISIONS.md`. Releasing is in `RELEASING.md`.
 
-## 0.6.0 (pre-release 0.6.0-rc.2)
+## 0.6.0 (pre-release 0.6.0-rc.3)
 
-Compared with 0.5.3, the last release on npm. 0.5.4 was never released; what it held is here. A pre-release is published under the npm dist-tag `next` only: `npx firescale` keeps giving 0.5.3, `npx firescale@next` or `npx firescale@0.6.0-rc.2` gives this one.
+Compared with 0.5.3, the last release on npm. 0.5.4 was never released; what it held is here. A pre-release is published under the npm dist-tag `next` only: `npx firescale` keeps giving 0.5.3, `npx firescale@0.6.0-rc.3` gives this one, and `npx firescale@next` once its release run has moved `next` to it.
 
 **0.6.0-rc.1 was never published.** Its release run stopped at the dependency audit, before any build: cross-spawn 7.0.6, which eslint pulls in as a development dependency, has a critical and a high advisory (GHSA-ghv9-86vm-4v8m, GHSA-m6qr-m48x-3xhh; fixed in 7.1.0). cross-spawn is not in any published package. 0.6.0-rc.2 is rc.1's content with cross-spawn overridden to `^7.1.2` (7.1.2 today; ADR 0094), and the same audit now runs in CI on every pull request and weekly (ADR 0095). Nothing a user runs changed between the two.
+
+**0.6.0-rc.2 is on npm under `next`, but its release run never finished.** It published all eight packages on 2026-12-06, then gave up reading them back after a minute, while npm was still processing them. A re-run built the packages again, and the rebuilt Windows binaries did not match the published ones (the linker stamps each build with its time), so the run stopped there (ADR 0102). rc.2's staging tests never ran. 0.6.0-rc.3 holds the fixes below; use it instead.
+
+### Since 0.6.0-rc.2
+
+Each line says how to see it.
+
+- **`.venv` or `node_modules` that is a link to another checkout's reaches the base worktree** (#125, ADR 0098). A pre-existing failure no longer blocks, and a flaky test is told apart, when a project's `.venv` is a symbolic link (a common setup with git worktrees). A link to a tracked folder, to a folder above the repo, or to a venv holding an editable install of another worktree is never taken. See it: `fscale verify --base main` with such a `.venv`.
+- **A failure the base cannot excuse runs once more before it blocks** (#128, ADR 0099), as a new failure does: one that fails on the base too but another way, or whose base run timed out, needed setup or was stopped. If it passes the second time it is `flaky` and does not block, and the base's note says so. A failing test in a file the change added or edited is still never `flaky` (ADR 0073). A step the base run had no time for is not run again. See it: `fscale verify` on a branch where a flaky test fails on both the head and the base.
+- **`npx --yes firescale` is firescale's own stop hook command** (#127, ADR 0100), as written by `fscale hooks install --bin "npx --yes firescale"`. Changing it to or from a pinned `npx --yes firescale@<version>` runs nothing under `--affected` and keeps the step cache. The tamper guard counts a pinned `firescale@<version>` hook as running fscale, so that move is no finding, and removing a pinned hook now is one. Any other form (`firescale@next`, `"firescale@$VERSION"`, `github:someone/firescale`) still needs a person's approval when the guard is enforced. See it: `fscale verify --affected --dry-run` and `fscale tamper --base main` after changing the hook's command.
+- **`fscale adopt --dry-run` shows the push branches `adopt` writes** (#123, ADR 0101). In a repo with more than one local branch and no `origin/HEAD` (pushed, not cloned), the preview showed `branches: [master]` and `adopt` wrote `[main, master]`. See it: `fscale adopt --dry-run`, the `ci.yml` part.
+- **The CI that `core/ci-exists` writes installs a Node project in a subfolder** with its own lockfile (`frontend/` with `package-lock.json`): `npm ci`, or pnpm's two commands, in that folder, in both jobs (#124, ADR 0096). See it: `fscale adopt --dry-run`.
+- **The tamper guard's workflow says how to let it start on a public repository** (an Actions policy that allows `pull_request_target` for `tamper-guard.yml` only), and pins a version only when the fscale that wrote it came from npm (#126, ADR 0097). See it: the note `fscale adopt` prints, and `docs/ci.md`.
+- **Releases** (ADR 0102): the read-back after publishing waits ten minutes, printing each package's state, and names any that is missing. A release run is never re-run once its staging job began to publish: from its second attempt it stops at its first job, and a failed run says whether a re-run is safe. `RELEASING.md` says to ship a new pre-release after a failure past publishing. Nothing a user runs changes.
 
 ### What changes for a user
 
@@ -57,9 +71,10 @@ Each line says how to see it, with a command where there is one.
 
 ### For CS464
 
-- **Run `fscale sync` once after upgrading, or `fscale sync --check` fails**: the AGENTS.md block changed (ADR 0084). This is a pre-release, so upgrade by version, once the tag's run has published it under `next`: `npx --yes firescale@0.6.0-rc.2 sync`. It also moves the stop hooks' pin to `firescale@0.6.0-rc.2`; the next `fscale sync` of a later version moves it again.
+- **Run `fscale sync` once after upgrading, or `fscale sync --check` fails**: the AGENTS.md block changed (ADR 0084). This is a pre-release, so upgrade by version, once the tag's run has published it under `next`: `npx --yes firescale@0.6.0-rc.3 sync`. It also moves the stop hooks' pin to `firescale@0.6.0-rc.3`; the next `fscale sync` of a later version moves it again.
 - **Every step runs once more after the upgrade**: the version is in the step key, and so are `.env` and `.env.local`.
 - **The slow suite can carry an expected time**, so a fresh worktree's `--budget` run leaves it out: add `"expected": "1h 40m"` to `verify.projects["backend/ledger_service"].test` (a `test` written as a plain command becomes `{ "command": "<the command>", "expected": "1h 40m" }`), then `fscale verify --dry-run --budget 30m`.
 - **A branch whose test edits hit the tamper guard runs its pytest step once more** in a worktree, within `verify.baseBudget` (ADR 0089). It never fails verify.
 - **A script that reads `fscale verify --json` sees `schemaVersion: 9`.**
+- **A pytest failure that also fails on the base another way now runs once more** before it blocks (#128), so a flaky test there reads `flaky`. A `.venv` that is a link to another worktree's now reaches the base run (#125).
 - **Nothing else changes for it**: it has no Rust and no project at the root, so the base run and `--affected` are as before. Check with `fscale verify --affected --dry-run`.
