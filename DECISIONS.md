@@ -28,6 +28,11 @@ A running log, newest milestone first. For each milestone: what was built, decis
 - **From the fresh review, fixed:** without the hold, a green grouped Cargo pull request would have broken the declared MSRV (test seen failing first); wrong claims about the test matrix and the commit prefix.
 - **Failing test first:** `dependabot.test.ts`, three cases, seen failing (`ENOENT`).
 
+**Pull request 4: reproducible Windows builds, written down in ADR 0102 (not built)**
+
+- ADR 0102's "Not done" names the way to make a re-run safe again: the MSVC linker's `/Brepro` through `-C link-arg=/Brepro` in `.cargo/config.toml` for the two Windows targets, `/PDBALTPATH:%_PDB%` (or `/DEBUG:NONE`), and `--remap-path-prefix`. rustc documents no switch of its own; cargo's `trim-paths` is nightly only. Microsoft does not document `/Brepro` (not in the linker options list), so it must be shown on the runner first: two runs by hand, the same Windows sums.
+- **Failing test first:** `ADR 0102 writes down reproducible Windows builds ...`, seen failing; it also requires that nothing passes `/Brepro` yet.
+
 ## Issues #123 to #128, the release read-back, and 0.6.0-rc.3 — the run of 2026-12-07
 
 The owner asked to fix the issues filed from the playground (`../firescale-playground`), one pull request each in the order #124, #126, #125, #128, #127, #123; to make the release's registry read-back wait longer and name a missing package; then 0.6.0-rc.3, with the fixes in `CHANGELOG.md`, and all seven scenarios run again. The owner's prompt overrides "do not change the version" for the last pull request. No tag is pushed. Reproductions use `scripts/scenario.mjs local` on the scenario branches that exist; `create` is not run, because it first closes the playground's open scenario pull requests and deletes their branches on GitHub. The issues about `adopt` have no scenario case: they are reproduced on the playground's commit before adoption (6f07ad5), in a scratch copy.
