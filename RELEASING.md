@@ -129,6 +129,22 @@ A published version cannot be replaced, only deprecated. Before the production j
 
 **Never use "Re-run failed jobs" (or any re-run) on a release unless the run says it is safe.** A failed run ends with the job **can this run be re-run**, whose summary says either **Safe to re-run** (no package of the version is on npm) or **Not safe to re-run**. A re-run builds the tarballs again or downloads them again, and a rebuilt package never has the bytes npm already holds: the Windows binaries carry the time of their build (ADR 0102; the `v0.6.0-rc.2` run failed this way). So from its second attempt, a release run whose packages are on npm, or whose staging job began to publish (it leaves the artifact `publish-started` first, since npm can take minutes to show a package), stops at its first job that builds or downloads one (`release-rerun: this is attempt 2 ...`), and nothing more is done. A new run of a version already on npm (a tag deleted and pushed again) stops at `check version`. **After a failure past publishing, ship a new version**: a new pre-release (`0.6.0-rc.4` after `0.6.0-rc.3`) or a new patch, through a version pull request and a new tag.
 
+**When the run gives no answer.** If **can this run be re-run** was skipped, or is not in the run at all, check by hand before any re-run. In the `v0.6.0-rc.3` run (attempt 1), GitHub never gave `build / darwin-x64` a runner, cancelled it after 15 minutes ("The job was not acquired by Runner of type hosted even after multiple attempts"), and skipped the advice job with every other job. No condition in the workflow can be shown to prevent that (ADR 0105). A re-run is safe only when both of these hold:
+
+- The run has no artifact `publish-started`. The run's page lists its artifacts, and so does:
+
+  ```bash
+  gh api repos/ihsankoolz/firescale/actions/runs/<run id>/artifacts --jq '.artifacts[].name'
+  ```
+
+- None of the eight packages (the table at the top) is on npm. For each, run:
+
+  ```bash
+  npm view <package>@<version> version
+  ```
+
+  It prints the version when the package is on npm, and fails with `E404` when it is not. npm can take minutes to show a publish (ADR 0104), so the artifact is the first check.
+
 | What you see                                                  | What to do                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
 | ------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | "check version" fails: the tag does not match                 | Nothing was built or published. Delete the tag (`git push origin :refs/tags/v0.1.2`, `git tag -d v0.1.2`), fix the version or the tag, and push the right tag.                                                                                                                                                                                                                                                                                                                                                                                                                                 |
