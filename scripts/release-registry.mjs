@@ -248,10 +248,19 @@ export async function distTags(name) {
 
 /**
  * The gaps between reads while the registry catches up after a publish: from
- * 5 s, growing to 60 s, ten minutes in all. npm can take minutes to
- * show a new version (the rc.2 release run gave up after one).
+ * 5 s, growing to 60 s for the first ten minutes, then 120 s, thirty minutes
+ * in all. npm can take minutes to show a new version: the rc.2 release run
+ * gave up after one, the rc.3 run after ten, when one package showed some
+ * minutes later (ADR 0102, ADR 0104).
  */
-export const READBACK_GAPS_MS = [5_000, 10_000, 15_000, 30_000, ...Array(9).fill(60_000)];
+export const READBACK_GAPS_MS = [
+  5_000,
+  10_000,
+  15_000,
+  30_000,
+  ...Array(9).fill(60_000),
+  ...Array(10).fill(120_000),
+];
 
 /** 1m 05s, 10m, 0s. */
 function shortTime(ms) {
