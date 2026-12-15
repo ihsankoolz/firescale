@@ -149,18 +149,19 @@ pub(crate) fn measures(path: &str, text: &str) -> Result<Vec<Measure>, usize> {
     Ok(measures)
 }
 
-/// True for a word that is a package spec rather than a path: it holds an
-/// `@` (`firescale@github:x/y`), or a `:` that is not a Windows drive's
-/// (`github:x/firescale`, `git+https://...`).
+/// True for a word that is a package spec rather than a path, judged by
+/// its first part (before the first `/` or `\\`): one holding an `@`
+/// (`firescale@github:x/y`, `@evil/firescale`), or a `:` that is neither a
+/// Windows drive's (`C:`) nor PowerShell's `$env:` (`github:x/firescale`).
+/// A path with `@` further on (`node_modules/@firescale/cli-linux-x64/bin/
+/// fscale`, a pnpm store) stays a path (fresh review of #127).
 fn is_package_spec(word: &str) -> bool {
-    let drive = word.len() >= 3
-        && word.as_bytes()[0].is_ascii_alphabetic()
-        && word.as_bytes()[1] == b':'
-        && matches!(word.as_bytes()[2], b'\\' | b'/');
-    let colon = word
-        .char_indices()
-        .any(|(at, c)| c == ':' && !(drive && at == 1));
-    word.contains('@') || colon
+    let first = word.split(['/', '\\']).next().unwrap_or(word);
+    let drive = first.len() == 2
+        && first.as_bytes()[0].is_ascii_alphabetic()
+        && first.as_bytes()[1] == b':';
+    let env = first.to_ascii_lowercase().starts_with("$env:");
+    first.contains('@') || (first.contains(':') && !drive && !env)
 }
 
 /// The ways a line skips git hooks, each as the command that does it.
@@ -403,13 +404,21 @@ mod tests {
             "npx --yes firescale@$(cat .firescale-version) hooks run --agent claude",
             "npx --yes firescale@next hooks run --agent claude",
             "npx --yes firescale@github:someone/firescale hooks run --agent claude",
+            "npx --yes @evil/firescale hooks run --agent claude",
+            "npx --yes github:someone/firescale hooks run --agent claude",
         ] {
             assert_eq!(compare(&unpinned, &settings(other)).len(), 1, "{other}");
         }
-        // A path to the binary is still firescale, a Windows one too.
+        // A path to the binary is still firescale, a Windows one too, and
+        // one through a scoped package or a pnpm store (fresh review of
+        // #127: docs/install.md names the first as the native binary).
         for path in [
             "./node_modules/.bin/fscale hooks run --agent claude",
             "C:\\\\tools\\\\fscale.exe hooks run --agent claude",
+            "node_modules/@firescale/cli-linux-x64/bin/fscale hooks run --agent claude",
+            "node_modules/.pnpm/firescale@0.6.0/node_modules/firescale/bin/fscale hooks run --agent claude",
+            "/Users/me/@work/repo/node_modules/.bin/fscale hooks run --agent claude",
+            "$env:APPDATA\\\\npm\\\\fscale.cmd hooks run --agent claude",
         ] {
             assert_eq!(settings(path).len(), 1, "{path}");
         }
