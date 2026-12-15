@@ -124,6 +124,9 @@ impl Scratch {
         } else {
             Vec::new()
         };
+        // The copy has no branch and no remote of its own: the real repo's
+        // default branch is recorded in it (issue #123).
+        let default_branch = if is_repo { git.default_branch()? } else { None };
         ignore_inherited_repo();
 
         // Folders first, so that an empty one exists in the copy too. Links
@@ -185,6 +188,9 @@ impl Scratch {
 
         if is_repo {
             git_ok(&scratch.root, &["init", "--quiet"], None)?;
+            let recorded = join(&scratch.root, ".git").join(crate::git::RECORDED_DEFAULT_BRANCH);
+            fs::write(&recorded, default_branch.unwrap_or_default())
+                .map_err(|error| failed(".git", &error))?;
             if !present.is_empty() {
                 let mut list = Vec::new();
                 for file in &present {
@@ -237,6 +243,56 @@ mod tests {
 
     fn read(root: &Path, file: &str) -> Option<String> {
         fs::read_to_string(join(root, file)).ok()
+    }
+
+    #[test]
+    fn the_copy_gives_the_default_branch_the_repo_gives() {
+        // Issue #123: `adopt --dry-run` previews in a copy made with a fresh
+        // `git init`, which has no branch and no remote, so its default
+        // branch was git's default name, not the repo's answer.
+        let run = |root: &Path, args: &[&str]| {
+            let out = crate::git::run_git(root, args).unwrap();
+            assert_eq!(out.code, 0, "git {args:?}: {}", out.stderr);
+        };
+        let fixture = Fixture::new(&[("a.txt", "a\n")], Track::All).unwrap();
+        let root = fixture.root();
+        run(root, &["checkout", "--quiet", "-B", "trunk"]);
+        run(
+            root,
+            &[
+                "-c",
+                "user.name=t",
+                "-c",
+                "commit.gpgsign=false",
+                "-c",
+                "user.email=t@t",
+                "commit",
+                "--quiet",
+                "--no-verify",
+                "-m",
+                "one",
+            ],
+        );
+        // One branch, named by the repo, not by git's default.
+        let git = crate::git::Git::new(root);
+        assert_eq!(git.default_branch().unwrap().as_deref(), Some("trunk"));
+        let copy = Scratch::copy_of(root).unwrap();
+        assert_eq!(
+            crate::git::Git::new(copy.root())
+                .default_branch()
+                .unwrap()
+                .as_deref(),
+            Some("trunk")
+        );
+        // Two branches and no `origin/HEAD` (a repo pushed, not cloned):
+        // no answer, in the copy too.
+        run(root, &["switch", "--quiet", "-c", "adopt-firescale"]);
+        assert_eq!(git.default_branch().unwrap(), None);
+        let copy = Scratch::copy_of(root).unwrap();
+        assert_eq!(
+            crate::git::Git::new(copy.root()).default_branch().unwrap(),
+            None
+        );
     }
 
     #[test]

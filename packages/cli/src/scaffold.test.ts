@@ -565,6 +565,40 @@ describe('fscale adopt', () => {
     }
   });
 
+  it('--dry-run previews the push branches adopt writes, in a repo of two branches pushed but not cloned (#123)', async () => {
+    // `git init -b main`, a commit pushed to origin, then a second branch:
+    // no `origin/HEAD` (only `git clone` sets it), so there is no one
+    // default branch to name, and both runs must say so the same way.
+    const repo = await bare();
+    const git = (...args: string[]) =>
+      run(
+        'git',
+        ['-c', 'user.name=t', '-c', 'user.email=t@t', '-c', 'commit.gpgsign=false', ...args],
+        {
+          cwd: repo.root,
+        },
+      );
+    await git('checkout', '--quiet', '-B', 'main');
+    await git('add', '--all');
+    await git('commit', '--quiet', '--no-verify', '-m', 'init');
+    const outside = await fixtures.create({ files: {}, track: 'no-git' });
+    const origin = path.join(outside.root, 'origin.git');
+    await run('git', ['init', '--quiet', '--bare', origin]);
+    await git('remote', 'add', 'origin', origin);
+    await git('push', '--quiet', 'origin', 'main');
+    await git('switch', '--quiet', '-c', 'adopt-firescale');
+
+    const preview = await runCli(['adopt', '--dry-run'], repo.root);
+    expect(preview.code, preview.stderr).toBe(EXIT_OK);
+    const real = await runCli(['adopt'], repo.root);
+    expect(real.code, real.stderr).toBe(EXIT_OK);
+    const written = (await repo.read('.github/workflows/ci.yml')) ?? '';
+    const branches = written.split('\n').filter((line) => line.includes('branches:'));
+    expect(branches.length).toBeGreaterThan(0);
+    for (const line of branches) expect(preview.stdout).toContain(`+${line}\n`);
+    expect(preview.stdout).not.toContain('branches: [master]');
+  });
+
   it('writes a config with the core pack only, and a second adopt changes nothing', async () => {
     const repo = await bare();
     await runCli(['adopt'], repo.root);

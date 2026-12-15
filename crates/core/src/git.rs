@@ -297,6 +297,10 @@ pub fn files_at(
     found
 }
 
+/// The file in a preview copy's `.git` that holds the default branch of the
+/// repo it was copied from, or nothing when that repo has none.
+pub(crate) const RECORDED_DEFAULT_BRANCH: &str = "firescale-default-branch";
+
 /// Git access for one repo root.
 #[derive(Debug, Clone)]
 pub struct Git {
@@ -326,6 +330,56 @@ impl Git {
         let result = run_git(&self.root, &["symbolic-ref", "--quiet", "--short", "HEAD"])?;
         let name = result.stdout.trim();
         Ok((result.code == 0 && !name.is_empty()).then(|| name.to_owned()))
+    }
+
+    /// The repo's default branch, when it can be told: `origin/HEAD`, else
+    /// the branch of a repo that has no other branch yet (a new repo).
+    /// `None` otherwise, and for a name that would need quoting in YAML.
+    ///
+    /// In a preview copy ([`crate::scratch::Scratch`]) it is the answer of the
+    /// repo it was copied from, recorded at copy time (issue #123): the copy
+    /// has no branch and no remote of its own.
+    pub fn default_branch(&self) -> Result<Option<String>> {
+        if !self.is_repo()? {
+            return Ok(None);
+        }
+        let safe = |name: &str| {
+            !name.is_empty()
+                && name
+                    .bytes()
+                    .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'.' | b'/'))
+        };
+        let recorded = self.root.join(".git").join(RECORDED_DEFAULT_BRANCH);
+        if let Ok(name) = std::fs::read_to_string(&recorded) {
+            let name = name.trim();
+            return Ok(safe(name).then(|| name.to_owned()));
+        }
+        let line = |args: &[&str]| -> Option<String> {
+            run_git(&self.root, args)
+                .ok()
+                .filter(|out| out.code == 0)
+                .map(|out| out.stdout.trim().to_owned())
+        };
+        let remote = line(&[
+            "symbolic-ref",
+            "--quiet",
+            "--short",
+            "refs/remotes/origin/HEAD",
+        ])
+        .and_then(|head| head.strip_prefix("origin/").map(str::to_owned));
+        let branch = match remote {
+            Some(branch) => Some(branch),
+            None => {
+                let branches = line(&["for-each-ref", "--format=%(refname:short)", "refs/heads/"])
+                    .unwrap_or_default();
+                if branches.lines().count() <= 1 {
+                    self.current_branch()?
+                } else {
+                    None
+                }
+            }
+        };
+        Ok(branch.filter(|name| safe(name)))
     }
 
     /// Repo-relative paths in the git index, sorted. Empty outside a git repo.
