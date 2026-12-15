@@ -4,7 +4,8 @@ import { describe, expect, it } from 'vitest';
 import { REPO } from './test-helpers.js';
 
 // CI runs the release's dependency audit on every pull request and once a
-// week, so an advisory is found before a tag, not at it (ADR 0095).
+// week, so an advisory is found before a tag, not at it (ADR 0095): pnpm
+// audit, and cargo-deny with the same release and deny.toml (ADR 0103).
 const workflow = (name: string) => readFile(path.join(REPO, '.github', 'workflows', name), 'utf8');
 
 /** The text of one job: from its key to the next key at the same depth. */
@@ -33,7 +34,28 @@ function crons(text: string): { nightly: string; weekly: string } {
 }
 const weeklyCron = (text: string): string => crons(text).weekly;
 
+/** The steps of a job from `- name: <first>` up to (not including) the step after `- name: <last>`. */
+function steps(jobText: string, first: string, last: string): string {
+  const start = jobText.indexOf(`- name: ${first}`);
+  expect(start, `step ${first}`).toBeGreaterThan(-1);
+  const end = jobText.indexOf(`- name: ${last}`, start);
+  expect(end, `step ${last}`).toBeGreaterThan(-1);
+  const next = jobText.slice(end + 1).search(/\n {6}- /);
+  return next === -1 ? jobText.slice(start) : jobText.slice(start, end + 1 + next);
+}
+
 describe('.github/workflows/ci.yml: the dependency audit', () => {
+  it("runs the release's cargo-deny: the same release, its SHA-256, and the same command (ADR 0103)", async () => {
+    // The v0.6.0-rc.3 release run stopped at cargo-deny on advisories and
+    // yanked crates that no pull request had been checked for.
+    const release = job(await workflow('release.yml'), 'audit');
+    const ci = job(await workflow('ci.yml'), 'audit');
+    const deny = (text: string) => steps(text, 'Install Rust', 'cargo-deny check');
+    expect(deny(release)).toContain('sha256sum --check --strict');
+    expect(deny(release)).toMatch(/run: cargo-deny check\n/);
+    expect(deny(ci)).toBe(deny(release));
+  });
+
   it('runs exactly the command the release runs', async () => {
     const release = auditCommands(job(await workflow('release.yml'), 'audit'));
     const ci = auditCommands(job(await workflow('ci.yml'), 'audit'));
