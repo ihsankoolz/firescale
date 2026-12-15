@@ -123,6 +123,14 @@ After the first release through the workflow has worked, npm recommends closing 
 
 A pre-release (a version such as `1.0.0-rc.1`) stops after the staging tests: it is on npm under `next` only, and never becomes `latest`.
 
+## Dependency updates from Dependabot
+
+Dependabot (`.github/dependabot.yml`, ADR 0106) opens pull requests once a week, on Monday: one for the minor and patch updates of each ecosystem (Cargo, npm through `pnpm-lock.yaml`, and the GitHub Actions), and one for each major update. A new release waits three days before it is proposed; a security update does not wait.
+
+- **CI runs on each of them, the audit included**: `pnpm audit --audit-level high` and `cargo-deny check` (ADR 0095, ADR 0103), with the whole test matrix. Merge one only when it is green, as any other pull request. A Dependabot pull request that fails the audit is fixed like any other: a further update, or an `ignore` in `deny.toml` with its reason, through review.
+- **Merge them before a version pull request, not between it and the tag.** Step 3's audit then runs on what you tag.
+- A major update can change behaviour: read its release notes, and the test results, before merging it.
+
 ## If something goes wrong
 
 A published version cannot be replaced, only deprecated. Before the production job nothing touches `latest`, so a failure there leaves `npx firescale` on the previous release.
