@@ -79,6 +79,13 @@ The owner asked to fix the issues filed from the playground (`../firescale-playg
 - #125 and #128 were also run in their own setups with this build. A linked `.venv` gives `pre-existing ... with the same output`. The 1-in-9 flaky path came up on run 5 of a loop and gave `flaky`, with the note that it passed when run again.
 - The release of rc.3 was not started: no tag was pushed.
 
+**After the run: the `v0.6.0-rc.3` release run stopped at its audit (ADR 0103)**
+
+- Run 49553523512 (2026-12-15): `pnpm audit` passed; `cargo-deny check` failed on RUSTSEC-2026-0649, -0650 and -0659 (serde_json 1.0.154) and on serde, serde_core and serde_derive 1.0.229 (yanked). Nothing was built or published.
+- Cause: exact pins since 2026-11-11, and cargo-deny only in the release, so nothing checked them between rc.2's run (2026-12-07, audit passed) and the tag.
+- Fix, on the owner's request: serde `=1.0.230`, serde_json `=1.0.157` (`cargo deny check`: all ok); CI's `audit` job runs the release's cargo-deny steps on every pull request and weekly, failing `tests`; a test keeps the two jobs' steps identical (seen failing first); `RELEASING.md` gets an audit step just before the tag, and says to re-tag the same version when the audit stops a release.
+- **To release:** delete the tag `v0.6.0-rc.3` and tag this fix's merge commit with it. Nothing of 0.6.0-rc.3 was published.
+
 **Needs your decision (this run)**
 
 - #128, partial per-test results (ADR 0099, Not done): a step the base cannot excuse whose second run fails only on the base's own tests still blocks; a `new` step in that shape is `flaky`. Counting its unlabelled tests as new would make a pass easier.
