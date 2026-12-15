@@ -1192,6 +1192,19 @@ describe('.github/workflows/release.yml', () => {
     );
   });
 
+  it('ADR 0102 writes down reproducible Windows builds as the way to make a re-run safe again', async () => {
+    const adr = await readFile(
+      path.join(REPO, 'docs', 'decisions', '0102-a-release-run-is-never-re-run-past-publishing.md'),
+      'utf8',
+    );
+    const notDone = adr.split(/\n## Not done\n/)[1]?.split(/\n## /)[0] ?? '';
+    for (const flag of ['-C link-arg=/Brepro', '/PDBALTPATH:%_PDB%', '--remap-path-prefix']) {
+      expect(notDone, flag).toContain(flag);
+    }
+    // Written down, not built: nothing passes the flag yet.
+    expect(await read()).not.toContain('Brepro');
+  });
+
   it('pins every action to a commit', async () => {
     const uses = (await read()).match(/uses: .+/g) ?? [];
     expect(uses.length).toBeGreaterThan(8);
