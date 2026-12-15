@@ -325,6 +325,42 @@ describe('a failing test that passes when run again', () => {
     expect(await calls()).toEqual(['head', 'base']);
   });
 
+  it('is never run again when the change edited its file and the base cannot excuse a pre-existing test (#128 review)', async () => {
+    // With `-x` the run stops at its first failure, so the base cannot
+    // excuse it even when it fails the same way there: it blocks as it would
+    // without a base, and #128 gives it a second run. A failing test in a
+    // file the change edited must still stop that run, whatever its label.
+    const [pytestRunner] = RUNNERS;
+    if (!pytestRunner) throw new Error('no pytest runner');
+    const failFast: Runner = { ...pytestRunner, command: 'pytest -x' };
+    const { verify, append, calls } = await repoWith(failFast, failFast.files, failFast.failing);
+    await append(failFast.testFile, comment(failFast));
+
+    const result = await verify('--json');
+    expect(result.code, result.stdout).toBe(EXIT_VIOLATIONS);
+    const { step } = testStep(result.stdout);
+    expect(step.status).toBe('failed');
+    expect(step.label).not.toBe('flaky');
+    expect(await calls()).toEqual(['head', 'base']);
+  });
+
+  it('says a step the base cannot excuse failed, then passed, when its whole second run passes (#128 review)', async () => {
+    // The same `-x` failure, in a file the change did not touch: it runs
+    // once more and passes. Its test fails on the base too, but nothing
+    // still fails, so the summary must not speak of new tests.
+    const [pytestRunner] = RUNNERS;
+    if (!pytestRunner) throw new Error('no pytest runner');
+    const failFast: Runner = { ...pytestRunner, command: 'pytest -x' };
+    const { verify, append, calls } = await repoWith(failFast, failFast.files, failFast.failing);
+    await append(failFast.otherFile, comment(failFast));
+
+    const result = await verify();
+    expect(result.code, result.stdout).toBe(EXIT_OK);
+    expect(result.stdout).toContain('Flaky: test failed, then passed when run again');
+    expect(result.stdout).not.toContain('the new failing tests of');
+    expect(await calls()).toEqual(['head', 'base', 'head']);
+  });
+
   it('stays new when the change added the test file', async () => {
     const [, vitestRunner] = RUNNERS;
     if (!vitestRunner) throw new Error('no Vitest runner');

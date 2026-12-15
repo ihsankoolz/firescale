@@ -137,10 +137,14 @@ describe('reruns', () => {
     expect(json.result).toBe('pre-existing');
   });
 
+  /** Where the last script `counted` wrote keeps its count of runs. */
+  let lastCounter = '';
+
   /** A test step that prints `outputs[n]` and exits 1 on its n-th run (head, base, rerun), and passes after them. */
   async function counted(outputs: string[]) {
     const outside = await fixtures.create({ files: {}, track: 'no-git' });
     const counter = path.join(outside.root, 'runs');
+    lastCounter = counter;
     return [
       "const fs = require('fs');",
       `const counter = ${JSON.stringify(counter)};`,
@@ -193,6 +197,8 @@ describe('reruns', () => {
       'so this failure blocks as it would without a base',
     );
     expect(result.stdout + result.stderr).not.toMatch(/flaky/i);
+    // It did run a second time: head, base, head (fresh review of #128).
+    expect(await readFile(lastCounter, 'utf8')).toBe('3');
   });
 
   it('writes nothing about a flaky result to disk', async () => {
