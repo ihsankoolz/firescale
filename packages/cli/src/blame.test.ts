@@ -536,6 +536,49 @@ describe('blame-aware verify', () => {
     expect(started, result.stderr).toBeLessThan(notStarted);
   }, 30_000);
 
+  it('does not run again a failure whose base step was not started for its time (#128 review, ADR 0062)', async () => {
+    // It took 3 s on the head and failed; the base budget is 2 s, so the base
+    // step is not started. A second run could not end within the budget
+    // either, so it blocks without one, though that run would pass.
+    const outside = await fixtures.create({ files: {}, track: 'no-git' });
+    const log = path.join(outside.root, 'runs.log');
+    const script = [
+      "const fs = require('fs');",
+      "const where = process.env.FSCALE_BASE_RUN ? 'base' : 'head';",
+      `const log = ${JSON.stringify(log)};`,
+      "const before = fs.existsSync(log) ? fs.readFileSync(log, 'utf8') : '';",
+      "fs.appendFileSync(log, where + '\\n');",
+      "if (before.includes('head')) process.exit(0);",
+      "console.log('FAIL slow: 0.1 >= 0.33');",
+      'setTimeout(() => process.exit(1), 3000);',
+      '',
+    ].join('\n');
+    const repo = await fixtures.create({
+      files: {
+        'firescale.config.json': JSON.stringify({
+          packs: ['core'],
+          verify: { lint: false, typecheck: false, test: 'node test.js', baseBudget: '2s' },
+        }),
+        '.gitignore': '.firescale/\n',
+        'test.js': script,
+        'state.cfg': 'ok\n',
+      },
+      track: 'no-git',
+    });
+    const root = repo.root;
+    expect((await runGit(root, ['init', '--quiet', '--initial-branch=main'])).code).toBe(0);
+    await commitAll(root, 'base');
+    expect((await runGit(root, ['checkout', '--quiet', '-b', 'feature'])).code).toBe(0);
+    await writeFile(path.join(root, 'state.cfg'), 'a change\n');
+    const result = await runCli(['verify', '--json'], root);
+    const json = await report(result.stdout);
+    const test = step(json, 'test');
+    expect(test.base?.status, JSON.stringify(json.notes)).toBe('over-budget');
+    expect(test.label).toBeUndefined();
+    expect(result.code, result.stdout).toBe(EXIT_VIOLATIONS);
+    expect((await readFile(log, 'utf8')).split(/\r?\n/).filter(Boolean)).toEqual(['head']);
+  }, 30_000);
+
   // From the review of ADR 0062: a kept time only rises after a failure or
   // a stop, so a stale one must not keep a step out of the base run when
   // the head has just run it to its end, quickly.

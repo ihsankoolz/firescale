@@ -2228,8 +2228,10 @@ fn dependencies_note(path: &str) -> String {
     )
 }
 
-/// Runs each `new` failure once more on the head before it blocks (ADR
-/// 0039). A step that passes the second time is `flaky` and does not block.
+/// Runs each failure that would block once more on the head before it
+/// blocks (ADR 0039): a `new` one, and one that blocks as it would without a
+/// base, whatever the base did (ADR 0099, issue #128). A step that passes
+/// the second time is `flaky` and does not block.
 /// With per-test results, a step whose new tests all pass the second time
 /// is `flaky` too when what still fails is the base's own failure (the
 /// output evidence of ADR 0037); its new tests are labelled `flaky`.
@@ -2243,8 +2245,15 @@ fn rerun_new_failures(
 ) {
     for index in 0..report.steps.len() {
         // The check is deterministic: its result on the head is final.
+        // Not a step left out of the base run for its known time (ADR
+        // 0062): a second run of it could not end within the budget either.
+        let blocks_without_base = report.steps[index].label.is_none()
+            && report.steps[index]
+                .base
+                .as_ref()
+                .is_some_and(|base| base.status != BaseStatus::OverBudget);
         if report.steps[index].name == "check"
-            || report.steps[index].label != Some(Label::New)
+            || !(report.steps[index].label == Some(Label::New) || blocks_without_base)
             || report.steps[index].status != StepStatus::Failed
             || run.options.stop.load(Ordering::SeqCst)
         {
@@ -2284,12 +2293,28 @@ fn rerun_new_failures(
         }
         // A failing test of the change itself is never excused as flaky
         // (ADR 0073): it stays new, and a second run would change nothing.
+        // When the base cannot excuse the step, every failing test counts,
+        // one it fails the same way too (fresh review of #128).
+        let every: Vec<crate::verify::FailedTest>;
+        let considered = if blocks_without_base {
+            every = step
+                .failed_tests
+                .iter()
+                .map(|test| crate::verify::FailedTest {
+                    id: test.id.clone(),
+                    label: Some(Label::New),
+                })
+                .collect();
+            &every
+        } else {
+            &step.failed_tests
+        };
         let own = own_tests(
             run.root,
             run.changed,
             step.command.as_deref(),
             step.project.as_deref(),
-            &step.failed_tests,
+            considered,
             &dir,
         );
         if let Some((file, id)) = own.first() {
@@ -2299,16 +2324,26 @@ fn rerun_new_failures(
             } else {
                 ("tests are", format!(", and {} more", count - 1))
             };
+            let stays = if blocks_without_base {
+                "it still blocks"
+            } else {
+                "it stays new"
+            };
             let note = format!(
-                "{}: not run again, and it stays new: {count} failing {tests} in a file this change added or edited ({file}: {id}{are}). A failing test of the change itself is never labelled flaky (ADR 0073).",
+                "{}: not run again, and {stays}: {count} failing {tests} in a file this change added or edited ({file}: {id}{are}). A failing test of the change itself is never labelled flaky (ADR 0073).",
                 place(step)
             );
             report.notes.push(note);
             continue;
         }
         say(&format!(
-            "{}: a new failure; running it once more before it blocks",
-            place(step)
+            "{}: {}; running it once more before it blocks",
+            place(step),
+            if blocks_without_base {
+                "a failure the base cannot excuse"
+            } else {
+                "a new failure"
+            }
         ));
         let Ok(again) =
             crate::verify::run_again(run.root, project, &name, &command, run.options, deadline)
@@ -2319,8 +2354,25 @@ fn rerun_new_failures(
         if again.status == StepStatus::Passed {
             step.label = Some(Label::Flaky);
             for test in &mut step.failed_tests {
-                if test.label == Some(Label::New) {
+                // The whole step passed: with no base to excuse it, every
+                // failing test passed the second time, also one that fails
+                // on the base too (the summary then says just that).
+                if test.label == Some(Label::New) || blocks_without_base {
                     test.label = Some(Label::Flaky);
+                }
+            }
+            // The base's note said it blocks; it no longer does.
+            if blocks_without_base {
+                if let Some(base) = step.base.as_mut() {
+                    if let Some(note) = base.note.as_mut() {
+                        if let Some(why) =
+                            note.strip_suffix(", so this failure blocks as it would without a base")
+                        {
+                            *note = format!(
+                                "{why}; it passed when run again, so it is flaky and does not block"
+                            );
+                        }
+                    }
                 }
             }
             say(&format!("{}: passed the second time: flaky", place(step)));
@@ -2401,7 +2453,12 @@ fn own_tests(
     };
     let new_tests: Vec<&crate::verify::FailedTest> = failed
         .iter()
-        .filter(|test| test.label == Some(Label::New) && crate::pertest::is_test(&test.id))
+        // A test with no label blocks as it would without a base (the base
+        // fails it another way, issue #128): it counts as a new one does.
+        .filter(|test| {
+            (test.label == Some(Label::New) || test.label.is_none())
+                && crate::pertest::is_test(&test.id)
+        })
         .collect();
     // `cargo test` names a test by its modules, not by its file: the Rust
     // files of the change are read for the tests they hold.

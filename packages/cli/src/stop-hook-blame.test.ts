@@ -137,6 +137,70 @@ describe('reruns', () => {
     expect(json.result).toBe('pre-existing');
   });
 
+  /** Where the last script `counted` wrote keeps its count of runs. */
+  let lastCounter = '';
+
+  /** A test step that prints `outputs[n]` and exits 1 on its n-th run (head, base, rerun), and passes after them. */
+  async function counted(outputs: string[]) {
+    const outside = await fixtures.create({ files: {}, track: 'no-git' });
+    const counter = path.join(outside.root, 'runs');
+    lastCounter = counter;
+    return [
+      "const fs = require('fs');",
+      `const counter = ${JSON.stringify(counter)};`,
+      "const n = fs.existsSync(counter) ? Number(fs.readFileSync(counter, 'utf8')) : 0;",
+      'fs.writeFileSync(counter, String(n + 1));',
+      `const outputs = ${JSON.stringify(outputs)};`,
+      'if (n < outputs.length) { console.log(outputs[n]); process.exit(1); }',
+      'process.exit(0);',
+      '',
+    ].join('\n');
+  }
+
+  it('runs a failure that also fails on the base, another way, once more, and labels it flaky when it passes (#128)', async () => {
+    // Head: fails. Base: fails too, with other output, so it is not
+    // pre-existing. A new failure would get a second run; so does this one.
+    const { root, write } = await repoWith(
+      await counted(['FAIL on the head: 0.14 >= 0.33', 'FAIL on the base: 0.25 >= 0.33']),
+    );
+    await write('state.cfg', 'a change\n');
+    const result = await runCli(['verify', '--json'], root);
+    const json = JSON.parse(result.stdout) as Report;
+    expect(step(json, 'test').status).toBe('failed');
+    expect(step(json, 'test').label).toBe('flaky');
+    expect(result.code, result.stderr).toBe(EXIT_OK);
+    // The text output, from a repo of its own: in this one the script has
+    // used up its failures, so a second verify would pass on its first run
+    // and never print the note.
+    const fresh = await repoWith(
+      await counted(['FAIL on the head: 0.14 >= 0.33', 'FAIL on the base: 0.25 >= 0.33']),
+    );
+    await fresh.write('state.cfg', 'a change\n');
+    const text = await runCli(['verify'], fresh.root);
+    expect(text.code, text.stdout + text.stderr).toBe(EXIT_OK);
+    expect(text.stdout).toContain('it passed when run again, so it is flaky and does not block');
+    expect(text.stdout).not.toContain('so this failure blocks as it would without a base');
+  });
+
+  it('still blocks a failure that also fails on the base, another way, when it fails the second time too (#128)', async () => {
+    const { root, write } = await repoWith(
+      await counted([
+        'FAIL on the head: 0.14 >= 0.33',
+        'FAIL on the base: 0.25 >= 0.33',
+        'FAIL on the head: 0.14 >= 0.33',
+      ]),
+    );
+    await write('state.cfg', 'a change\n');
+    const result = await runCli(['verify'], root);
+    expect(result.code).toBe(1);
+    expect(result.stdout + result.stderr).toContain(
+      'so this failure blocks as it would without a base',
+    );
+    expect(result.stdout + result.stderr).not.toMatch(/flaky/i);
+    // It did run a second time: head, base, head (fresh review of #128).
+    expect(await readFile(lastCounter, 'utf8')).toBe('3');
+  });
+
   it('writes nothing about a flaky result to disk', async () => {
     const outside = await fixtures.create({ files: {}, track: 'no-git' });
     const marker = path.join(outside.root, 'ran-once');

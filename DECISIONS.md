@@ -21,13 +21,28 @@ The owner asked to fix the issues filed from the playground (`../firescale-playg
 - A version is pinned only when the binary is from npm (`node_modules/@firescale/cli-*`); otherwise `npx --yes firescale`, and the note says why.
 - **Failing tests first:** two Rust tests and one Vitest test, seen failing (the Vitest one against a build without the fix). Two tests that asserted a pin from any build now expect a pin exactly when the binary is from npm (ADR 0097, "Changed tests").
 - **From the fresh review, fixed:** a guard that differs only in its pin no longer reads as older (a source build's adoption was reported by every `check` from npm, and sync swapped the pin: newly broken, test seen failing); the note's re-pin advice; `gh api` with `{owner}/{repo}`.
-  **Pull request 3: #125, a `.venv` that is a link reaches the base worktree (ADR 0098)**
+
+**Pull request 3: #125, a `.venv` that is a link reaches the base worktree (ADR 0098)**
 
 - Reproduced on the scenario branches made by `scenario.mjs` (`scenario/02-pre-existing` against `scenario/02-base`), in a worktree whose services' `.venv` are links to the runner's: `FAILED`, "its runner gives no per-test results".
 - Cause: git lists a link without the `/` it gives a folder, so `dependency_folders` dropped it and the base worktree had no `.venv`; the base's pytest failed for want of an interpreter.
 - A link to a folder outside the repo, or to another ignored dependency folder, is now linked in; a link to anything else in the repo never is.
 - **Failing test first:** `a_dependency_folder_that_is_a_link_to_one_elsewhere_is_linked`, seen failing. After the fix the same setup gives `OK`, `pre-existing`, "with the same output".
 - **From the fresh review, fixed:** a link to a tracked folder named `.venv` (newly broken), or to a folder holding the repo, is no longer taken; the editable-install check looks through a link and at every worktree of the repo. Tests seen failing.
+
+**Pull request 4: #128, every failure that would block runs once more (ADR 0099)** — continued on 2026-12-15 in `../fs-rc3-wt`.
+
+- Reproduced with a build of `main` (482b876) on the playground's `scenario/03-flaky` against `scenario/03-base`, `verify --affected --no-cache` in a loop: on run 7, head and base both failed with other random numbers; no label, no second run, blocked.
+- On the owner's decision ("rerun before blocking is settled"), every failure that would block gets the second run a new failure gets, whatever the base did; `flaky` when it passes, and the base's note says so. This makes a pass easier for those failures: decided by the owner, so not under "Needs your decision".
+- **Failing test first:** one Vitest case seen failing (`label` undefined); a second guards the case where the second run fails too. The earlier session's extra assertion read the note from a second verify on the same repo, where the counting script had used up its failures and passed at once: the check now runs in a repo of its own (the assertion was wrong, not the code).
+- **Found while finishing it, fixed:** ADR 0073's check counted only tests labelled `new`, so on the new path a failing test of the change itself (unlabelled, as the base fails it another way) was run again and could be called `flaky`. Test seen failing (exit 0), then `own_tests` counts an unlabelled test too.
+- **From the fresh review, fixed** (each test seen failing first): a full second pass with `pre-existing` tests read "the new failing tests ... passed" (every failing test is now `flaky` on a full pass); a step not started on the base for its known time was run again (ADR 0062: it no longer is); with `pytest -x`, a `pre-existing` failing test of the change itself did not stop the second run (every failing test counts on the new path); stale lines in `docs/verify.md`; the guard test now proves a second run happened.
+- **Not done** (ADR 0099): partial per-test results on the new path still block (counting them would make a pass easier: under "Needs your decision" below); a pre-existing wording issue on `new` steps.
+- With the fix, the same loop on the playground gave on run 10: `verify: OK - no new failures; flaky (failed, then passed when run again)`, note `...for a different reason: tests/test_flaky.py::test_sometimes_fails; it passed when run again, so it is flaky and does not block.`
+
+**Needs your decision (this run)**
+
+- #128, partial per-test results (ADR 0099, Not done): a step the base cannot excuse whose second run fails only on the base's own tests still blocks; a `new` step in that shape is `flaky`. Counting its unlabelled tests as new would make a pass easier.
 
 ## 0.6.0-rc.2 — the release run of 2026-12-04
 
