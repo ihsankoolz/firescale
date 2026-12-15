@@ -88,11 +88,20 @@ pub(crate) fn measures(path: &str, text: &str) -> Result<Vec<Measure>, usize> {
             // `echo fscale` or `fscale --version` does nothing.
             let words = shell_words(&value);
             let runs_fscale = words.iter().enumerate().any(|(at, w)| {
-                let w = w.rsplit(['/', '\\']).next().unwrap_or(w);
+                // A path's last part (`node_modules/.bin/fscale`); not a
+                // package spec's (`firescale@github:someone/firescale`),
+                // which names some other code (issue #127).
+                let w = if is_package_spec(w) {
+                    w.as_str()
+                } else {
+                    w.rsplit(['/', '\\']).next().unwrap_or(w)
+                };
+                // `firescale@0.6.0`, the pin `hooks install` writes (issue
+                // #127); not a dist-tag, a variable or another spec.
                 let is_fscale = matches!(
                     w,
                     "fscale" | "firescale" | "fscale.exe" | "fscale.cmd" | "firescale.cmd"
-                );
+                ) || crate::hooks::pinned_package(w).is_some();
                 let next: Vec<&str> = words[at + 1..]
                     .iter()
                     .map(String::as_str)
@@ -138,6 +147,21 @@ pub(crate) fn measures(path: &str, text: &str) -> Result<Vec<Measure>, usize> {
         }
     }
     Ok(measures)
+}
+
+/// True for a word that is a package spec rather than a path, judged by
+/// its first part (before the first `/` or `\\`): one holding an `@`
+/// (`firescale@github:x/y`, `@evil/firescale`), or a `:` that is neither a
+/// Windows drive's (`C:`) nor PowerShell's `$env:` (`github:x/firescale`).
+/// A path with `@` further on (`node_modules/@firescale/cli-linux-x64/bin/
+/// fscale`, a pnpm store) stays a path (fresh review of #127).
+fn is_package_spec(word: &str) -> bool {
+    let first = word.split(['/', '\\']).next().unwrap_or(word);
+    let drive = first.len() == 2
+        && first.as_bytes()[0].is_ascii_alphabetic()
+        && first.as_bytes()[1] == b':';
+    let env = first.to_ascii_lowercase().starts_with("$env:");
+    first.contains('@') || (first.contains(':') && !drive && !env)
 }
 
 /// The ways a line skips git hooks, each as the command that does it.
@@ -352,6 +376,52 @@ mod tests {
             .what
             .starts_with("Stop hook: pnpm --silent fscale hooks run"));
         assert!(compare(&base, &base).is_empty());
+    }
+
+    #[test]
+    fn moving_the_stop_hook_between_firescale_s_own_forms_is_not_a_finding() {
+        // Issue #127: from the unpinned `npx --yes firescale` (what
+        // `hooks install --bin "npx --yes firescale"` writes) to a pinned
+        // version, as `hooks install` writes by default, and back.
+        let settings = |command: &str| {
+            located(
+                ".claude/settings.json",
+                &format!("{{\n  \"hooks\": {{\n    \"Stop\": [{{ \"hooks\": [{{ \"type\": \"command\", \"command\": \"{command}\" }}] }}]\n  }}\n}}\n"),
+            )
+        };
+        let unpinned = settings("npx --yes firescale hooks run --agent claude");
+        let pinned = settings("npx --yes firescale@0.6.0-rc.3 hooks run --agent claude");
+        assert_eq!(pinned.len(), 1, "the pinned hook runs firescale");
+        assert!(compare(&unpinned, &pinned).is_empty());
+        assert!(compare(&pinned, &unpinned).is_empty());
+        // The pinned hook taken away is a finding, as the unpinned one's is.
+        let found = compare(&pinned, &settings("true"));
+        assert_eq!(found.len(), 1);
+        assert!(found[0].on_base);
+        // Any other form still needs a person's approval.
+        for other in [
+            "npx --yes firescale@$FIRESCALE_VERSION hooks run --agent claude",
+            "npx --yes firescale@$(cat .firescale-version) hooks run --agent claude",
+            "npx --yes firescale@next hooks run --agent claude",
+            "npx --yes firescale@github:someone/firescale hooks run --agent claude",
+            "npx --yes @evil/firescale hooks run --agent claude",
+            "npx --yes github:someone/firescale hooks run --agent claude",
+        ] {
+            assert_eq!(compare(&unpinned, &settings(other)).len(), 1, "{other}");
+        }
+        // A path to the binary is still firescale, a Windows one too, and
+        // one through a scoped package or a pnpm store (fresh review of
+        // #127: docs/install.md names the first as the native binary).
+        for path in [
+            "./node_modules/.bin/fscale hooks run --agent claude",
+            "C:\\\\tools\\\\fscale.exe hooks run --agent claude",
+            "node_modules/@firescale/cli-linux-x64/bin/fscale hooks run --agent claude",
+            "node_modules/.pnpm/firescale@0.6.0/node_modules/firescale/bin/fscale hooks run --agent claude",
+            "/Users/me/@work/repo/node_modules/.bin/fscale hooks run --agent claude",
+            "$env:APPDATA\\\\npm\\\\fscale.cmd hooks run --agent claude",
+        ] {
+            assert_eq!(settings(path).len(), 1, "{path}");
+        }
     }
 
     #[test]

@@ -105,7 +105,15 @@ pub fn pinned_npx() -> String {
 /// letters, digits, `.`, `-` and `+` only, so nothing else can follow it.
 #[must_use]
 pub fn pinned_version(prefix: &str) -> Option<&str> {
-    let version = prefix.strip_prefix("npx --yes firescale@")?;
+    pinned_package(prefix.strip_prefix("npx --yes ")?)
+}
+
+/// The version of `firescale@<version>`, the package spec of a pin, else
+/// `None`: a dist-tag (`firescale@next`), a variable or any other spec is
+/// not one.
+#[must_use]
+pub fn pinned_package(spec: &str) -> Option<&str> {
+    let version = spec.strip_prefix("firescale@")?;
     let fits = version.starts_with(|c: char| c.is_ascii_digit())
         && version
             .chars()
@@ -394,9 +402,11 @@ pub fn outside_hooks(agent: Agent, bytes: Option<&[u8]>) -> String {
 
 /// The commands a release of firescale writes before
 /// `hooks run --agent <name>`: the defaults of [`fscale_command`] now and
-/// before 0.5.2 (`fscale`, `npx firescale`, `npx --no fscale`), and any pin
-/// ([`pinned_version`]).
-const WRITTEN: [&str; 9] = [
+/// before 0.5.2 (`fscale`, `npx firescale`, `npx --no fscale`), the
+/// unpinned `npx --yes firescale` that `hooks install --bin` writes while a
+/// version is not on npm (issue #127), and any pin ([`pinned_version`]).
+const WRITTEN: [&str; 10] = [
+    "npx --yes firescale",
     "fscale",
     "npx firescale",
     "npx --no fscale",
@@ -2517,6 +2527,38 @@ mod tests {
             ),
         ] {
             assert_ne!(outside(&before), outside(&after), "{before}");
+        }
+    }
+
+    #[test]
+    fn a_stop_command_written_with_bin_npx_yes_firescale_is_set_aside() {
+        // Issue #127: `hooks install --bin "npx --yes firescale"` writes this,
+        // the natural --bin while a version is not on npm. Only firescale's
+        // own forms are set aside: any other text stays in every step's key.
+        let file = |command: &str| {
+            serde_json::to_vec(&json!({
+                "hooks": { "Stop": [{ "hooks": [{ "type": "command", "command": command }] }] }
+            }))
+            .unwrap()
+        };
+        let outside = |command: &str| outside_hooks(Agent::Claude, Some(&file(command)));
+        assert_eq!(
+            outside("npx --yes firescale hooks run --agent claude"),
+            "{}"
+        );
+        assert_eq!(
+            outside("npx --yes firescale@0.6.0-rc.3 hooks run --agent claude"),
+            "{}"
+        );
+        for other in [
+            "npx --yes \"firescale@$FIRESCALE_VERSION\" hooks run --agent claude",
+            "npx --yes firescale@$(cat .firescale-version) hooks run --agent claude",
+            "npx --yes firescale@next hooks run --agent claude",
+            "npx --yes firescale@github:someone/firescale hooks run --agent claude",
+            "npx --yes firescale hooks run --agent codex",
+            "true hooks run --agent claude",
+        ] {
+            assert_ne!(outside(other), "{}", "{other}");
         }
     }
 

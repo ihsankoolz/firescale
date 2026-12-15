@@ -40,9 +40,19 @@ The owner asked to fix the issues filed from the playground (`../firescale-playg
 - **Not done** (ADR 0099): partial per-test results on the new path still block (counting them would make a pass easier: under "Needs your decision" below); a pre-existing wording issue on `new` steps.
 - With the fix, the same loop on the playground gave on run 10: `verify: OK - no new failures; flaky (failed, then passed when run again)`, note `...for a different reason: tests/test_flaky.py::test_sometimes_fails; it passed when run again, so it is flaky and does not block.`
 
+**Pull request 5: #127, firescale's own stop hook entry (ADR 0100)**
+
+- Reproduced on the playground with a build of `main` (482b876): the hook moved from `npx --yes firescale` to the default pin ran 3 of 3 projects under `--affected`, and the enforced tamper guard failed (`... is gone`).
+- `npx --yes firescale` joins firescale's own forms (the step key and `--affected`). The tamper guard counts a pinned `firescale@<version>` as firescale, and no longer reads a package spec as a path (`firescale@github:x/firescale`, `@evil/firescale` counted as firescale). Every other form, dist-tags included, stays a change of the repo's own that needs approval.
+- **Failing tests first:** one in `hooks.rs`, one in `tamper/noverify.rs`, both seen failing. An edit that dropped a case from the new test (`github:` spec, which counted already on `main`) was refused by the session's guard; the case stayed, and the code was made to pass it. With the fix, the playground's pinned hook gives `0 of 3` and `tamper: OK`; `$FIRESCALE_VERSION` and `@next` still fail the guard.
+- **From the fresh review, fixed:** the first version stopped counting the native binary's path (`node_modules/@firescale/...`), which would have hidden that hook's removal (newly broken, test seen failing). Docs corrected. **Not done:** the guard's loose matcher and doctor's message (pre-existing; ADR 0100).
+- This narrows `--affected` and the step key for the `npx --yes firescale` form only, at the owner's request in #127.
+
 **Needs your decision (this run)**
 
 - #128, partial per-test results (ADR 0099, Not done): a step the base cannot excuse whose second run fails only on the base's own tests still blocks; a `new` step in that shape is `flaky`. Counting its unlabelled tests as new would make a pass easier.
+- #127 (ADR 0100): should `npx --yes firescale@next` and `@latest` count as firescale's own stop hook entry? Today they don't: a move to them runs every project and needs approval under an enforced tamper guard. Taking them would let the playground's hook follow `.firescale-version`'s dist-tag.
+- The tamper guard's hook matcher is loose (pre-existing, ADR 0100 Not done): tightening it is stricter but can add false findings in repos with wrapped hook commands.
 
 ## 0.6.0-rc.2 — the release run of 2026-12-04
 
