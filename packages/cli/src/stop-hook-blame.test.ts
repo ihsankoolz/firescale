@@ -165,8 +165,17 @@ describe('reruns', () => {
     expect(step(json, 'test').status).toBe('failed');
     expect(step(json, 'test').label).toBe('flaky');
     expect(result.code, result.stderr).toBe(EXIT_OK);
-    const text = await runCli(['verify'], root);
-    expect(text.code).toBe(EXIT_OK);
+    // The text output, from a repo of its own: in this one the script has
+    // used up its failures, so a second verify would pass on its first run
+    // and never print the note.
+    const fresh = await repoWith(
+      await counted(['FAIL on the head: 0.14 >= 0.33', 'FAIL on the base: 0.25 >= 0.33']),
+    );
+    await fresh.write('state.cfg', 'a change\n');
+    const text = await runCli(['verify'], fresh.root);
+    expect(text.code, text.stdout + text.stderr).toBe(EXIT_OK);
+    expect(text.stdout).toContain('it passed when run again, so it is flaky and does not block');
+    expect(text.stdout).not.toContain('so this failure blocks as it would without a base');
   });
 
   it('still blocks a failure that also fails on the base, another way, when it fails the second time too (#128)', async () => {
