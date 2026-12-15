@@ -118,7 +118,11 @@ async function main() {
         continue;
       }
       throw new ReleaseError(
-        `npm publish failed for ${label}. ${published} package(s) were published before it in this run. Fix the cause (RELEASING.md lists the usual ones: a missing or expired trusted publisher shows as ENEEDAUTH) and run the job again: packages that are already published are skipped.`,
+        `npm publish failed for ${label}. ${published} package(s) were published before it in this run. Fix the cause (RELEASING.md lists the usual ones: a missing or expired trusted publisher shows as ENEEDAUTH). ${
+          published + skipped === 0
+            ? `Nothing of ${options.version} was seen on npm. If the run's last job says Safe to re-run, run the job again.`
+            : `${published + skipped} of the ${steps.length} packages of ${options.version} are on npm, so do not re-run this release: ship a new version (RELEASING.md, ADR 0102). Only with nothing on npm may you run the job again.`
+        }`,
       );
     }
     published += 1;

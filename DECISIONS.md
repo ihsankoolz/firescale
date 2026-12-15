@@ -55,10 +55,21 @@ The owner asked to fix the issues filed from the playground (`../firescale-playg
 - **Failing tests first:** one in `scratch.rs` and one through the CLI in `scaffold.test.ts`, both seen failing. After the fix, the repro's dry run shows `[main, master]`.
 - **From the fresh review:** nothing newly broken; the recorded name goes through the YAML-safe filter, an unreadable file falls back to git, test commits are unsigned. Pre-existing (ADR 0101, Not done): `newer_starter` reads the live repo's branches, so a written `ci.yml` can read as older in a pull request's CI; `branch-name`'s preview; a separate default-branch rule in `blame.rs`.
 
+**Pull request 7: the release read-back and re-runs (ADR 0102)**
+
+- **Why rc.2's attempt 2 had other bytes: a rebuild.** Attempt 2 of run 47608926556 ran all 19 jobs, the builds included (that is "Re-run all jobs"; GitHub's docs say "Re-run failed jobs" re-runs only failed jobs and their dependents). The rebuilt artifacts replaced attempt 1's. The four Linux and macOS tarballs came out byte for byte; the Windows ones did not. The published `fscale.exe` and attempt 2's differ in 28 bytes: the PE link time (2026-12-06 04:39 vs 2026-12-07 03:07 UTC), three debug-directory times and the PDB GUID. The MSVC linker stamps every build.
+- **Read-back:** ten minutes in growing gaps (5 s to 60 s), each package's state printed each round, every missing package named, a failed read waited through.
+- **Re-runs:** `scripts/release-rerun.mjs` first in every job that builds or downloads a package. From attempt 2 of a tag push it refuses when staging left its `publish-started` marker or any package is on npm; `check version` also refuses a first attempt of a version already on npm. A job `can this run be re-run` writes Safe / Not safe to the summary after a failure or cancel. RELEASING.md: never re-run unless the run says it is safe; after a failure past publishing, ship a new pre-release.
+- The owner's first choice, a re-run that continues from sums recorded at publishing, is not possible as the workflow stands (ADR 0102 says why), so the named fallback is taken: refuse at the start.
+- **`FSCALE_FAKE_NPM_STATE`** was set on the real rc.2 run, and ignored: only the stand-in and the rehearsal seed read it, and both need a rehearsal. A test pins it, and the workflow now sets it only in a rehearsal.
+- **Failing tests first:** the read-back cases, the gate's six cases and the workflow case, all seen failing; from the fresh review, three more (the marker, `--any-attempt`, a failed read), seen failing.
+- **From the fresh review, fixed:** the gate and the advice trusted npm's lag (the marker); a re-pushed tag passed (`--any-attempt`); a registry error ended the read-back; the advice skipped cancels; stale comments and wording.
+
 **Needs your decision (this run)**
 
 - #128, partial per-test results (ADR 0099, Not done): a step the base cannot excuse whose second run fails only on the base's own tests still blocks; a `new` step in that shape is `flaky`. Counting its unlabelled tests as new would make a pass easier.
 - #127 (ADR 0100): should `npx --yes firescale@next` and `@latest` count as firescale's own stop hook entry? Today they don't: a move to them runs every project and needs approval under an enforced tamper guard. Taking them would let the playground's hook follow `.firescale-version`'s dist-tag.
+- Release re-runs (ADR 0102): a re-run past publishing is refused, so any failure after staging (a flaky staging test included) means a new version. Two ways to allow safe re-runs later: reproducible Windows builds (the linker's `/Brepro`), or a re-run that continues from sums recorded at publishing (every later job made conditional). Promotion is no longer re-runnable, which reverses part of ADR 0092.
 - The tamper guard's hook matcher is loose (pre-existing, ADR 0100 Not done): tightening it is stricter but can add false findings in repos with wrapped hook commands.
 
 ## 0.6.0-rc.2 — the release run of 2026-12-04

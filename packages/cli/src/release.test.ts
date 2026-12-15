@@ -340,6 +340,10 @@ describe('scripts/publish-npm.mjs', () => {
     expect(first.code).toBe(1);
     expect(first.stderr).toContain('npm publish failed for @firescale/sdk@1.2.3');
     expect(first.stderr).toContain('run the job again');
+    // Six went out, so this release may not be run again (ADR 0102).
+    expect(first.stderr).toContain(
+      '6 of the 8 packages of 1.2.3 are on npm, so do not re-run this release: ship a new version',
+    );
     // firescale itself was never attempted.
     expect(await npm.calls()).toHaveLength(7);
 
@@ -390,6 +394,79 @@ describe('scripts/publish-npm.mjs', () => {
     });
     expect(result.code).toBe(1);
     expect(result.stderr).toContain('firescale@1.2.3 is not on the registry');
+  });
+
+  it('waits for a package npm shows late, and prints the state of each package while it waits', async () => {
+    // The rc.2 release run: npm took longer than the old 10 reads, 6 s apart.
+    const npm = await fakeNpm();
+    const result = await publish(await artifacts('1.2.3'), '1.2.3', npm.env, {
+      FSCALE_FAKE_NPM_LATE: 'cli-win32-arm64@1.2.3:12',
+    });
+    expect(result.stderr).toBe('');
+    expect(result.code).toBe(0);
+    expect(result.stdout).toMatch(
+      /waiting {2}@firescale\/cli-win32-arm64@1\.2\.3: not on the registry yet \(read 1, 0s of 10m waited\)/,
+    );
+    expect(result.stdout).toContain(
+      'checked  @firescale/cli-win32-arm64@1.2.3: the registry has the bytes of firescale-cli-win32-arm64-1.2.3.tgz, next is 1.2.3',
+    );
+    // A package that is there is not read again while another is waited for.
+    expect(result.stdout.match(/checked {2}firescale@1\.2\.3/g)).toHaveLength(1);
+  });
+
+  it('keeps waiting through a registry read that fails, and says so (review of ADR 0102)', async () => {
+    const npm = await fakeNpm();
+    const result = await publish(await artifacts('1.2.3'), '1.2.3', npm.env, {
+      FSCALE_FAKE_NPM_FLAKY: 'cli-linux-x64@1.2.3:2',
+    });
+    expect(result.stderr).toBe('');
+    expect(result.code).toBe(0);
+    expect(result.stdout).toMatch(
+      /waiting {2}@firescale\/cli-linux-x64@1\.2\.3: could not read it \(/,
+    );
+    expect(result.stdout).toContain('checked  @firescale/cli-linux-x64@1.2.3');
+  });
+
+  it('gives up after about ten minutes of growing gaps, naming every package that is still missing', async () => {
+    const npm = await fakeNpm();
+    const result = await publish(await artifacts('1.2.3'), '1.2.3', npm.env, {
+      FSCALE_FAKE_NPM_SILENT: 'cli-win32',
+    });
+    expect(result.code).toBe(1);
+    expect(result.stderr).toContain(
+      'after 10m of reads, 2 of the 8 packages are not as they should be: @firescale/cli-win32-arm64@1.2.3 is not on the registry; @firescale/cli-win32-x64@1.2.3 is not on the registry.',
+    );
+    expect(result.stderr).toContain('Do not re-run this release');
+    const registry = (await import(path.join(SCRIPTS, 'release-registry.mjs'))) as {
+      READBACK_GAPS_MS: number[];
+    };
+    const gaps = registry.READBACK_GAPS_MS;
+    const total = gaps.reduce((sum, gap) => sum + gap, 0);
+    expect(total).toBeGreaterThanOrEqual(600_000);
+    expect(total).toBeLessThan(660_000);
+    expect(gaps[0]).toBeLessThanOrEqual(10_000);
+    for (let i = 1; i < gaps.length; i += 1)
+      expect(gaps[i]).toBeGreaterThanOrEqual(gaps[i - 1] ?? 0);
+  });
+
+  it("reads the real registry, never the stand-in's file, when FSCALE_NPM_COMMAND is empty", async () => {
+    // The rc.2 run set FSCALE_FAKE_NPM_STATE with an empty FSCALE_NPM_COMMAND.
+    const npm = await fakeNpm();
+    const dir = await artifacts('1.2.3');
+    expect((await publish(dir, '1.2.3', npm.env)).code).toBe(0);
+    const result = await node(
+      'publish-npm.mjs',
+      ['--dir', dir, '--version', '1.2.3', '--dry-run'],
+      {
+        FSCALE_NPM_COMMAND: '',
+        FSCALE_FAKE_NPM_STATE: npm.env.FSCALE_FAKE_NPM_STATE ?? '',
+        FSCALE_NPM_REGISTRY: registry,
+      },
+    );
+    expect(result.code, result.stderr).toBe(0);
+    // The stand-in's file holds all eight; the registry asked holds none.
+    expect(result.stdout).toContain('Dry run: 8 to publish, 0 already on the registry.');
+    expect(requests).toHaveLength(8);
   });
 
   it('fails when next is not the version after publishing', async () => {
@@ -604,6 +681,161 @@ describe('scripts/release-sums.mjs', () => {
     const empty = await scratch();
     expect((await node('release-sums.mjs', ['write', empty])).stderr).toContain('no .tgz');
     expect((await node('release-sums.mjs', ['frob', empty])).code).toBe(1);
+  });
+});
+
+describe('scripts/release-rerun.mjs', () => {
+  let server: Server;
+  let registry = '';
+  /** Packages the fake registry has, by name. */
+  let published = new Set<string>();
+
+  beforeAll(async () => {
+    server = createServer((request, response) => {
+      const url = decodeURIComponent(request.url ?? '');
+      const name = url.slice(1, url.lastIndexOf('/'));
+      response.statusCode = published.has(name) ? 200 : 404;
+      response.end('{"dist":{"integrity":"sha512-x"}}');
+    });
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+    registry = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+  });
+  afterAll(() => new Promise<void>((resolve) => void server.close(() => resolve())));
+  afterEach(() => {
+    published = new Set();
+  });
+
+  const run = (
+    attempt: string,
+    extra: Record<string, string> = {},
+    advice = false,
+    flags: string[] = [],
+  ) =>
+    node('release-rerun.mjs', ['--version', '1.2.3', ...(advice ? ['--advice'] : []), ...flags], {
+      GITHUB_EVENT_NAME: 'push',
+      GITHUB_REF_TYPE: 'tag',
+      GITHUB_RUN_ATTEMPT: attempt,
+      GITHUB_STEP_SUMMARY: '',
+      FSCALE_NPM_COMMAND: '',
+      FSCALE_FAKE_NPM_STATE: '',
+      FSCALE_NPM_REGISTRY: registry,
+      ...extra,
+    });
+
+  it('lets the first attempt of a tag push go on', async () => {
+    published = new Set(['firescale']);
+    const result = await run('1');
+    expect(result.code, result.stderr).toBe(0);
+    expect(result.stdout).toContain('attempt 1 of this run: go on');
+  });
+
+  it('refuses a later attempt when any package of the version is on npm, naming each, and says to ship a new version', async () => {
+    published = new Set(['@firescale/cli-win32-arm64', 'firescale']);
+    const result = await run('2');
+    expect(result.code).toBe(1);
+    expect(result.stderr).toContain(
+      'release-rerun: this is attempt 2 of the release run, and 2 of the 8 packages of 1.2.3 are already on npm: @firescale/cli-win32-arm64@1.2.3, firescale@1.2.3.',
+    );
+    expect(result.stderr).toContain('Do not re-run this release. Ship a new version instead');
+    expect(result.stdout).toContain('not on npm  @firescale/cli-darwin-arm64@1.2.3');
+    expect(result.stdout).toContain('on npm   @firescale/cli-win32-arm64@1.2.3');
+  });
+
+  it('refuses a later attempt once staging began to publish, though npm shows nothing yet (review of ADR 0102)', async () => {
+    // npm can take minutes to show a publish: the marker staging uploads
+    // before its first npm publish decides, whatever npm shows.
+    const dir = await scratch();
+    await writeFile(path.join(dir, 'publish-started.txt'), '1.2.3\n');
+    const result = await node('release-rerun.mjs', ['--version', '1.2.3', '--marker', dir], {
+      GITHUB_EVENT_NAME: 'push',
+      GITHUB_REF_TYPE: 'tag',
+      GITHUB_RUN_ATTEMPT: '2',
+      GITHUB_STEP_SUMMARY: '',
+      FSCALE_NPM_COMMAND: '',
+      FSCALE_FAKE_NPM_STATE: '',
+      FSCALE_NPM_REGISTRY: registry,
+    });
+    expect(result.code).toBe(1);
+    expect(result.stderr).toContain(
+      'staging began to publish 1.2.3 in an earlier attempt of this run',
+    );
+    expect(result.stderr).toContain('Do not re-run this release');
+    // An empty marker folder (no earlier publish) lets it go on.
+    const empty = await scratch();
+    const go = await node('release-rerun.mjs', ['--version', '1.2.3', '--marker', empty], {
+      GITHUB_EVENT_NAME: 'push',
+      GITHUB_REF_TYPE: 'tag',
+      GITHUB_RUN_ATTEMPT: '2',
+      GITHUB_STEP_SUMMARY: '',
+      FSCALE_NPM_COMMAND: '',
+      FSCALE_FAKE_NPM_STATE: '',
+      FSCALE_NPM_REGISTRY: registry,
+    });
+    expect(go.code, go.stderr).toBe(0);
+  });
+
+  it('with --any-attempt, refuses even a first attempt when the version is on npm: a tag pushed again (review of ADR 0102)', async () => {
+    published = new Set(['@firescale/sdk']);
+    const result = await run('1', {}, false, ['--any-attempt']);
+    expect(result.code).toBe(1);
+    expect(result.stderr).toContain(
+      '1 of the 8 packages of 1.2.3 are already on npm: @firescale/sdk@1.2.3.',
+    );
+    published = new Set();
+    expect((await run('1', {}, false, ['--any-attempt'])).code).toBe(0);
+  });
+
+  it('lets a later attempt go on when nothing of the version is on npm', async () => {
+    const result = await run('3');
+    expect(result.code, result.stderr).toBe(0);
+    expect(result.stdout).toContain(
+      'attempt 3: none of the 8 packages of 1.2.3 is on npm, so this run may start again.',
+    );
+  });
+
+  it('lets any attempt of a run that is not a tag push go on: it publishes nothing', async () => {
+    published = new Set(['firescale']);
+    const result = await run('2', {
+      GITHUB_EVENT_NAME: 'workflow_dispatch',
+      GITHUB_REF_TYPE: 'branch',
+    });
+    expect(result.code, result.stderr).toBe(0);
+    expect(result.stdout).toContain('not a tag push');
+  });
+
+  it("ignores the stand-in's file when FSCALE_NPM_COMMAND is empty", async () => {
+    const dir = await scratch();
+    const state = path.join(dir, 'registry.json');
+    await writeFile(
+      state,
+      JSON.stringify({ packages: { firescale: { versions: { '1.2.3': 'sha512-x' }, tags: {} } } }),
+    );
+    const result = await run('2', { FSCALE_FAKE_NPM_STATE: state });
+    expect(result.code, result.stderr).toBe(0);
+    expect(result.stdout).toContain('none of the 8 packages of 1.2.3 is on npm');
+  });
+
+  it('with --advice, says whether a re-run is safe, in the job summary too, and never fails', async () => {
+    const dir = await scratch();
+    const summary = path.join(dir, 'summary.md');
+    await writeFile(summary, '');
+    published = new Set(['firescale']);
+    const unsafe = await run('1', { GITHUB_STEP_SUMMARY: summary }, true);
+    expect(unsafe.code).toBe(0);
+    expect(unsafe.stdout).toContain(
+      '**Not safe to re-run.** 1 of the 8 packages of 1.2.3 are on npm',
+    );
+    expect(await readFile(summary, 'utf8')).toContain('Not safe to re-run');
+    published = new Set();
+    const safe = await run('1', { GITHUB_STEP_SUMMARY: summary }, true);
+    expect(safe.code).toBe(0);
+    expect(safe.stdout).toContain('**Safe to re-run.** None of the 8 packages of 1.2.3 is on npm');
+    // Once staging began to publish, never safe, whatever npm shows yet.
+    const marker = await scratch();
+    await writeFile(path.join(marker, 'publish-started.txt'), '1.2.3\n');
+    const started = await run('1', { GITHUB_STEP_SUMMARY: summary }, true, ['--marker', marker]);
+    expect(started.code).toBe(0);
+    expect(started.stdout).toContain('**Not safe to re-run.** Staging began to publish 1.2.3');
   });
 });
 
@@ -866,6 +1098,56 @@ describe('.github/workflows/release.yml', () => {
     for (const name of ['rollback', 'issue']) expect(jobLevel(name), name).toContain('always()');
   });
 
+  it('starts every job that builds or downloads a package with the re-run gate, and says after a failure whether a re-run is safe (ADR 0102)', async () => {
+    const text = await read();
+    const gate = 'node scripts/release-rerun.mjs --version "$VERSION"';
+    for (const name of ['version', 'build', 'smoke', 'staging', 'promote']) {
+      const body = job(text, name);
+      const at = body.indexOf(gate);
+      expect(at, name).toBeGreaterThan(-1);
+      // Before any download of a package tarball (the marker publish-started
+      // is read first, for the gate), and before any build.
+      for (const later of ['pattern: npm-*', 'name: npm-', 'cargo build']) {
+        const found = body.indexOf(later);
+        if (found > -1) expect(at, `${name}: ${later}`).toBeLessThan(found);
+      }
+      const marker = body.indexOf('name: publish-started');
+      expect(marker, name).toBeGreaterThan(-1);
+      expect(marker, name).toBeLessThan(at);
+    }
+    // Every job that downloads a package tarball has the gate.
+    for (const name of ['smoke', 'staging', 'promote']) {
+      expect(job(text, name)).toMatch(/download-artifact[\s\S]*(pattern: npm-\*|name: npm-)/);
+    }
+    // Staging leaves a marker before its first npm publish; every gate and
+    // the advice read it (npm can lag behind a publish).
+    const staging = job(text, 'staging');
+    const marker = staging.indexOf('name: publish-started');
+    expect(marker).toBeGreaterThan(-1);
+    expect(marker).toBeLessThan(staging.indexOf('node scripts/publish-npm.mjs'));
+    for (const name of ['version', 'build', 'smoke', 'staging', 'promote', 'rerun-advice']) {
+      expect(job(text, name), name).toContain('--marker release-marker');
+    }
+    // A tag pushed again for a version on npm is refused at once.
+    expect(job(text, 'version')).toContain(`${gate} --marker release-marker --any-attempt`);
+    const advice = job(text, 'rerun-advice');
+    expect(advice).toContain("contains(needs.*.result, 'failure')");
+    expect(advice).toContain("contains(needs.*.result, 'cancelled')");
+    expect(advice).toContain(
+      'node scripts/release-rerun.mjs --version "$VERSION" --marker release-marker --advice',
+    );
+    for (const name of ['version', 'build', 'smoke', 'staging', 'promote', 'rollback']) {
+      expect(advice).toMatch(new RegExp(`needs:\\s*\\[[^\\]]*\\b${name}\\b`));
+    }
+    // The stand-in's registry file is named only in a rehearsal.
+    expect(text).not.toContain('FSCALE_FAKE_NPM_STATE: rehearsal/registry.json');
+    expect(
+      text.match(
+        /FSCALE_FAKE_NPM_STATE: \$\{\{ inputs\.rehearsal && 'rehearsal\/registry\.json' \|\| '' \}\}/g,
+      ),
+    ).toHaveLength(4);
+  });
+
   it('pins every action to a commit', async () => {
     const uses = (await read()).match(/uses: .+/g) ?? [];
     expect(uses.length).toBeGreaterThan(8);
@@ -906,6 +1188,7 @@ describe('.github/workflows/release.yml', () => {
       'smoke-latest',
       'rollback',
       'issue',
+      'rerun-advice',
     ]);
     const turnedOff = /^\s*(- )?[\w-]*cache[\w-]*: (false|none)$/i;
     const found = names.flatMap((name) =>
