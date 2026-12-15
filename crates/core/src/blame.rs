@@ -2303,8 +2303,13 @@ fn rerun_new_failures(
             } else {
                 ("tests are", format!(", and {} more", count - 1))
             };
+            let stays = if blocks_without_base {
+                "it still blocks"
+            } else {
+                "it stays new"
+            };
             let note = format!(
-                "{}: not run again, and it stays new: {count} failing {tests} in a file this change added or edited ({file}: {id}{are}). A failing test of the change itself is never labelled flaky (ADR 0073).",
+                "{}: not run again, and {stays}: {count} failing {tests} in a file this change added or edited ({file}: {id}{are}). A failing test of the change itself is never labelled flaky (ADR 0073).",
                 place(step)
             );
             report.notes.push(note);
@@ -2341,7 +2346,7 @@ fn rerun_new_failures(
                             note.strip_suffix(", so this failure blocks as it would without a base")
                         {
                             *note = format!(
-                                "{why}, but it passed when run again, so it is flaky and does not block"
+                                "{why}; it passed when run again, so it is flaky and does not block"
                             );
                         }
                     }
@@ -2425,7 +2430,12 @@ fn own_tests(
     };
     let new_tests: Vec<&crate::verify::FailedTest> = failed
         .iter()
-        .filter(|test| test.label == Some(Label::New) && crate::pertest::is_test(&test.id))
+        // A test with no label blocks as it would without a base (the base
+        // fails it another way, issue #128): it counts as a new one does.
+        .filter(|test| {
+            (test.label == Some(Label::New) || test.label.is_none())
+                && crate::pertest::is_test(&test.id)
+        })
         .collect();
     // `cargo test` names a test by its modules, not by its file: the Rust
     // files of the change are read for the tests they hold.
