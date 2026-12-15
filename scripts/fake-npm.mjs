@@ -10,6 +10,8 @@
 //                            when OIDC is refused (ENEEDAUTH), and changes nothing
 //   FSCALE_FAKE_NPM_SILENT   a call whose arguments contain this text exits 0 and changes nothing
 //   FSCALE_FAKE_NPM_CORRUPT  a publish whose arguments contain this text stores the wrong bytes
+//   FSCALE_FAKE_NPM_LATE     <text>:<n>: a view of a version whose spec contains <text> answers
+//                            404 for its first n reads, as npm does while it processes a publish
 //
 // What it understands:
 //   --version
@@ -117,6 +119,17 @@ if (command === 'publish') {
   const [name, version] = splitSpec(args[1] ?? '');
   const field = args[2];
   const pkg = state.packages[name];
+  if (env.FSCALE_FAKE_NPM_LATE && version !== undefined && pkg && version in pkg.versions) {
+    const [text, count] = env.FSCALE_FAKE_NPM_LATE.split(':');
+    if (text && (args[1] ?? '').includes(text)) {
+      state.lateReads ??= {};
+      const seen = (state.lateReads[args[1]] ?? 0) + 1;
+      state.lateReads[args[1]] = seen;
+      save(state);
+      if (seen <= Number(count))
+        npmError('E404', `404 Not Found - GET ${args[1]} (stand-in: not yet)`);
+    }
+  }
   if (!pkg || (version !== undefined && !(version in pkg.versions))) {
     npmError('E404', `404 Not Found - GET ${name}${version ? `@${version}` : ''}`);
   }
