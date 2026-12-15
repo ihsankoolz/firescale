@@ -4,7 +4,7 @@ Current state of the project, so a new session can resume cold. Updated in every
 
 ## In progress
 
-**Issues #123 to #128 and 0.6.0-rc.3, the run of 2026-12-07** (DECISIONS.md, the section of that date). Worktree `../fs-issues-wt`. Pull request 1: #124, Node installs per folder (ADR 0096), merged as #131. Pull request 2: #126, the tamper guard's Actions policy note and no pin of a version npm may lack (ADR 0097).
+**Issues #123 to #128 and 0.6.0-rc.3, the run of 2026-12-07** (DECISIONS.md, the section of that date). Worktree `../fs-issues-wt`. Pull request 1: #124, Node installs per folder (ADR 0096), merged as #131. Pull request 2: #126, the tamper guard's Actions policy note and no pin of a version npm may lack (ADR 0097). Pull request 3: #125, a linked `.venv` reaches the base worktree (ADR 0098).
 
 **0.6.0-rc.2, the release run of 2026-12-04** (DECISIONS.md, "0.6.0-rc.2"). The `v0.6.0-rc.1` release run failed at its audit (cross-spawn through eslint); nothing was published. Worktree `../fs-audit-wt`. Pull request 1: a pnpm override pins cross-spawn to `^7.1.2` (ADR 0094). Pull request 2: the same `pnpm audit` runs in CI on every pull request and weekly, and fails `tests` (ADR 0095). Pull request 3: the version is 0.6.0-rc.2, and `CHANGELOG.md` says rc.1 was never published. To release: tag `v0.6.0-rc.2`, title `firescale 0.6.0-rc.2`. No tag was pushed. The rc.1 notes below are superseded: do not tag rc.1 again.
 

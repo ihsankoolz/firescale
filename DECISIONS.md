@@ -21,6 +21,13 @@ The owner asked to fix the issues filed from the playground (`../firescale-playg
 - A version is pinned only when the binary is from npm (`node_modules/@firescale/cli-*`); otherwise `npx --yes firescale`, and the note says why.
 - **Failing tests first:** two Rust tests and one Vitest test, seen failing (the Vitest one against a build without the fix). Two tests that asserted a pin from any build now expect a pin exactly when the binary is from npm (ADR 0097, "Changed tests").
 - **From the fresh review, fixed:** a guard that differs only in its pin no longer reads as older (a source build's adoption was reported by every `check` from npm, and sync swapped the pin: newly broken, test seen failing); the note's re-pin advice; `gh api` with `{owner}/{repo}`.
+  **Pull request 3: #125, a `.venv` that is a link reaches the base worktree (ADR 0098)**
+
+- Reproduced on the scenario branches made by `scenario.mjs` (`scenario/02-pre-existing` against `scenario/02-base`), in a worktree whose services' `.venv` are links to the runner's: `FAILED`, "its runner gives no per-test results".
+- Cause: git lists a link without the `/` it gives a folder, so `dependency_folders` dropped it and the base worktree had no `.venv`; the base's pytest failed for want of an interpreter.
+- A link to a folder outside the repo, or to another ignored dependency folder, is now linked in; a link to anything else in the repo never is.
+- **Failing test first:** `a_dependency_folder_that_is_a_link_to_one_elsewhere_is_linked`, seen failing. After the fix the same setup gives `OK`, `pre-existing`, "with the same output".
+- **From the fresh review, fixed:** a link to a tracked folder named `.venv` (newly broken), or to a folder holding the repo, is no longer taken; the editable-install check looks through a link and at every worktree of the repo. Tests seen failing.
 
 ## 0.6.0-rc.2 — the release run of 2026-12-04
 
