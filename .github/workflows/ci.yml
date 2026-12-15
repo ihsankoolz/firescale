@@ -315,7 +315,9 @@ jobs:
     # request or within a week, not at the tag (ADR 0095). A test checks that
     # the two commands are the same. It fails on a high or critical advisory,
     # and the `tests` check fails with it. Not gated on `changes`: a new
-    # advisory needs no change in this repo. cargo-deny stays in the release.
+    # advisory needs no change in this repo. cargo-deny runs here too, the
+    # release's own steps (ADR 0103): the v0.6.0-rc.3 release run stopped at
+    # advisories and yanked crates no pull request had been checked for.
     if: ${{ github.event_name == 'pull_request' || github.event.schedule == '41 1 * * 1' || github.event_name == 'workflow_dispatch' }}
     name: audit
     runs-on: ubuntu-latest
@@ -335,6 +337,28 @@ jobs:
       # Reads pnpm-lock.yaml; nothing is installed.
       - name: pnpm audit
         run: pnpm audit --audit-level high
+
+      # cargo-deny runs even when pnpm audit failed, so one run shows every
+      # finding (ADR 0103).
+      - name: Install Rust
+        if: ${{ !cancelled() }}
+        run: rustup toolchain install
+
+      # One exact release of cargo-deny, its SHA-256 checked before it runs.
+      - name: Install cargo-deny 0.22.1
+        if: ${{ !cancelled() }}
+        run: |
+          name=cargo-deny-0.22.1-x86_64-unknown-linux-musl
+          curl --fail --silent --show-error --location --retry 3 --output "$RUNNER_TEMP/$name.tar.gz" \
+            "https://github.com/EmbarkStudios/cargo-deny/releases/download/0.22.1/$name.tar.gz"
+          echo "13f7e825e9cb811c2f8de63f29b0f45851dfb53004029f0f2501af524728364d  $RUNNER_TEMP/$name.tar.gz" | sha256sum --check --strict
+          tar -xzf "$RUNNER_TEMP/$name.tar.gz" -C "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/$name" >> "$GITHUB_PATH"
+
+      # Settings in deny.toml. It fetches the RustSec advisory database.
+      - name: cargo-deny check
+        if: ${{ !cancelled() }}
+        run: cargo-deny check
 
   tests:
     # The one check to require (ADR 0066). It always runs, so its name is
