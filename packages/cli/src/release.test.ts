@@ -405,7 +405,7 @@ describe('scripts/publish-npm.mjs', () => {
     expect(result.stderr).toBe('');
     expect(result.code).toBe(0);
     expect(result.stdout).toMatch(
-      /waiting {2}@firescale\/cli-win32-arm64@1\.2\.3: not on the registry yet \(read 1, 0s of 10m waited\)/,
+      /waiting {2}@firescale\/cli-win32-arm64@1\.2\.3: not on the registry yet \(read 1, 0s of 30m waited\)/,
     );
     expect(result.stdout).toContain(
       'checked  @firescale/cli-win32-arm64@1.2.3: the registry has the bytes of firescale-cli-win32-arm64-1.2.3.tgz, next is 1.2.3',
@@ -427,14 +427,15 @@ describe('scripts/publish-npm.mjs', () => {
     expect(result.stdout).toContain('checked  @firescale/cli-linux-x64@1.2.3');
   });
 
-  it('gives up after about ten minutes of growing gaps, naming every package that is still missing', async () => {
+  it('gives up after about thirty minutes of growing gaps, naming every package that is still missing', async () => {
+    // The rc.3 release run: @firescale/cli-linux-x64 showed some minutes after the old ten.
     const npm = await fakeNpm();
     const result = await publish(await artifacts('1.2.3'), '1.2.3', npm.env, {
       FSCALE_FAKE_NPM_SILENT: 'cli-win32',
     });
     expect(result.code).toBe(1);
     expect(result.stderr).toContain(
-      'after 10m of reads, 2 of the 8 packages are not as they should be: @firescale/cli-win32-arm64@1.2.3 is not on the registry; @firescale/cli-win32-x64@1.2.3 is not on the registry.',
+      'after 30m of reads, 2 of the 8 packages are not as they should be: @firescale/cli-win32-arm64@1.2.3 is not on the registry; @firescale/cli-win32-x64@1.2.3 is not on the registry.',
     );
     expect(result.stderr).toContain('Do not re-run this release');
     const registry = (await import(path.join(SCRIPTS, 'release-registry.mjs'))) as {
@@ -442,8 +443,8 @@ describe('scripts/publish-npm.mjs', () => {
     };
     const gaps = registry.READBACK_GAPS_MS;
     const total = gaps.reduce((sum, gap) => sum + gap, 0);
-    expect(total).toBeGreaterThanOrEqual(600_000);
-    expect(total).toBeLessThan(660_000);
+    expect(total).toBeGreaterThanOrEqual(1_800_000);
+    expect(total).toBeLessThan(1_860_000);
     expect(gaps[0]).toBeLessThanOrEqual(10_000);
     for (let i = 1; i < gaps.length; i += 1)
       expect(gaps[i]).toBeGreaterThanOrEqual(gaps[i - 1] ?? 0);
@@ -918,6 +919,18 @@ describe('.github/workflows/release.yml', () => {
     expect(text).toMatch(
       /\non:\n {2}workflow_dispatch:\n {4}inputs:\n {6}rehearsal:\n(?: {8}.+\n)+ {2}push:\n {4}tags: \['v\*'\]\n/,
     );
+  });
+
+  it("gives the staging job time for the whole read-back, so the job's limit never cuts it short", async () => {
+    // The rc.3 run: the read-back needed more than ten minutes; the job had 25.
+    const registry = (await import(path.join(SCRIPTS, 'release-registry.mjs'))) as {
+      READBACK_GAPS_MS: number[];
+    };
+    const readBack = registry.READBACK_GAPS_MS.reduce((sum, gap) => sum + gap, 0);
+    const limit = /timeout-minutes: (\d+)/.exec(job(await read(), 'staging'));
+    expect(limit).not.toBeNull();
+    // Fifteen minutes for the rest of the job: setup, downloads, eight publishes, the reads themselves.
+    expect(Number(limit?.[1]) * 60_000).toBeGreaterThanOrEqual(readBack + 15 * 60_000);
   });
 
   it('audits the dependencies before any build: pnpm audit and a pinned cargo-deny', async () => {
