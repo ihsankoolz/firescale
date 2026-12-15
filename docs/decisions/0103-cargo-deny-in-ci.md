@@ -19,8 +19,9 @@ The owner asked for the fix, and for this not to happen again.
 
 - **`serde = "=1.0.230"`, `serde_json = "=1.0.157"`** in the workspace `Cargo.toml`. `cargo update -p serde -p serde_json` moves `serde_core` and `serde_derive` to 1.0.230 with them. Nothing else in the lockfile changes. `cargo deny check` gives `advisories ok, bans ok, licenses ok, sources ok`. crates.io lists none of the four new versions as yanked.
 - **CI's `audit` job runs cargo-deny too**: the release's own steps (`Install Rust`, `Install cargo-deny 0.22.1` with its SHA-256 checked, `cargo-deny check`), after `pnpm audit`. That job already runs on every pull request, on the weekly schedule (Monday 01:41 UTC) and by hand, and fails the required `tests` check. So a new RustSec advisory or a yanked crate now fails the next pull request, or the weekly run, not the tag.
+- **Both audits always run.** The cargo-deny steps carry `if: ${{ !cancelled() }}`, in both workflows, so a failing `pnpm audit` no longer hides a RustSec finding until the next run. The job still fails when either fails.
 - **One set of steps.** `ci-audit.test.ts` requires the cargo-deny steps of the two `audit` jobs to be the same text, so the version, the SHA-256 and the command cannot drift apart. Seen failing before `ci.yml` changed.
-- **Before a tag, the audit runs once more.** `RELEASING.md` gets a new step 3: just before tagging, start CI by hand on `main`, or run `pnpm audit --audit-level high && cargo deny check`. An advisory published between the version pull request and the tag would otherwise still stop the release. That stop is harmless (nothing is built), but it costs a re-tag.
+- **Before a tag, the audit runs once more.** `RELEASING.md` gets a new step 3: just before tagging, on an up-to-date `main`, run `pnpm audit --audit-level high && cargo deny check` with cargo-deny 0.22.1. An advisory published between the version pull request and the tag would otherwise still stop the release. That stop is harmless (nothing is built), but it costs a re-tag.
 - **What to do when the audit stops a release**: `RELEASING.md` now says to fix the dependency in a pull request and tag the same version again. Nothing was built or published, and a re-run would check the same commit.
 
 ## Consequences
@@ -35,4 +36,11 @@ Nothing of it was published, so the same version is tagged again on this fix's m
 
 ## From the fresh review
 
-(See the pull request.)
+Nothing newly broken. Taken: step 3 pulls `main` before auditing it and names cargo-deny 0.22.1; cargo-deny runs even when `pnpm audit` failed.
+
+Not done:
+
+- Nothing opens the fix: with exact pins, a person updates the dependency after the weekly run or a pull request fails. Dependabot (or Renovate) for Cargo and npm would open those pull requests. It is a new tool acting on the repo, so it waits for the owner (DECISIONS.md).
+- GitHub turns off a scheduled workflow on a public repository after 60 days with no activity, and notifies only whoever last changed the cron line. A quiet repo can lose its weekly audit without notice. Pre-existing (ADR 0095).
+- An advisory published between step 3 and the tag still stops the release. That stop is cheap (nothing is built), and the fix is a re-tag.
+- The test compares the cargo-deny steps, not job-level settings (checkout options, `env:`). Low risk.

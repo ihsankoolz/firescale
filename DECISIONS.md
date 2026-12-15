@@ -88,6 +88,7 @@ The owner asked to fix the issues filed from the playground (`../firescale-playg
 
 **Needs your decision (this run)**
 
+- ADR 0103: turn on Dependabot (or Renovate) for Cargo and npm, so the weekly audit's findings come with a pull request? And GitHub turns off the weekly schedule after 60 days without activity on a public repo, silently.
 - #128, partial per-test results (ADR 0099, Not done): a step the base cannot excuse whose second run fails only on the base's own tests still blocks; a `new` step in that shape is `flaky`. Counting its unlabelled tests as new would make a pass easier.
 - #127 (ADR 0100): should `npx --yes firescale@next` and `@latest` count as firescale's own stop hook entry? Today they don't: a move to them runs every project and needs approval under an enforced tamper guard. Taking them would let the playground's hook follow `.firescale-version`'s dist-tag.
 - Release re-runs (ADR 0102): a re-run past publishing is refused, so any failure after staging (a flaky staging test included) means a new version. Two ways to allow safe re-runs later: reproducible Windows builds (the linker's `/Brepro`), or a re-run that continues from sums recorded at publishing (every later job made conditional). Promotion is no longer re-runnable, which reverses part of ADR 0092.

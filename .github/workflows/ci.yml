@@ -338,11 +338,15 @@ jobs:
       - name: pnpm audit
         run: pnpm audit --audit-level high
 
+      # cargo-deny runs even when pnpm audit failed, so one run shows every
+      # finding (ADR 0103).
       - name: Install Rust
+        if: ${{ !cancelled() }}
         run: rustup toolchain install
 
       # One exact release of cargo-deny, its SHA-256 checked before it runs.
       - name: Install cargo-deny 0.22.1
+        if: ${{ !cancelled() }}
         run: |
           name=cargo-deny-0.22.1-x86_64-unknown-linux-musl
           curl --fail --silent --show-error --location --retry 3 --output "$RUNNER_TEMP/$name.tar.gz" \
@@ -353,6 +357,7 @@ jobs:
 
       # Settings in deny.toml. It fetches the RustSec advisory database.
       - name: cargo-deny check
+        if: ${{ !cancelled() }}
         run: cargo-deny check
 
   tests:

@@ -75,15 +75,7 @@ After the first release through the workflow has worked, npm recommends closing 
    git push -u origin release-0.1.2
    ```
 
-3. **Just before you tag, run the release's audit on `main`.** An advisory or a yanked crate can appear after the version pull request's CI passed, and the release stops at it. Either start the **CI** workflow by hand on `main` (Actions, CI, **Run workflow**; its `audit` job runs the same `pnpm audit` and `cargo-deny check` as the release), or run both locally:
-
-   ```bash
-   pnpm audit --audit-level high && cargo deny check
-   ```
-
-   If either fails, fix the dependency in a pull request first (see "The audit fails" below).
-
-4. Tag the merged commit on `main` and push the tag. The tag is `v` plus the version:
+3. **Just before you tag, run the release's audit on `main`.** An advisory or a yanked crate can appear after the version pull request's CI passed, and the release stops at it. Run both checks locally on an up-to-date `main`, with the release's cargo-deny (0.22.1: `cargo install --locked cargo-deny@0.22.1`; `cargo deny --version` says which you have):
 
    ```bash
    git checkout main
@@ -92,6 +84,14 @@ After the first release through the workflow has worked, npm recommends closing 
    ```bash
    git pull
    ```
+
+   ```bash
+   pnpm audit --audit-level high && cargo deny check
+   ```
+
+   (Starting the **CI** workflow by hand on `main` runs the same audit, but also the whole test matrix.) If either fails, fix the dependency in a pull request first (see "The audit fails" below).
+
+4. Tag the merged commit on `main` (where step 3 left you) and push the tag. The tag is `v` plus the version:
 
    ```bash
    git tag v0.1.2
