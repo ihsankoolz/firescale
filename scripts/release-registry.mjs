@@ -197,19 +197,26 @@ function brief(ms) {
 }
 
 /**
+ * The least time a read is given, even at the read-back's deadline: the
+ * last round still reads each package once (fresh review of ADR 0104's
+ * addendum).
+ */
+export const LAST_TRY_MS = 10_000;
+
+/**
  * GET a JSON document; undefined for 404; a ReleaseError for anything else
- * after three tries. Each try is given up after `timeoutMs`, and no try or
- * wait goes past `deadline` (a `Date.now()` time), when one is given.
+ * after three tries. Each try is given up after `timeoutMs`. With a
+ * `deadline` (a `Date.now()` time), a try is cut to what is left of it, but
+ * never below `LAST_TRY_MS` (or `timeoutMs`, when shorter), and no further
+ * try or wait starts once it has passed: so a read at the deadline is still
+ * made once.
  */
 async function getJson(url, what, { timeoutMs = REQUEST_TIMEOUT_MS, deadline } = {}) {
   let lastError = '';
   const left = () => (deadline === undefined ? Infinity : deadline - Date.now());
   for (let attempt = 1; attempt <= 3; attempt += 1) {
-    const limit = Math.min(timeoutMs, left());
-    if (limit <= 0) {
-      lastError ||= "the read-back's limit ran out before it could ask";
-      break;
-    }
+    if (attempt > 1 && left() <= 0) break;
+    const limit = Math.min(timeoutMs, Math.max(left(), LAST_TRY_MS));
     try {
       const response = await globalThis.fetch(url, {
         headers: { accept: 'application/json' },
@@ -303,10 +310,11 @@ export const READBACK_GAPS_MS = [
 ];
 
 /**
- * The most the whole read-back may take: its gaps, and two minutes for the
- * reads themselves (ADR 0104, addendum). A registry that hangs or keeps
- * failing then ends it, naming what is missing, well inside the staging
- * job's limit; every request and wait is cut to what is left.
+ * When the read-back stops waiting: its gaps, and two minutes for the reads
+ * themselves (ADR 0104, addendum). Every request and wait is cut to what is
+ * left; then each package still missing is read once more (at most
+ * LAST_TRY_MS a read), and the job fails naming them. A registry that hangs
+ * or keeps failing thus ends it well inside the staging job's limit.
  */
 export const READBACK_DEADLINE_MS =
   READBACK_GAPS_MS.reduce((sum, gap) => sum + gap, 0) + 2 * 60_000;
@@ -416,7 +424,8 @@ export async function checkOnRegistry(
         `waiting  ${label}: ${problem.now} (read ${round + 1}, ${shortTime(waited)} of ${shortTime(total)} waited)\n`,
       );
     }
-    // Never past the deadline: the last round then reads once more at it.
+    // Never past the deadline: the last round then reads each package once
+    // more at it (getJson gives each read at least LAST_TRY_MS).
     await sleep(Math.max(0, Math.min(waitMs(gaps[round]), deadline - Date.now())));
     waited += gaps[round];
     pending = still.map((s) => s.step);
