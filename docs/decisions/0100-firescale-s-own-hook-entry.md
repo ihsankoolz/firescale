@@ -16,7 +16,7 @@ The owner asked for a hook written with `--bin` to be recognised as firescale's 
 ## Decision
 
 - **Firescale's own forms** are its default commands (as before), `npx --yes firescale` (new), and a pin `npx --yes firescale@<version>` (as before), each followed exactly by ` hooks run --agent <name>`. `WRITTEN` gains `npx --yes firescale`.
-- **A `--bin` of any other form is not firescale's own**, though `hooks install` writes it as given: `npx --yes firescale@next` and `@latest` (dist-tags), `"firescale@$FIRESCALE_VERSION"`, `$(cat .firescale-version)`, a GitHub spec, `true`. `--bin` accepts any text, and taking all of it as firescale's would let any command replace the stop hook with nothing reported. The dist-tags are left out until the owner decides (see DECISIONS.md, "Needs your decision"). *Superseded by the addendum: `@next` and `@latest` are now firescale's own.*
+- **A `--bin` of any other form is not firescale's own**, though `hooks install` writes it as given: `npx --yes firescale@next` and `@latest` (dist-tags), `"firescale@$FIRESCALE_VERSION"`, `$(cat .firescale-version)`, a GitHub spec, `true`. `--bin` accepts any text, and taking all of it as firescale's would let any command replace the stop hook with nothing reported. The dist-tags are left out until the owner decides (see DECISIONS.md, "Needs your decision"). _Superseded by the addendum: `@next` and `@latest` are now firescale's own._
 - **The tamper guard counts `firescale@<version>` as firescale** (`hooks::pinned_package`: digits first, then letters, digits, `.`, `-`, `+` only). Moving between firescale's forms is no finding. Removing a pinned hook is now a finding, as removing an unpinned one was.
 - **A package spec is not cut to its last path part.** The guard took a word's last `/` part so that `node_modules/.bin/fscale` counts. That made `firescale@github:someone/firescale`, `github:someone/firescale` and `@evil/firescale` count as firescale. A word whose first part (before the first `/` or `\`) holds `@`, or a `:` that is neither a Windows drive's nor PowerShell's `$env:`, is now read whole. A path with `@` further on (the native binary `node_modules/@firescale/cli-<platform>/bin/fscale`, a pnpm store, a home folder named `@work`) still counts.
 - **Tests, written first and seen failing:** `a_stop_command_written_with_bin_npx_yes_firescale_is_set_aside` (`hooks.rs`), `moving_the_stop_hook_between_firescale_s_own_forms_is_not_a_finding` (`tamper/noverify.rs`). The second also requires the other forms to stay findings, and paths (`./node_modules/.bin/fscale`, `C:\tools\fscale.exe`) to still count.
@@ -24,8 +24,8 @@ The owner asked for a hook written with `--bin` to be recognised as firescale's 
 ## Consequences
 
 - A change of only `npx --yes firescale` to or from a pin runs nothing under `--affected` and keeps every step's cache. That narrows `--affected` and the key for this one form: it is the owner's request in #127, and the entry runs only verify (ADR 0064's reason for setting firescale's entries aside).
-- With the fix, on the playground: the pin gives `0 of 3 projects would run` and `tamper: OK`; `"firescale@$FIRESCALE_VERSION"` and `firescale@next` still give `3 of 3` and a finding. *(For `@next`, superseded by the addendum.)*
-- The playground's hook cannot move to `npx --yes firescale@next` without approval. It can move to a published pin. *(Superseded by the addendum: it can move to `@next`.)*
+- With the fix, on the playground: the pin gives `0 of 3 projects would run` and `tamper: OK`; `"firescale@$FIRESCALE_VERSION"` and `firescale@next` still give `3 of 3` and a finding. _(For `@next`, superseded by the addendum.)_
+- The playground's hook cannot move to `npx --yes firescale@next` without approval. It can move to a published pin. _(Superseded by the addendum: it can move to `@next`.)_
 
 ## Not done
 
