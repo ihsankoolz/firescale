@@ -62,7 +62,7 @@ describe('.github/dependabot.yml', () => {
 
   it('holds globset and ignore below the versions that need Rust 1.88, and pins them there (ADR 0107)', async () => {
     // globset 0.4.20 declares Rust 1.88; ignore 0.4.30 declares nothing but
-    // uses let chains (Rust 1.88), and 0.4.31 on declare 1.88. The msrv job
+    // uses let chains (Rust 1.88), and 0.4.31 and later declare 1.88. The msrv job
     // would fail every weekly pull request that moved them.
     const cargo = entries(await config()).get('cargo') ?? '';
     for (const [name, from] of [
