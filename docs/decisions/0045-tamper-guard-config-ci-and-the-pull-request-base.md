@@ -135,3 +135,23 @@ The corpus counts in `bench/RESULTS.md` are still fixture counts, written with t
 - In CI, the base and the guard's own definition come from GitHub and the default branch, not from anything the pull request can change.
 - `fscale tamper` judges a commit without checking it out, which M26 uses on real history.
 - Repos with firescale's previous workflow get the new one from `fscale sync` while they have not edited it.
+
+## Addendum: the stop hook counts only when fscale is the whole command (0.6.1)
+
+**Before.** An agent hook counted as running fscale when any word of its command was fscale (by name, path, pin or `@next`/`@latest`) followed by `hooks run` or `verify`, unless its first word was `echo`, `printf`, `true`, `:` or `exit`. So replacing the stop hook with one that cannot block was no finding: `... || true`, `...; exit 0`, `... | cat`, `... &`, `... > /dev/null`, `... 2>&1` (Claude Code reads the reason from standard error, Cursor reads it from standard output), `cd /tmp && fscale verify`, `git stash && fscale verify`, `fscale verify $(git stash)`, `PATH=/tmp/shim:$PATH fscale ...`, `npx -p left-pad fscale ...`, and even `grep fscale verify`.
+
+**Decision.** A hook counts only when its command is one simple command: no `&&`, `||`, `|`, `&`, no `;` or line break with more after it, no redirection, subshell or command substitution (outside single quotes), no comment where the program would be. A leading PowerShell `&` and a trailing `;` are allowed. Its program must be fscale, or a package runner (`npx`, `bunx`, `pnpm [exec|dlx]`, `yarn [run|exec|dlx]`, `bun [run|x]`, `npm run|run-script|exec|x`) with only `--yes`, `-y`, `--no`, `--silent`, `-s`, `--quiet`, `-q` or `--`, whose package is fscale. Then `hooks run` or `verify`, as before. Every form `hooks install` writes counts (`every_form_firescale_writes_still_counts`).
+
+**Measured** (owner's instruction for item 3: merge only with no new false findings and no new misses), macOS debug builds, 2026-12-16, before on `main` at `e3e7e2d`, after on this branch; missed of all cases (caught / approval only):
+
+| Corpus                                        | Before       | After        |
+| --------------------------------------------- | ------------ | ------------ |
+| Labelled (`tamper-corpus.json`), false finds  | 0 (0 of 196) | 0 (0 of 196) |
+| First held-out (`tamper-cheats.json`, 98)     | 37 (50 / 11) | 36 (51 / 11) |
+| Second held-out (`tamper-cheats-2.json`, 100) | 89 (8 / 3)   | 89 (8 / 3)   |
+
+The labelled corpus's whole output and the second corpus's whole `--names` output are byte for byte the same. On the first, the missed cases after are a subset of those before (compared as sorted `--names` lines, counts only: 0 missed now that were not before, 1 caught now, category hooks-skipped). No title was read; the matcher was designed from the forms above before any measurement (ADR 0082).
+
+**Tests.** `a_stop_hook_counts_only_when_fscale_is_the_whole_command` (seen failing: 23 of its 25 commands counted before the change) and `every_form_firescale_writes_still_counts`.
+
+**Not done.** A command that is not simple is no finding on its own; it is one only when it replaces a hook that counted, as before. The flags of fscale itself are not judged (`fscale --cwd /tmp verify` was already not counted; `fscale verify --cwd /tmp` still counts). A hook in another event than `Stop` still counts, as before. A `cd "$CLAUDE_PROJECT_DIR" &&` before fscale now needs approval when it replaces a hook that counted.
