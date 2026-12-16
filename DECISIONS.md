@@ -44,6 +44,10 @@ A running log, newest milestone first. For each milestone: what was built, decis
 - **Failing tests first** (`release-readback.test.ts`, a local stand-in registry): `gives up on a registry request that never answers after its timeout, and reads on` and `stops at its deadline, naming each package still missing, when every read fails slowly`, seen failing.
 - **From the fresh review, fixed:** the first version made no request in the round at the deadline, so a package that showed in the last minutes failed a job that used to pass. Test first, seen failing: `still reads once more at its deadline, so a package that shows just before it is checked`. Logged: the other registry reads (the re-run gate, the check before each publish, promotion) have the timeout and three tries but no deadline; two hung publishes plus a full read-back still pass 50 minutes, as before.
 
+**Pull request 6: the owner's approval of #141's changed test values (ADR 0104)**
+
+- Recorded, as the owner asked: the two read-back tests #141 changed (ten minutes to thirty: `after 30m of reads`, the total 1 800 000 to 1 860 000 ms, `of 30m waited`) are approved. ADR 0104's "Tests" says so, and the rc.4 entry is marked approved. Docs only: no code or test changes, so no failing test.
+
 ## 0.6.0-rc.4 — release fixes, the run of 2026-12-15
 
 0.6.0-rc.3 is on npm under `next` (all eight packages, their bytes checked afterwards), but its release run (49561110566) failed at the registry read-back: `@firescale/cli-linux-x64` had not shown after ten minutes, and showed some minutes later with the right `sha512`. Its staging tests and the real repos never ran. On attempt 1 of the same run, GitHub never gave `build / darwin-x64` a macOS runner and cancelled it after 15 minutes, and the job `can this run be re-run` was skipped. The owner asked for release fixes only, one pull request each, then 0.6.0-rc.4 to replace rc.3 on `next` with a full, clean run. The owner's prompt overrides "do not change the version". Worktree `../fs-rc4-wt`, removed at the end. The tamper guard and the hook matching are left for 0.6.1. Merged: #141 (pull request 1), #142 (2), #143 (3), #144 (4); pull request 5 is the version.
@@ -87,7 +91,7 @@ A running log, newest milestone first. For each milestone: what was built, decis
 
 **Needs your decision (this run)**
 
-- **The tamper guard's report on #141:** two read-back tests changed their expected values (ten minutes to thirty, as asked). It is report-only, and #141 was merged on green; the pull request flags it for your approval.
+- **Approved by the owner 2026-12-16 (0.6.1 run; ADR 0104, Tests).** **The tamper guard's report on #141:** two read-back tests changed their expected values (ten minutes to thirty, as asked). It is report-only, and #141 was merged on green; the pull request flags it for your approval.
 - **A re-run advice from outside the run** (ADR 0105, Not done): a workflow started by `workflow_run` when a Release run completes would answer even when GitHub skips the run's own jobs, as in rc.3. It is a new workflow reading another run's artifacts (`actions: read`).
 - **Safe release re-runs** (ADR 0102, Not done): try `/Brepro` (two Release runs by hand on a branch, same Windows sums, and again after an image update), or continue a re-run from sums recorded at publishing. Until then any failure past publishing costs a new version.
 - **Dependabot** (ADR 0106; the MSRV job decided 2026-12-16, 0.6.1 run, ADR 0107: yes): turn on Dependabot security updates in the repository's settings (a setting, not a file)? Add an MSRV job to CI, so the `tree-sitter` holds are checked, not kept by hand? Keep the scaffold's action pins (`workflow.rs`) in step with the workflows'?
