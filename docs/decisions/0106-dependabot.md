@@ -1,6 +1,6 @@
 # 0106 — Dependabot for Cargo, npm and GitHub Actions
 
-Status: accepted (2026-12-15, on the owner's request). Answers ADR 0103's "Not done" (nothing opens the fix) and ADR 0009's "Nothing updates them automatically yet".
+Status: accepted (2026-12-15, on the owner's request). Amended by ADR 0107 (an MSRV job in CI; `globset` and `ignore` held too). Answers ADR 0103's "Not done" (nothing opens the fix) and ADR 0009's "Nothing updates them automatically yet".
 
 ## Context
 
@@ -48,7 +48,7 @@ What a test cannot show: what Dependabot does on GitHub. The first Monday after 
 - The rust toolchain (`rust-toolchain.toml`) and cargo-deny's pinned release in the workflows (a downloaded binary with its SHA-256) are not things Dependabot updates.
 - `minimumReleaseAgeExclude` names `typescript-eslint` at 8.72.2. Once Dependabot moves it past that, the entries are stale but harmless.
 - **The scaffold's own pins.** `core/ci-exists` writes workflows with the same action SHAs, hard-coded in `crates/rules/src/core/ci-exists/workflow.rs` and its snapshots. Dependabot updates only `.github/workflows/`, so the two sets can drift apart; no test compares them. Nothing breaks.
-- No MSRV job in CI: the hold above is kept by hand.
+- No MSRV job in CI: the hold above is kept by hand. (Superseded by ADR 0107: CI builds and tests on the declared Rust.)
 
 ## From the fresh review
 

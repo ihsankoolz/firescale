@@ -1,7 +1,8 @@
 name: CI
 
 # What runs when (ADR 0016, ADR 0066, amended by ADR 0067):
-#   push to any branch         Linux, Node 22 and 24
+#   push to any branch         Linux, Node 22 and 24, and the Rust tests on
+#                              the declared rust-version (msrv, ADR 0107)
 #   pull request into main     Linux only (from the push); the gate
 #   pull request labelled `release`
 #                              also macOS and Windows, Node 24

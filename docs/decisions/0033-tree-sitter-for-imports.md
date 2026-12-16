@@ -1,6 +1,6 @@
 # 0033 — tree-sitter for reading imports
 
-Status: accepted (M17). Brings forward part of the tamper guard's dependency decision (SPEC §8, PLAN M23).
+Status: accepted (M17). Amended by ADR 0107: CI builds and tests on the declared `rust-version`. Brings forward part of the tamper guard's dependency decision (SPEC §8, PLAN M23).
 
 ## Context
 
