@@ -60,6 +60,24 @@ describe('.github/dependabot.yml', () => {
     }
   });
 
+  it('holds globset and ignore below the versions that need Rust 1.88, and pins them there (ADR 0107)', async () => {
+    // globset 0.4.20 declares Rust 1.88; ignore 0.4.30 declares nothing but
+    // uses let chains (Rust 1.88), and 0.4.31 and later declare 1.88. The msrv job
+    // would fail every weekly pull request that moved them.
+    const cargo = entries(await config()).get('cargo') ?? '';
+    for (const [name, from] of [
+      ['globset', '0.4.20'],
+      ['ignore', '0.4.30'],
+    ] as const) {
+      expect(cargo, name).toContain(
+        `      - dependency-name: ${name}\n        versions: ['>=${from}']\n`,
+      );
+    }
+    const manifest = await readFile(path.join(REPO, 'Cargo.toml'), 'utf8');
+    expect(manifest).toMatch(/^ignore = "=0\.4\.29"$/m);
+    expect(manifest).toMatch(/^globset = "=0\.4\.19"$/m);
+  });
+
   it("waits at least as long as pnpm's minimumReleaseAge before it proposes a new npm version", async () => {
     // pnpm refuses to install a version younger than minimumReleaseAge (1440
     // minutes unless pnpm-workspace.yaml says otherwise), so Dependabot's

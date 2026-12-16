@@ -1,7 +1,8 @@
 name: CI
 
 # What runs when (ADR 0016, ADR 0066, amended by ADR 0067):
-#   push to any branch         Linux, Node 22 and 24
+#   push to any branch         Linux, Node 22 and 24, and the Rust tests on
+#                              the declared rust-version (msrv, ADR 0107)
 #   pull request into main     Linux only (from the push); the gate
 #   pull request labelled `release`
 #                              also macOS and Windows, Node 24
@@ -199,6 +200,54 @@ jobs:
       - name: Smoke test
         run: pnpm fscale --version
 
+  msrv:
+    # Builds and tests the Rust workspace on the minimum Rust version that
+    # Cargo.toml declares (`rust-version`), with Cargo.lock as it is (ADR
+    # 0107). The other jobs use rust-toolchain.toml's newer Rust, so a
+    # dependency update that needs a newer Rust than the declared one would
+    # pass them. Runs whenever the Linux tests run (Dependabot's pull
+    # requests included), and its result is part of `tests`.
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.code != 'false' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository) && github.event.schedule != '41 1 * * 1' }}
+    name: rust msrv (declared rust-version)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # Some Rust tests start node, npm or pnpm, as in the Linux job.
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - name: Install
+        run: pnpm install --frozen-lockfile
+
+      # The version is read from Cargo.toml, never written here a second time.
+      - name: Install the declared minimum Rust
+        run: |
+          MSRV="$(sed -n 's/^rust-version = "\([0-9.]*\)"$/\1/p' Cargo.toml)"
+          if [ -z "$MSRV" ]; then
+            echo "::error::Cargo.toml declares no rust-version."
+            exit 1
+          fi
+          echo "MSRV=$MSRV" >> "$GITHUB_ENV"
+          rustup toolchain install "$MSRV" --profile minimal
+
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          key: msrv
+
+      # `+"$MSRV"` takes precedence over rust-toolchain.toml.
+      - name: Build on the declared minimum Rust
+        run: cargo +"$MSRV" build --workspace --all-targets --locked
+
+      - name: Test on the declared minimum Rust
+        run: cargo +"$MSRV" test --workspace --locked
+
   desktop:
     # macOS and Windows minutes cost more than Linux ones, and a Windows run
     # takes over 20 minutes, so these run only at night on main, when started
@@ -368,14 +417,14 @@ jobs:
     # failure when any of its copies failed. A test job's own check cannot be
     # required: skipped, it is reported under its name unexpanded, and never
     # under the name it has when it runs.
-    needs: [changes, linux, desktop, docs, audit]
+    needs: [changes, linux, msrv, desktop, docs, audit]
     if: ${{ !cancelled() }}
     name: ${{ github.event_name == 'push' && 'tests (push)' || github.event_name == 'pull_request' && 'tests (pull request)' || github.event.schedule == '41 1 * * 1' && 'tests (weekly audit)' || github.event_name == 'schedule' && 'tests (nightly)' || 'tests (manual)' }}
     runs-on: ubuntu-latest
     steps:
       - name: Every job passed or was skipped
         env:
-          RESULTS: changes ${{ needs.changes.result }}, linux ${{ needs.linux.result }}, desktop ${{ needs.desktop.result }}, docs ${{ needs.docs.result }}, audit ${{ needs.audit.result }}
+          RESULTS: changes ${{ needs.changes.result }}, linux ${{ needs.linux.result }}, msrv ${{ needs.msrv.result }}, desktop ${{ needs.desktop.result }}, docs ${{ needs.docs.result }}, audit ${{ needs.audit.result }}
           FAILED: ${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') }}
         run: |
           echo "$RESULTS"
