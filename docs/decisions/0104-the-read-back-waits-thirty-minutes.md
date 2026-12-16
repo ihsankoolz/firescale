@@ -23,6 +23,8 @@ Written first and seen failing:
 - `waits for a package npm shows late, ...`: its first `waiting` line now reads `of 30m waited`. Failed on the old gaps.
 - `gives the staging job time for the whole read-back, so the job's limit never cuts it short` (new): failed with the new gaps and the old limit (`expected 1500000 to be greater than or equal to 2700000`).
 
+**The changed expected values are approved by the owner** (2026-12-16, in the 0.6.1 run's instructions). The first two tests above changed what they expect, ten minutes to thirty (`after 10m of reads` to `after 30m of reads`, the total from 600 000–660 000 ms to 1 800 000–1 860 000 ms, `of 10m waited` to `of 30m waited`). The tamper guard reported them as `expected value changed` on #141 (report only; #141 was merged on green with the approval pending). That approval is given: the new values follow the decision above, and each test checks the same things as before, for the new length. This line is the record (as for #104 in DECISIONS.md); #141 is merged, so there is no review on GitHub for the guard to read.
+
 ## Consequences
 
 - A read-back that gives up now takes thirty minutes, not ten. With a registry that answers, the job ends well inside 50 minutes; a cut-off at 50 minutes is a registry that keeps failing or a hung publish (Not done).
