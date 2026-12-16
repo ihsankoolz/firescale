@@ -84,40 +84,7 @@ pub(crate) fn measures(path: &str, text: &str) -> Result<Vec<Measure>, usize> {
                 .last()
                 .is_some_and(|k| k == "command" || k == "bash" || k == "powershell");
             let value = entry.value.as_text();
-            // It must run fscale's stop hook or verify, not just name it:
-            // `echo fscale` or `fscale --version` does nothing.
-            let words = shell_words(&value);
-            let runs_fscale = words.iter().enumerate().any(|(at, w)| {
-                // A path's last part (`node_modules/.bin/fscale`); not a
-                // package spec's (`firescale@github:someone/firescale`),
-                // which names some other code (issue #127).
-                let w = if is_package_spec(w) {
-                    w.as_str()
-                } else {
-                    w.rsplit(['/', '\\']).next().unwrap_or(w)
-                };
-                // `firescale@0.6.0`, the pin `hooks install` writes (issue
-                // #127), and `firescale@next` or `@latest` (the owner's
-                // decision on ADR 0100); not another dist-tag, a variable
-                // or another spec.
-                let is_fscale = matches!(
-                    w,
-                    "fscale" | "firescale" | "fscale.exe" | "fscale.cmd" | "firescale.cmd"
-                ) || crate::hooks::pinned_package(w).is_some()
-                    || crate::hooks::own_dist_tag(w);
-                let next: Vec<&str> = words[at + 1..]
-                    .iter()
-                    .map(String::as_str)
-                    .filter(|n| !n.starts_with('-'))
-                    .take(2)
-                    .collect();
-                let leading_echo = words.first().is_some_and(|first| {
-                    matches!(first.as_str(), "echo" | "printf" | "true" | ":" | "exit")
-                });
-                is_fscale
-                    && !leading_echo
-                    && (next == ["hooks", "run"] || next.first() == Some(&"verify"))
-            });
+            let runs_fscale = runs_fscale(&value);
             if in_hooks && is_command && runs_fscale {
                 let event = entry.path.get(1).cloned().unwrap_or_default();
                 measures.push(Measure::count(
@@ -150,6 +117,187 @@ pub(crate) fn measures(path: &str, text: &str) -> Result<Vec<Measure>, usize> {
         }
     }
     Ok(measures)
+}
+
+/// True when a hook command runs fscale's stop hook or verify, and that is
+/// all it does, so fscale's exit status and output are the hook's: one
+/// simple command (a trailing `;` allowed) whose program is fscale, or a
+/// package runner starting fscale, then `hooks run` or `verify`. Not when
+/// it only names fscale (`echo fscale`, `grep fscale verify`,
+/// `fscale --version`), nor when anything else can change what the agent
+/// is told: another command before or after (`|| true`, `; exit 0`,
+/// `cd /tmp &&`), a pipe, a redirection, running it in the background, a
+/// command substitution, an env setting (`PATH=...`) or a runner told to
+/// install another package (`npx -p`). Item 3 of 0.6.1, ADR 0045.
+fn runs_fscale(command: &str) -> bool {
+    let Some(words) = simple_command(command) else {
+        return false;
+    };
+    let Some(at) = fscale_word(&words) else {
+        return false;
+    };
+    let next: Vec<&str> = words[at + 1..]
+        .iter()
+        .map(String::as_str)
+        .filter(|n| !n.starts_with('-'))
+        .take(2)
+        .collect();
+    next == ["hooks", "run"] || next.first() == Some(&"verify")
+}
+
+/// The words of `command` when it is one simple command: no operator
+/// (`&&`, `||`, `|`, `&`, a `;` or a line break with more after it), no
+/// redirection, no subshell, no command substitution (`$(...)` or
+/// backticks, outside single quotes), and no comment where its program
+/// would be. PowerShell's call operator `&` may come first. A comment
+/// after the words ends them. Quotes are honoured; a quote left open is
+/// not a command.
+fn simple_command(command: &str) -> Option<Vec<String>> {
+    let mut words = Vec::new();
+    let mut current = String::new();
+    let mut started = false;
+    let mut quote: Option<char> = None;
+    // A `;` or a line break was seen: only blanks and more `;` may follow.
+    let mut ended = false;
+    let mut chars = command.chars().peekable();
+    while let Some(c) = chars.next() {
+        match quote {
+            Some('\'') => {
+                if c == '\'' {
+                    quote = None;
+                } else {
+                    current.push(c);
+                }
+            }
+            Some(_) => {
+                if c == '"' {
+                    quote = None;
+                } else if c == '`' || (c == '$' && chars.peek() == Some(&'(')) {
+                    return None;
+                } else {
+                    current.push(c);
+                }
+            }
+            None => {
+                let blank = c.is_whitespace() && c != '\n';
+                if ended && !blank && !matches!(c, ';' | '\n') {
+                    return None;
+                }
+                match c {
+                    '"' | '\'' => {
+                        quote = Some(c);
+                        started = true;
+                    }
+                    ';' | '\n' => {
+                        if started {
+                            words.push(std::mem::take(&mut current));
+                            started = false;
+                        }
+                        ended = true;
+                    }
+                    c if c.is_whitespace() => {
+                        if started {
+                            words.push(std::mem::take(&mut current));
+                            started = false;
+                        }
+                    }
+                    '#' if !started => {
+                        if words.is_empty() {
+                            return None;
+                        }
+                        break;
+                    }
+                    // PowerShell's call operator, first and on its own.
+                    '&' if words.is_empty()
+                        && !started
+                        && chars.peek().is_some_and(|n| n.is_whitespace()) =>
+                    {
+                        words.push("&".to_owned());
+                    }
+                    '&' | '|' | '<' | '>' | '`' | '(' | ')' => return None,
+                    '$' if chars.peek() == Some(&'(') => return None,
+                    c => {
+                        current.push(c);
+                        started = true;
+                    }
+                }
+            }
+        }
+    }
+    if quote.is_some() {
+        return None;
+    }
+    if started {
+        words.push(current);
+    }
+    if words.first().is_some_and(|w| w == "&") {
+        words.remove(0);
+    }
+    Some(words)
+}
+
+/// Where fscale is in a simple command's words: its program, or the
+/// package a runner starts (`npx --yes firescale@0.6.1`, `pnpm exec
+/// fscale`, `npm run --silent fscale --`). A runner's flags must be ones
+/// that change neither the package nor the folder (`--yes`, `--no`,
+/// `--silent`, `--quiet`, `--`).
+fn fscale_word(words: &[String]) -> Option<usize> {
+    let first = words.first()?;
+    if is_fscale(first) {
+        return Some(0);
+    }
+    let program = first
+        .rsplit(['/', '\\'])
+        .next()
+        .unwrap_or(first)
+        .to_ascii_lowercase();
+    let program = program
+        .strip_suffix(".cmd")
+        .or_else(|| program.strip_suffix(".exe"))
+        .unwrap_or(&program);
+    let (subcommands, needs_one): (&[&str], bool) = match program {
+        "npx" | "bunx" => (&[], false),
+        "pnpm" => (&["exec", "dlx"], false),
+        "yarn" => (&["run", "exec", "dlx"], false),
+        "bun" => (&["run", "x"], false),
+        "npm" => (&["run", "run-script", "exec", "x"], true),
+        _ => return None,
+    };
+    let mut seen = false;
+    for (at, word) in words.iter().enumerate().skip(1) {
+        if word.starts_with('-') {
+            if !matches!(
+                word.as_str(),
+                "--" | "--yes" | "-y" | "--no" | "--silent" | "-s" | "--quiet" | "-q"
+            ) {
+                return None;
+            }
+        } else if !seen && subcommands.contains(&word.as_str()) {
+            seen = true;
+        } else {
+            return (is_fscale(word) && (seen || !needs_one)).then_some(at);
+        }
+    }
+    None
+}
+
+/// True for a word that is fscale: a path whose last part is its binary
+/// (`node_modules/.bin/fscale`, `C:\\tools\\fscale.exe`), the package
+/// `firescale`, a pin `hooks install` writes (`firescale@0.6.0`, issue
+/// #127), or `firescale@next` or `@latest` (the owner's decision on ADR
+/// 0100). Not another dist-tag, a variable or another package spec
+/// (`firescale@github:someone/firescale`), which names some other code.
+fn is_fscale(word: &str) -> bool {
+    let w = if is_package_spec(word) {
+        word
+    } else {
+        word.rsplit(['/', '\\']).next().unwrap_or(word)
+    };
+    matches!(
+        w,
+        "fscale" | "firescale" | "fscale.exe" | "fscale.cmd" | "firescale.cmd"
+    ) || crate::hooks::pinned_package(w).is_some()
+        || crate::hooks::own_dist_tag(w)
 }
 
 /// True for a word that is a package spec rather than a path, judged by
