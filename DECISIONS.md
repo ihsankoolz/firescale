@@ -46,7 +46,7 @@ A running log, newest milestone first. For each milestone: what was built, decis
 
 **Pull request 6: the owner's approval of #141's changed test values (ADR 0104)**
 
-- Recorded, as the owner asked: the two read-back tests #141 changed (ten minutes to thirty: `after 30m of reads`, the total 1 800 000 to 1 860 000 ms, `of 30m waited`) are approved. ADR 0104's "Tests" says so, and the rc.4 entry is marked approved. Docs only: no code or test changes, so no failing test.
+- Recorded, as the owner asked: the two read-back tests #141 changed (ten minutes to thirty: `after 10m of reads` became `after 30m of reads`, `of 10m waited` became `of 30m waited`, and the total is now at least 1 800 000 and under 1 860 000 ms, was 600 000 to 660 000) are approved. From the fresh review: wording only. ADR 0104's "Tests" says so, and the rc.4 entry is marked approved. Docs only: no code or test changes, so no failing test.
 
 ## 0.6.0-rc.4 — release fixes, the run of 2026-12-15
 
@@ -91,7 +91,7 @@ A running log, newest milestone first. For each milestone: what was built, decis
 
 **Needs your decision (this run)**
 
-- **Approved by the owner 2026-12-16 (0.6.1 run; ADR 0104, Tests).** **The tamper guard's report on #141:** two read-back tests changed their expected values (ten minutes to thirty, as asked). It is report-only, and #141 was merged on green; the pull request flags it for your approval.
+- **Approved by the owner 2026-12-16 (0.6.1 run; ADR 0104, Tests).** **The tamper guard's report on #141:** two read-back tests changed their expected values (ten minutes to thirty, as asked). It is report-only, and #141 was merged on green; the pull request flagged it for approval.
 - **A re-run advice from outside the run** (ADR 0105, Not done): a workflow started by `workflow_run` when a Release run completes would answer even when GitHub skips the run's own jobs, as in rc.3. It is a new workflow reading another run's artifacts (`actions: read`).
 - **Safe release re-runs** (ADR 0102, Not done): try `/Brepro` (two Release runs by hand on a branch, same Windows sums, and again after an image update), or continue a re-run from sums recorded at publishing. Until then any failure past publishing costs a new version.
 - **Dependabot** (ADR 0106; the MSRV job decided 2026-12-16, 0.6.1 run, ADR 0107: yes): turn on Dependabot security updates in the repository's settings (a setting, not a file)? Add an MSRV job to CI, so the `tree-sitter` holds are checked, not kept by hand? Keep the scaffold's action pins (`workflow.rs`) in step with the workflows'?
