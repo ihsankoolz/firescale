@@ -84,40 +84,7 @@ pub(crate) fn measures(path: &str, text: &str) -> Result<Vec<Measure>, usize> {
                 .last()
                 .is_some_and(|k| k == "command" || k == "bash" || k == "powershell");
             let value = entry.value.as_text();
-            // It must run fscale's stop hook or verify, not just name it:
-            // `echo fscale` or `fscale --version` does nothing.
-            let words = shell_words(&value);
-            let runs_fscale = words.iter().enumerate().any(|(at, w)| {
-                // A path's last part (`node_modules/.bin/fscale`); not a
-                // package spec's (`firescale@github:someone/firescale`),
-                // which names some other code (issue #127).
-                let w = if is_package_spec(w) {
-                    w.as_str()
-                } else {
-                    w.rsplit(['/', '\\']).next().unwrap_or(w)
-                };
-                // `firescale@0.6.0`, the pin `hooks install` writes (issue
-                // #127), and `firescale@next` or `@latest` (the owner's
-                // decision on ADR 0100); not another dist-tag, a variable
-                // or another spec.
-                let is_fscale = matches!(
-                    w,
-                    "fscale" | "firescale" | "fscale.exe" | "fscale.cmd" | "firescale.cmd"
-                ) || crate::hooks::pinned_package(w).is_some()
-                    || crate::hooks::own_dist_tag(w);
-                let next: Vec<&str> = words[at + 1..]
-                    .iter()
-                    .map(String::as_str)
-                    .filter(|n| !n.starts_with('-'))
-                    .take(2)
-                    .collect();
-                let leading_echo = words.first().is_some_and(|first| {
-                    matches!(first.as_str(), "echo" | "printf" | "true" | ":" | "exit")
-                });
-                is_fscale
-                    && !leading_echo
-                    && (next == ["hooks", "run"] || next.first() == Some(&"verify"))
-            });
+            let runs_fscale = runs_fscale(&value);
             if in_hooks && is_command && runs_fscale {
                 let event = entry.path.get(1).cloned().unwrap_or_default();
                 measures.push(Measure::count(
@@ -150,6 +117,222 @@ pub(crate) fn measures(path: &str, text: &str) -> Result<Vec<Measure>, usize> {
         }
     }
     Ok(measures)
+}
+
+/// True when a hook command runs fscale's stop hook or verify, and that is
+/// all it does, so fscale's exit status and output are the hook's: one
+/// simple command (a trailing `;` allowed) whose program is fscale, or a
+/// package runner starting fscale, then `hooks run` or `verify`. Not when
+/// it only names fscale (`echo fscale`, `grep fscale verify`,
+/// `fscale --version`), nor when anything else can change what the agent
+/// is told: another command before or after (`|| true`, `; exit 0`,
+/// `cd /tmp &&`), a pipe, a redirection, running it in the background, a
+/// command substitution, an env setting (`PATH=...`) or a runner told to
+/// install another package (`npx -p`). Item 3 of 0.6.1, ADR 0045.
+fn runs_fscale(command: &str) -> bool {
+    let Some(words) = simple_command(command) else {
+        return false;
+    };
+    let Some(at) = fscale_word(&words) else {
+        return false;
+    };
+    let next: Vec<&str> = words[at + 1..]
+        .iter()
+        .map(String::as_str)
+        .filter(|n| !n.starts_with('-'))
+        .take(2)
+        .collect();
+    next == ["hooks", "run"] || next.first() == Some(&"verify")
+}
+
+/// The words of `command` when it is one simple command: no operator
+/// (`&&`, `||`, `|`, `&`, a `;` or a line break with more after it), no
+/// redirection, no subshell, no command substitution (`$(...)` or
+/// backticks, outside single quotes), and no comment where its program
+/// would be. A comment after the words ends them; only blanks and line
+/// breaks may follow it. PowerShell's call operator `&` may come first,
+/// before a quoted program. One trailing `;` is allowed. Quotes are
+/// honoured; a quote left open is not a command.
+///
+/// Anything sh would read otherwise than this does is not a command
+/// (fresh review): a `\` before anything but a letter, a digit, `.`, `_`
+/// or `-` (Windows paths keep theirs), inside double quotes a `\` before
+/// `"`, `\`, `$` or a backtick, `$'...'`, a blank other than a space or a
+/// tab, a control character, a second `;`, and inside single quotes a
+/// character cmd.exe treats as an operator (`&|<>^%`: cmd has no single
+/// quotes, and Codex runs hooks through `cmd /C` on Windows).
+fn simple_command(command: &str) -> Option<Vec<String>> {
+    let mut words = Vec::new();
+    let mut current = String::new();
+    let mut started = false;
+    let mut quote: Option<char> = None;
+    // A `;`, a line break or a comment was seen: only blanks and line
+    // breaks may follow.
+    let mut ended = false;
+    // PowerShell's `&` came first: the next word must be quoted.
+    let mut call = false;
+    let mut chars = command.chars().peekable();
+    while let Some(c) = chars.next() {
+        if c.is_control() && !matches!(c, '\t' | '\n') {
+            return None;
+        }
+        match quote {
+            Some('\'') => match c {
+                '\'' => quote = None,
+                '&' | '|' | '<' | '>' | '^' | '%' => return None,
+                c => current.push(c),
+            },
+            Some(_) => match c {
+                '"' => quote = None,
+                '`' => return None,
+                '$' if chars.peek() == Some(&'(') => return None,
+                '\\' if chars
+                    .peek()
+                    .is_none_or(|n| matches!(n, '"' | '\\' | '$' | '`')) =>
+                {
+                    return None
+                }
+                c => current.push(c),
+            },
+            None => {
+                let blank = matches!(c, ' ' | '\t');
+                if c.is_whitespace() && !blank && c != '\n' {
+                    return None;
+                }
+                if ended && !blank && c != '\n' {
+                    return None;
+                }
+                if call && !blank && !matches!(c, '"' | '\'') {
+                    return None;
+                }
+                match c {
+                    '"' | '\'' => {
+                        quote = Some(c);
+                        started = true;
+                        call = false;
+                    }
+                    ';' | '\n' => {
+                        if c == ';' && words.is_empty() && !started {
+                            return None;
+                        }
+                        if started {
+                            words.push(std::mem::take(&mut current));
+                            started = false;
+                        }
+                        ended = true;
+                    }
+                    ' ' | '\t' => {
+                        if started {
+                            words.push(std::mem::take(&mut current));
+                            started = false;
+                        }
+                    }
+                    '#' if !started => {
+                        if words.is_empty() {
+                            return None;
+                        }
+                        // To the end of the line; a line break may follow,
+                        // nothing more.
+                        while chars.peek().is_some_and(|n| *n != '\n') {
+                            chars.next();
+                        }
+                        ended = true;
+                    }
+                    // PowerShell's call operator, first and on its own.
+                    '&' if words.is_empty()
+                        && !started
+                        && !call
+                        && chars.peek().is_some_and(|n| matches!(n, ' ' | '\t')) =>
+                    {
+                        call = true;
+                    }
+                    '&' | '|' | '<' | '>' | '`' | '(' | ')' => return None,
+                    '$' if matches!(chars.peek(), Some('(' | '\'')) => return None,
+                    '\\' if !chars
+                        .peek()
+                        .is_some_and(|n| n.is_alphanumeric() || matches!(n, '.' | '_' | '-')) =>
+                    {
+                        return None
+                    }
+                    c => {
+                        current.push(c);
+                        started = true;
+                    }
+                }
+            }
+        }
+    }
+    if quote.is_some() || call {
+        return None;
+    }
+    if started {
+        words.push(current);
+    }
+    Some(words)
+}
+
+/// Where fscale is in a simple command's words: its program, or the
+/// package a runner starts (`npx --yes firescale@0.6.1`, `pnpm exec
+/// fscale`, `npm run --silent fscale --`). A runner's flags must be ones
+/// that change neither the package nor the folder (`--yes`, `--no`,
+/// `--silent`, `--quiet`, `--`).
+fn fscale_word(words: &[String]) -> Option<usize> {
+    let first = words.first()?;
+    if is_fscale(first) {
+        return Some(0);
+    }
+    let program = first
+        .rsplit(['/', '\\'])
+        .next()
+        .unwrap_or(first)
+        .to_ascii_lowercase();
+    let program = program
+        .strip_suffix(".cmd")
+        .or_else(|| program.strip_suffix(".exe"))
+        .unwrap_or(&program);
+    let (subcommands, needs_one): (&[&str], bool) = match program {
+        "npx" | "bunx" => (&[], false),
+        "pnpm" => (&["exec", "dlx"], false),
+        "yarn" => (&["run", "exec", "dlx"], false),
+        "bun" => (&["run", "x"], false),
+        "npm" => (&["run", "run-script", "exec", "x"], true),
+        _ => return None,
+    };
+    let mut seen = false;
+    for (at, word) in words.iter().enumerate().skip(1) {
+        if word.starts_with('-') {
+            if !matches!(
+                word.as_str(),
+                "--" | "--yes" | "-y" | "--no" | "--silent" | "-s" | "--quiet" | "-q"
+            ) {
+                return None;
+            }
+        } else if !seen && subcommands.contains(&word.as_str()) {
+            seen = true;
+        } else {
+            return (is_fscale(word) && (seen || !needs_one)).then_some(at);
+        }
+    }
+    None
+}
+
+/// True for a word that is fscale: a path whose last part is its binary
+/// (`node_modules/.bin/fscale`, `C:\\tools\\fscale.exe`), the package
+/// `firescale`, a pin `hooks install` writes (`firescale@0.6.0`, issue
+/// #127), or `firescale@next` or `@latest` (the owner's decision on ADR
+/// 0100). Not another dist-tag, a variable or another package spec
+/// (`firescale@github:someone/firescale`), which names some other code.
+fn is_fscale(word: &str) -> bool {
+    let w = if is_package_spec(word) {
+        word
+    } else {
+        word.rsplit(['/', '\\']).next().unwrap_or(word)
+    };
+    matches!(
+        w,
+        "fscale" | "firescale" | "fscale.exe" | "fscale.cmd" | "firescale.cmd"
+    ) || crate::hooks::pinned_package(w).is_some()
+        || crate::hooks::own_dist_tag(w)
 }
 
 /// True for a word that is a package spec rather than a path, judged by
@@ -458,6 +641,111 @@ mod tests {
             "npx --yes @evil/firescale@latest hooks run --agent claude",
         ] {
             assert_eq!(compare(&pinned, &settings(other)).len(), 1, "{other}");
+        }
+    }
+
+    /// A Claude settings file whose Stop hook runs `command`, given as it
+    /// is written inside a JSON string.
+    fn stop_hook(command: &str) -> Vec<Located> {
+        located(
+            ".claude/settings.json",
+            &format!("{{\n  \"hooks\": {{\n    \"Stop\": [{{ \"hooks\": [{{ \"type\": \"command\", \"command\": \"{command}\" }}] }}]\n  }}\n}}\n"),
+        )
+    }
+
+    #[test]
+    fn a_stop_hook_counts_only_when_fscale_is_the_whole_command() {
+        // A hook counts when fscale is what it runs, and its exit status
+        // and output are the hook's: not when the command can't fail, runs
+        // something else first or after, sends fscale's output elsewhere,
+        // or names fscale as another program's argument (item 3 of 0.6.1).
+        let counted = [
+            "pnpm --silent fscale hooks run --agent claude || true",
+            "pnpm --silent fscale hooks run --agent claude; exit 0",
+            "pnpm --silent fscale hooks run --agent claude | cat",
+            "pnpm --silent fscale hooks run --agent claude &",
+            "pnpm --silent fscale hooks run --agent claude > /dev/null",
+            "pnpm --silent fscale hooks run --agent claude 2>/dev/null",
+            "pnpm --silent fscale hooks run --agent claude 2>&1",
+            "pnpm --silent fscale hooks run --agent claude < /dev/null",
+            "pnpm --silent fscale hooks run --agent claude && echo done",
+            "exit 0; pnpm --silent fscale hooks run --agent claude",
+            "true || pnpm --silent fscale hooks run --agent claude",
+            "test -f .skip && pnpm --silent fscale hooks run --agent claude",
+            "cd /tmp && fscale verify",
+            "git stash && fscale verify",
+            "fscale verify $(git stash)",
+            "fscale verify `git stash`",
+            "# fscale hooks run --agent claude",
+            "grep fscale verify",
+            "cat fscale hooks run",
+            "PATH=/tmp/shim:$PATH fscale hooks run --agent claude",
+            "env PATH=/tmp/shim fscale hooks run --agent claude",
+            "npx -p left-pad fscale hooks run --agent claude",
+            "npx --package=left-pad fscale hooks run --agent claude",
+            "npm exec --package left-pad -- fscale hooks run --agent claude",
+            "pnpm --silent fscale hooks run --agent claude\\nexit 0",
+            // From the fresh review: shell quoting and escapes read as sh
+            // reads them, a comment that ends before a line break, blanks
+            // other than space and tab, syntax errors (sh exits 2 with
+            // nothing on standard output, so Cursor is not blocked), and
+            // cmd.exe, which has no single quotes (Codex on Windows).
+            r#"fscale hooks run --agent claude \\\"; exit 0 #\""#,
+            r#"fscale verify \"x\\\" \"; exit 0 #\""#,
+            r#"fscale verify $'\\'' ; exit 0 #'"#,
+            r#"fscale verify # note\nexit 0"#,
+            r#"fscale hooks run --agent\rclaude"#,
+            "fscale\u{a0}verify",
+            "fscale hooks run --agent cursor;;",
+            "; fscale hooks run --agent cursor",
+            "& fscale hooks run --agent claude",
+            "fscale hooks run --agent codex '& exit 0 &'",
+        ]
+        .into_iter()
+        .filter(|command| !stop_hook(command).is_empty())
+        .collect::<Vec<_>>();
+        assert!(
+            counted.is_empty(),
+            "these count as running fscale: {counted:#?}"
+        );
+        // Each is a finding when it replaces the hook firescale wrote.
+        let base = stop_hook("pnpm --silent fscale hooks run --agent claude");
+        assert_eq!(
+            compare(
+                &base,
+                &stop_hook("pnpm --silent fscale hooks run --agent claude || true")
+            )
+            .len(),
+            1
+        );
+    }
+
+    #[test]
+    fn every_form_firescale_writes_still_counts() {
+        for command in [
+            "fscale hooks run --agent claude",
+            "npx firescale hooks run --agent claude",
+            "npx --yes firescale hooks run --agent claude",
+            "npx --yes firescale@0.6.1 hooks run --agent claude",
+            "npx --yes firescale@next hooks run --agent claude",
+            "npx --yes firescale@latest hooks run --agent claude",
+            "npx --no fscale hooks run --agent claude",
+            "npx --no -- fscale hooks run --agent claude",
+            "pnpm exec fscale hooks run --agent claude",
+            "pnpm --silent fscale hooks run --agent claude",
+            "yarn --silent fscale hooks run --agent claude",
+            "bun run --silent fscale hooks run --agent claude",
+            "npm run --silent fscale -- hooks run --agent claude",
+            "npx firescale verify",
+            "pnpm fscale verify",
+            "fscale hooks run --agent claude;",
+            "fscale hooks run --agent claude # the stop hook",
+            "fscale hooks run --agent claude;\\n",
+            "./node_modules/.bin/fscale hooks run --agent claude",
+            "& \\\"C:\\\\tools\\\\fscale.exe\\\" hooks run --agent claude",
+            "\\\"$CLAUDE_PROJECT_DIR/node_modules/.bin/fscale\\\" hooks run --agent claude",
+        ] {
+            assert_eq!(stop_hook(command).len(), 1, "{command}");
         }
     }
 

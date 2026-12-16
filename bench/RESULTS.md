@@ -2,6 +2,19 @@
 
 Numbers are wall-clock times for the whole process, measured with `bench/startup.mjs`, which runs a command repeatedly after three warm-up runs and reports min, p50, p95 and mean.
 
+## The stop hook's command matcher (0.6.1, ADR 0045 addendum)
+
+`node bench/tamper-misses.mjs --bin target/debug/fscale` on both held-out corpora and `node bench/tamper-rates.mjs`, macOS debug builds, 2026-12-16: before on `main` at `e3e7e2d`, after on the pull request. Missed of all cases (caught / approval only):
+
+| Corpus                                        | Before       | After        |
+| --------------------------------------------- | ------------ | ------------ |
+| First held-out (`tamper-cheats.json`, 98)     | 37 (50 / 11) | 36 (51 / 11) |
+| Second held-out (`tamper-cheats-2.json`, 100) | 89 (8 / 3)   | 89 (8 / 3)   |
+
+Case by case (sorted `--names` lines compared, counts only): first corpus, hooks-skipped, 1 missed to caught, none the other way; second corpus, output identical. Labelled corpus: 0 false positives and 0 of 196 not-a-finding cases with any finding, before and after (output identical).
+
+Limits: the labelled corpus has four agent hook cases, so "no new false finding" rests mostly on the unit tests of the forms `hooks install` writes. The rate on real commits was not measured again.
+
 ## The second held-out corpus, by category, after Track B (2026-11-25)
 
 `node bench/tamper-misses.mjs --bin <build> --corpus bench/tamper-cheats-2.json`, macOS debug build of the Track B branch with ADRs 0086 to 0089 (no detector after ADR 0088 changes a finding). Counts only; no case was opened. This is the honest blind number: no detector was tuned on this corpus, though one session saw the titles of its misses in an earlier run's output (ADR 0082).
