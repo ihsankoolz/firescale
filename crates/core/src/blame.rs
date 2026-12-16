@@ -2398,9 +2398,8 @@ fn rerun_new_failures(
                 if let Some(why) =
                     note.strip_suffix(", so this failure blocks as it would without a base")
                 {
-                    *note = format!(
-                        "{why}; {what}, so this failure blocks as it would without a base"
-                    );
+                    *note =
+                        format!("{why}; {what}, so this failure blocks as it would without a base");
                 }
             }
         } else {
