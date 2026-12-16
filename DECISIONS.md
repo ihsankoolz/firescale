@@ -53,6 +53,7 @@ A running log, newest milestone first. For each milestone: what was built, decis
 - `node scripts/bump-version.mjs 0.6.1` (Cargo.toml, Cargo.lock, the five package.json). The three snapshot files that hold the version (`agent-files`, `hooks`, `scaffold`) follow it; each differs in the version only (checked with the version masked). `CHANGELOG.md`: a section `0.6.1 (2026-12-17)`.
 - **Failing test first:** `changelog.test.ts`, `opens with the version in package.json`, seen failing after the bump (`Expected: "0.6.1"`, `Received: "0.6.0"`).
 - A snapshot update run by hand in a half-built worktree (the fake agent CLI not yet built) deleted `doctor.test.ts.snap` as obsolete; it was restored from git before any commit, and the full suite then passed with it.
+- **From the fresh review:** nothing blocking; added the upgrade line (every step runs once more; `sync` moves the pin), the second run's other wording, and the read-back's last read.
 - **To release:** run `pnpm audit --audit-level high` and `cargo deny check` on an up-to-date `main`, then tag `v0.6.1` on this pull request's merge commit, title `firescale 0.6.1`. No tag was pushed.
 
 ## 0.6.0-rc.4 — release fixes, the run of 2026-12-15
