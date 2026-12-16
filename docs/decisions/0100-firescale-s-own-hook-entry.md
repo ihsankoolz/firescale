@@ -43,3 +43,19 @@ Not done (logged, not newly broken):
 
 - **The guard's matcher is loose** (pre-existing): an fscale word anywhere, followed by `hooks run` or `verify`, counts, unless the first word is `echo`, `printf`, `true`, `:` or `exit`. `bash -c true fscale hooks run`, `npx -p evil fscale hooks run`, `fscale hooks run >/dev/null; exit 0` all count. A pin that was never published counts too, and its npx error lets the agent stop. Requiring the word to be the command (or a known runner's package argument) would make the guard stricter, but it is its own change, with its own false findings to weigh.
 - **Doctor** still does not start `npx --yes firescale` unless `--bin` names it in that run, and calls it "not the command fscale writes here". Not starting it is right (it downloads `latest`); the message could name it as firescale's unpinned form and suggest pinning it.
+
+## Addendum (2026-12-16): `@next` and `@latest` are firescale's own (the owner's decision)
+
+The owner decided the open point of this ADR (DECISIONS.md, rc.3 run, "Needs your decision"): `npx --yes firescale@next` and `npx --yes firescale@latest` count as firescale's own stop hook entry, like the bare `npx --yes firescale`. All other forms still need approval.
+
+- **Step key and `--affected`:** `written_by_firescale` takes `npx --yes firescale@next` and `npx --yes firescale@latest`, each followed exactly by ` hooks run --agent <name>` (`hooks::own_dist_tag`). Nothing else changes: `npx firescale@next` (no `--yes`), `@beta`, `@canary`, `@Next`, a quoted spec, a prefix of env settings or more text after it stay changes of the repo's own.
+- **The tamper guard** counts `firescale@next` and `firescale@latest` as firescale, as it counts a pin, so moving the stop hook between a pin, `@next` and `@latest` is no finding, and taking a hook on `@next` or `@latest` away is one. A scoped spec (`@evil/firescale@latest`) is read whole and does not count.
+- **Doctor and `sync` are unchanged.** Doctor does not start a dist-tag hook (it would download), as it does not start the bare `npx --yes firescale`. `sync` moves only pins older than itself; a hook on a dist-tag is left as it is.
+
+**Why the owner's way is safe enough:** `next` and `latest` name firescale's own releases on npm, which only the Release workflow publishes (ADR 0092); the hook still runs `hooks run`, which runs verify. What runs can change without a commit (a new release moves the tag); that is the same for the bare `npx --yes firescale`, which already counted.
+
+**Tests, written first and seen failing:** `a_stop_command_npx_yes_firescale_at_next_or_latest_is_set_aside` (`hooks.rs`; `@next` was kept in the key) and `moving_the_stop_hook_to_firescale_at_next_or_latest_is_not_a_finding` (`tamper/noverify.rs`; `firescale@next` did not count). Both also require `@beta`, `@Next`, `@next@latest` and the other near forms to stay outside.
+
+**Changed tests (the owner's decision, not a weakening):** the #127 tests `a_stop_command_written_with_bin_npx_yes_firescale_is_set_aside` and `moving_the_stop_hook_between_firescale_s_own_forms_is_not_a_finding` listed `firescale@next` among the forms that must stay outside. The decision reverses exactly that entry; it is replaced in both lists by `firescale@beta`, and the new tests assert the opposite for `@next` and `@latest`. Every other entry is unchanged.
+
+**Consequences:** a hook moved to or from `@next` or `@latest` runs nothing under `--affected`, keeps the step cache, and needs no approval under an enforced guard. That makes a pass easier to get for exactly those two forms; it is the owner's decision, not one taken on the owner's behalf.
