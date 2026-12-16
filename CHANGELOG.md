@@ -2,6 +2,18 @@
 
 What changes for a user in each release. The reasons are in `docs/decisions/` (ADR numbers below) and `DECISIONS.md`. Releasing is in `RELEASING.md`.
 
+## 0.6.1 (2026-12-17)
+
+Compared with 0.6.0. `npx firescale` gives 0.6.1 once its release run has moved npm's `latest` to it. Each line says how to see it.
+
+- **Every step runs once more after the upgrade**: the version is in the step key. `npx --yes firescale@0.6.1 sync` moves the stop hooks' pin to `firescale@0.6.1`. See it: `FSCALE_LOG=cache fscale verify`.
+
+- **A failure that is run once more and fails again says so** (#146, ADR 0099). When a test fails on both the head and the base in different ways, or a new failure is not seen on the base, verify runs the step once more before it blocks. If the second run failed too, the report now says `it failed again when run once more` (`it did not pass when run once more` when that run timed out or needed setup), in the base's note (`..., so this failure blocks as it would without a base`) or in a note for a new failure (`..., so it stays new`). Before, it read exactly as if there had been no second run. What blocks and what passes is unchanged. See it: `fscale verify` on a branch where a flaky test fails on the head, on the base and again.
+- **`npx --yes firescale@next` and `npx --yes firescale@latest` are firescale's own stop hook command** (ADR 0100), as a pinned `npx --yes firescale@<version>` is. Moving the hook to or from them runs nothing under `--affected`, keeps the step cache, and is no finding for the tamper guard. Any other form (`firescale@beta`, `"firescale@$VERSION"`, `github:someone/firescale`) still needs a person's approval when the guard is enforced. See it: `fscale verify --affected --dry-run` and `fscale tamper --base main` after changing the hook's command.
+- **The tamper guard counts an agent's stop hook only when fscale is the whole command** (ADR 0045). Replacing the hook with one that names fscale but cannot block the agent is now a finding: `... || true`, `...; exit 0`, `... | cat`, `... > /dev/null`, `cd /tmp && fscale verify`, `fscale verify $(git stash)`, an env setting such as `PATH=...`, or `npx -p <other package> fscale`. The forms `fscale hooks install` writes all still count. A `cd "$CLAUDE_PROJECT_DIR" &&` or an env setting before fscale needs approval when it replaces a hook that counted. See it: `fscale tamper --base main` after editing `.claude/settings.json`.
+- **firescale builds on its declared minimum Rust, 1.85** (ADR 0107). It never did: `globset` and `ignore` needed Rust 1.88. They are back at 0.4.19 and 0.4.29, and CI now builds and tests every change on the Rust version `Cargo.toml` declares. Only a build from source sees it. See it: `cargo +1.85 build --workspace --locked`.
+- **Releases** (ADR 0104): each registry request after publishing gives up after 30 seconds, and the read-back stops after 32 minutes and one last read of each package still missing, naming each, so a request that never answers cannot hold the staging job until its 50-minute limit. Nothing a user runs changes.
+
 ## 0.6.0 (2026-12-16)
 
 Compared with 0.5.3, the release before it. 0.5.4 was never released; what it held is here. `npx firescale` gives 0.6.0 once its release run has moved npm's `latest` to it.

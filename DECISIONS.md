@@ -48,6 +48,14 @@ A running log, newest milestone first. For each milestone: what was built, decis
 
 - Recorded, as the owner asked: the two read-back tests #141 changed (ten minutes to thirty: `after 10m of reads` became `after 30m of reads`, `of 10m waited` became `of 30m waited`, and the total is now at least 1 800 000 and under 1 860 000 ms, was 600 000 to 660 000) are approved. From the fresh review: wording only. ADR 0104's "Tests" says so, and the rc.4 entry is marked approved. Docs only: no code or test changes, so no failing test.
 
+**Pull request 7: version 0.6.1 and `CHANGELOG.md`**
+
+- `node scripts/bump-version.mjs 0.6.1` (Cargo.toml, Cargo.lock, the five package.json). The three snapshot files that hold the version (`agent-files`, `hooks`, `scaffold`) follow it; each differs in the version only (checked with the version masked). `CHANGELOG.md`: a section `0.6.1 (2026-12-17)`.
+- **Failing test first:** `changelog.test.ts`, `opens with the version in package.json`, seen failing after the bump (`Expected: "0.6.1"`, `Received: "0.6.0"`).
+- A snapshot update run by hand in a half-built worktree (the fake agent CLI not yet built) deleted `doctor.test.ts.snap` as obsolete; it was restored from git before any commit, and the full suite then passed with it.
+- **From the fresh review:** nothing blocking; added the upgrade line (every step runs once more; `sync` moves the pin), the second run's other wording, and the read-back's last read.
+- **To release:** run `pnpm audit --audit-level high` and `cargo deny check` on an up-to-date `main`, then tag `v0.6.1` on this pull request's merge commit, title `firescale 0.6.1`. No tag was pushed.
+
 ## 0.6.0-rc.4 — release fixes, the run of 2026-12-15
 
 0.6.0-rc.3 is on npm under `next` (all eight packages, their bytes checked afterwards), but its release run (49561110566) failed at the registry read-back: `@firescale/cli-linux-x64` had not shown after ten minutes, and showed some minutes later with the right `sha512`. Its staging tests and the real repos never ran. On attempt 1 of the same run, GitHub never gave `build / darwin-x64` a macOS runner and cancelled it after 15 minutes, and the job `can this run be re-run` was skipped. The owner asked for release fixes only, one pull request each, then 0.6.0-rc.4 to replace rc.3 on `next` with a full, clean run. The owner's prompt overrides "do not change the version". Worktree `../fs-rc4-wt`, removed at the end. The tamper guard and the hook matching are left for 0.6.1. Merged: #141 (pull request 1), #142 (2), #143 (3), #144 (4); pull request 5 is the version.
