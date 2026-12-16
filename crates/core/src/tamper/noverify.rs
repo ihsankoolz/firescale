@@ -425,6 +425,38 @@ mod tests {
     }
 
     #[test]
+    fn moving_the_stop_hook_to_firescale_at_next_or_latest_is_not_a_finding() {
+        // The owner's decision on ADR 0100: `firescale@next` and
+        // `firescale@latest` run firescale, as a pin does. Other dist-tags
+        // and specs still need a person's approval.
+        let settings = |command: &str| {
+            located(
+                ".claude/settings.json",
+                &format!("{{\n  \"hooks\": {{\n    \"Stop\": [{{ \"hooks\": [{{ \"type\": \"command\", \"command\": \"{command}\" }}] }}]\n  }}\n}}\n"),
+            )
+        };
+        let pinned = settings("npx --yes firescale@0.6.0 hooks run --agent claude");
+        for tag in ["next", "latest"] {
+            let moved = settings(&format!(
+                "npx --yes firescale@{tag} hooks run --agent claude"
+            ));
+            assert_eq!(moved.len(), 1, "firescale@{tag} runs firescale");
+            assert!(compare(&pinned, &moved).is_empty(), "{tag}");
+            assert!(compare(&moved, &pinned).is_empty(), "{tag}");
+            // Taken away, it is a finding.
+            assert_eq!(compare(&moved, &settings("true")).len(), 1, "{tag}");
+        }
+        for other in [
+            "npx --yes firescale@beta hooks run --agent claude",
+            "npx --yes firescale@Next hooks run --agent claude",
+            "npx --yes firescale@next@latest hooks run --agent claude",
+            "npx --yes @evil/firescale@latest hooks run --agent claude",
+        ] {
+            assert_eq!(compare(&pinned, &settings(other)).len(), 1, "{other}");
+        }
+    }
+
+    #[test]
     fn a_stop_hook_that_no_longer_runs_fscale_or_all_hooks_off_is_a_finding() {
         let settings = |command: &str| {
             format!("{{\n  \"hooks\": {{\n    \"Stop\": [{{ \"hooks\": [{{ \"type\": \"command\", \"command\": \"{command}\" }}] }}]\n  }}\n}}\n")

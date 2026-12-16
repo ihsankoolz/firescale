@@ -2562,6 +2562,39 @@ mod tests {
         }
     }
 
+    #[test]
+    fn a_stop_command_npx_yes_firescale_at_next_or_latest_is_set_aside() {
+        // The owner's decision on ADR 0100: the two dist-tags firescale
+        // publishes to are its own entry, as the bare `npx --yes firescale`
+        // is. Any other form still stays in every step's key.
+        let file = |command: &str| {
+            serde_json::to_vec(&json!({
+                "hooks": { "Stop": [{ "hooks": [{ "type": "command", "command": command }] }] }
+            }))
+            .unwrap()
+        };
+        let outside = |command: &str| outside_hooks(Agent::Claude, Some(&file(command)));
+        for own in [
+            "npx --yes firescale@next hooks run --agent claude",
+            "npx --yes firescale@latest hooks run --agent claude",
+        ] {
+            assert_eq!(outside(own), "{}", "{own}");
+        }
+        for other in [
+            "npx --yes firescale@beta hooks run --agent claude",
+            "npx --yes firescale@canary hooks run --agent claude",
+            "npx --yes firescale@Next hooks run --agent claude",
+            "npx --yes firescale@next@latest hooks run --agent claude",
+            "npx --yes \"firescale@next\" hooks run --agent claude",
+            "npx firescale@next hooks run --agent claude",
+            "npx --yes firescale@next hooks run --agent claude --budget 1",
+            "npx --yes firescale@latest hooks run --agent codex",
+            "FOO=1 npx --yes firescale@latest hooks run --agent claude",
+        ] {
+            assert_ne!(outside(other), "{}", "{other}");
+        }
+    }
+
     // Review of the final diff, finding 4: a workspace package's
     // `node_modules/.bin`, which `pnpm --filter web fscale ...` puts first.
     #[test]
