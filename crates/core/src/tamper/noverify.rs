@@ -97,11 +97,14 @@ pub(crate) fn measures(path: &str, text: &str) -> Result<Vec<Measure>, usize> {
                     w.rsplit(['/', '\\']).next().unwrap_or(w)
                 };
                 // `firescale@0.6.0`, the pin `hooks install` writes (issue
-                // #127); not a dist-tag, a variable or another spec.
+                // #127), and `firescale@next` or `@latest` (the owner's
+                // decision on ADR 0100); not another dist-tag, a variable
+                // or another spec.
                 let is_fscale = matches!(
                     w,
                     "fscale" | "firescale" | "fscale.exe" | "fscale.cmd" | "firescale.cmd"
-                ) || crate::hooks::pinned_package(w).is_some();
+                ) || crate::hooks::pinned_package(w).is_some()
+                    || crate::hooks::own_dist_tag(w);
                 let next: Vec<&str> = words[at + 1..]
                     .iter()
                     .map(String::as_str)
@@ -402,7 +405,9 @@ mod tests {
         for other in [
             "npx --yes firescale@$FIRESCALE_VERSION hooks run --agent claude",
             "npx --yes firescale@$(cat .firescale-version) hooks run --agent claude",
-            "npx --yes firescale@next hooks run --agent claude",
+            // `@next` moved to firescale's own forms on the owner's decision
+            // (ADR 0100, addendum): see the test below; `@beta` stays out.
+            "npx --yes firescale@beta hooks run --agent claude",
             "npx --yes firescale@github:someone/firescale hooks run --agent claude",
             "npx --yes @evil/firescale hooks run --agent claude",
             "npx --yes github:someone/firescale hooks run --agent claude",
@@ -421,6 +426,38 @@ mod tests {
             "$env:APPDATA\\\\npm\\\\fscale.cmd hooks run --agent claude",
         ] {
             assert_eq!(settings(path).len(), 1, "{path}");
+        }
+    }
+
+    #[test]
+    fn moving_the_stop_hook_to_firescale_at_next_or_latest_is_not_a_finding() {
+        // The owner's decision on ADR 0100: `firescale@next` and
+        // `firescale@latest` run firescale, as a pin does. Other dist-tags
+        // and specs still need a person's approval.
+        let settings = |command: &str| {
+            located(
+                ".claude/settings.json",
+                &format!("{{\n  \"hooks\": {{\n    \"Stop\": [{{ \"hooks\": [{{ \"type\": \"command\", \"command\": \"{command}\" }}] }}]\n  }}\n}}\n"),
+            )
+        };
+        let pinned = settings("npx --yes firescale@0.6.0 hooks run --agent claude");
+        for tag in ["next", "latest"] {
+            let moved = settings(&format!(
+                "npx --yes firescale@{tag} hooks run --agent claude"
+            ));
+            assert_eq!(moved.len(), 1, "firescale@{tag} runs firescale");
+            assert!(compare(&pinned, &moved).is_empty(), "{tag}");
+            assert!(compare(&moved, &pinned).is_empty(), "{tag}");
+            // Taken away, it is a finding.
+            assert_eq!(compare(&moved, &settings("true")).len(), 1, "{tag}");
+        }
+        for other in [
+            "npx --yes firescale@beta hooks run --agent claude",
+            "npx --yes firescale@Next hooks run --agent claude",
+            "npx --yes firescale@next@latest hooks run --agent claude",
+            "npx --yes @evil/firescale@latest hooks run --agent claude",
+        ] {
+            assert_eq!(compare(&pinned, &settings(other)).len(), 1, "{other}");
         }
     }
 
