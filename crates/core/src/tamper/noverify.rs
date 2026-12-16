@@ -149,53 +149,79 @@ fn runs_fscale(command: &str) -> bool {
 /// (`&&`, `||`, `|`, `&`, a `;` or a line break with more after it), no
 /// redirection, no subshell, no command substitution (`$(...)` or
 /// backticks, outside single quotes), and no comment where its program
-/// would be. PowerShell's call operator `&` may come first. A comment
-/// after the words ends them. Quotes are honoured; a quote left open is
-/// not a command.
+/// would be. A comment after the words ends them; only blanks and line
+/// breaks may follow it. PowerShell's call operator `&` may come first,
+/// before a quoted program. One trailing `;` is allowed. Quotes are
+/// honoured; a quote left open is not a command.
+///
+/// Anything sh would read otherwise than this does is not a command
+/// (fresh review): a `\` before anything but a letter, a digit, `.`, `_`
+/// or `-` (Windows paths keep theirs), inside double quotes a `\` before
+/// `"`, `\`, `$` or a backtick, `$'...'`, a blank other than a space or a
+/// tab, a control character, a second `;`, and inside single quotes a
+/// character cmd.exe treats as an operator (`&|<>^%`: cmd has no single
+/// quotes, and Codex runs hooks through `cmd /C` on Windows).
 fn simple_command(command: &str) -> Option<Vec<String>> {
     let mut words = Vec::new();
     let mut current = String::new();
     let mut started = false;
     let mut quote: Option<char> = None;
-    // A `;` or a line break was seen: only blanks and more `;` may follow.
+    // A `;`, a line break or a comment was seen: only blanks and line
+    // breaks may follow.
     let mut ended = false;
+    // PowerShell's `&` came first: the next word must be quoted.
+    let mut call = false;
     let mut chars = command.chars().peekable();
     while let Some(c) = chars.next() {
+        if c.is_control() && !matches!(c, '\t' | '\n') {
+            return None;
+        }
         match quote {
-            Some('\'') => {
-                if c == '\'' {
-                    quote = None;
-                } else {
-                    current.push(c);
+            Some('\'') => match c {
+                '\'' => quote = None,
+                '&' | '|' | '<' | '>' | '^' | '%' => return None,
+                c => current.push(c),
+            },
+            Some(_) => match c {
+                '"' => quote = None,
+                '`' => return None,
+                '$' if chars.peek() == Some(&'(') => return None,
+                '\\' if chars
+                    .peek()
+                    .is_none_or(|n| matches!(n, '"' | '\\' | '$' | '`')) =>
+                {
+                    return None
                 }
-            }
-            Some(_) => {
-                if c == '"' {
-                    quote = None;
-                } else if c == '`' || (c == '$' && chars.peek() == Some(&'(')) {
-                    return None;
-                } else {
-                    current.push(c);
-                }
-            }
+                c => current.push(c),
+            },
             None => {
-                let blank = c.is_whitespace() && c != '\n';
-                if ended && !blank && !matches!(c, ';' | '\n') {
+                let blank = matches!(c, ' ' | '\t');
+                if c.is_whitespace() && !blank && c != '\n' {
+                    return None;
+                }
+                if ended && !blank && c != '\n' {
+                    return None;
+                }
+                if call && !blank && !matches!(c, '"' | '\'') {
                     return None;
                 }
                 match c {
                     '"' | '\'' => {
                         quote = Some(c);
                         started = true;
+                        call = false;
                     }
                     ';' | '\n' => {
+                        if c == ';' && words.is_empty() && !started {
+                            return None;
+                        }
                         if started {
                             words.push(std::mem::take(&mut current));
                             started = false;
                         }
                         ended = true;
                     }
-                    c if c.is_whitespace() => {
+                    ' ' | '\t' => {
                         if started {
                             words.push(std::mem::take(&mut current));
                             started = false;
@@ -205,17 +231,29 @@ fn simple_command(command: &str) -> Option<Vec<String>> {
                         if words.is_empty() {
                             return None;
                         }
-                        break;
+                        // To the end of the line; a line break may follow,
+                        // nothing more.
+                        while chars.peek().is_some_and(|n| *n != '\n') {
+                            chars.next();
+                        }
+                        ended = true;
                     }
                     // PowerShell's call operator, first and on its own.
                     '&' if words.is_empty()
                         && !started
-                        && chars.peek().is_some_and(|n| n.is_whitespace()) =>
+                        && !call
+                        && chars.peek().is_some_and(|n| matches!(n, ' ' | '\t')) =>
                     {
-                        words.push("&".to_owned());
+                        call = true;
                     }
                     '&' | '|' | '<' | '>' | '`' | '(' | ')' => return None,
-                    '$' if chars.peek() == Some(&'(') => return None,
+                    '$' if matches!(chars.peek(), Some('(' | '\'')) => return None,
+                    '\\' if !chars
+                        .peek()
+                        .is_some_and(|n| n.is_alphanumeric() || matches!(n, '.' | '_' | '-')) =>
+                    {
+                        return None
+                    }
                     c => {
                         current.push(c);
                         started = true;
@@ -224,14 +262,11 @@ fn simple_command(command: &str) -> Option<Vec<String>> {
             }
         }
     }
-    if quote.is_some() {
+    if quote.is_some() || call {
         return None;
     }
     if started {
         words.push(current);
-    }
-    if words.first().is_some_and(|w| w == "&") {
-        words.remove(0);
     }
     Some(words)
 }
