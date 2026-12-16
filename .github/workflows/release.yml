@@ -337,9 +337,10 @@ jobs:
     # Trusted publishing works on GitHub-hosted runners only.
     runs-on: ubuntu-latest
     environment: staging
-    # The read-back alone may take thirty minutes (READBACK_GAPS_MS, ADR 0104):
-    # the limit leaves it room, for a registry that answers. A registry that
-    # keeps failing, or a hung publish, can still reach the limit.
+    # The read-back alone may take thirty minutes (READBACK_GAPS_MS, ADR 0104),
+    # and stops by about 35 even with a registry that hangs or keeps failing
+    # (a 30-second timeout per request, a 32-minute deadline, then one last
+    # read of each package). Hung publishes can still reach the limit.
     timeout-minutes: 50
     # A rehearsal uses the stand-in for npm, and its registry file (ADR 0092).
     # For a tag push the expression is empty: the real npm.

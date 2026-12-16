@@ -183,19 +183,61 @@ function registryUrl() {
 
 const encoded = (name) => name.replace('/', '%2f');
 
-/** GET a JSON document; undefined for 404; a ReleaseError for anything else after three tries. */
-async function getJson(url, what) {
+/**
+ * How long one registry request may take before it is given up (ADR 0104,
+ * addendum): a request that never answers would otherwise hold the
+ * read-back until the job's limit.
+ */
+export const REQUEST_TIMEOUT_MS = 30_000;
+
+/** 1.5s, 200ms, 30s: for times shorter than a minute. */
+function brief(ms) {
+  if (ms < 1000) return `${Math.round(ms)}ms`;
+  return `${Number((ms / 1000).toFixed(1))}s`;
+}
+
+/**
+ * The least time a read is given, even at the read-back's deadline: the
+ * last round still reads each package once (fresh review of ADR 0104's
+ * addendum).
+ */
+export const LAST_TRY_MS = 10_000;
+
+/**
+ * GET a JSON document; undefined for 404; a ReleaseError for anything else
+ * after three tries. Each try is given up after `timeoutMs`. With a
+ * `deadline` (a `Date.now()` time), a try is cut to what is left of it, but
+ * never below `LAST_TRY_MS` (or `timeoutMs`, when shorter), and no further
+ * try or wait starts once it has passed: so a read at the deadline is still
+ * made once.
+ */
+async function getJson(url, what, { timeoutMs = REQUEST_TIMEOUT_MS, deadline } = {}) {
   let lastError = '';
+  const left = () => (deadline === undefined ? Infinity : deadline - Date.now());
   for (let attempt = 1; attempt <= 3; attempt += 1) {
+    if (attempt > 1 && left() <= 0) break;
+    const limit = Math.min(timeoutMs, Math.max(left(), LAST_TRY_MS));
     try {
-      const response = await globalThis.fetch(url, { headers: { accept: 'application/json' } });
+      const response = await globalThis.fetch(url, {
+        headers: { accept: 'application/json' },
+        signal: globalThis.AbortSignal.timeout(limit),
+      });
       if (response.status === 200) return await response.json();
       if (response.status === 404) return undefined;
       lastError = `HTTP ${response.status}`;
     } catch (error) {
-      lastError = error instanceof Error ? error.message : String(error);
+      lastError =
+        error instanceof Error && (error.name === 'TimeoutError' || error.name === 'AbortError')
+          ? `no answer within ${brief(limit)}`
+          : error instanceof Error
+            ? error.message
+            : String(error);
     }
-    if (attempt < 3) await sleep(attempt * waitMs(2000));
+    if (attempt < 3) {
+      const pause = Math.min(attempt * waitMs(2000), left());
+      if (pause <= 0) break;
+      await sleep(pause);
+    }
   }
   throw new ReleaseError(
     `could not find out ${what} (${lastError}). Nothing more was done. Run the job again.`,
@@ -215,8 +257,8 @@ function viewStandIn(spec, field, what) {
   );
 }
 
-/** The registry's version document of name@version, or undefined. */
-export async function versionDocument(name, version) {
+/** The registry's version document of name@version, or undefined. `limits`: getJson's. */
+export async function versionDocument(name, version, limits = {}) {
   const url = registryUrl();
   if (url === undefined) {
     const found = viewStandIn(
@@ -229,6 +271,7 @@ export async function versionDocument(name, version) {
   return getJson(
     `${url}/${encoded(name)}/${version}`,
     `whether ${name}@${version} is on the registry`,
+    limits,
   );
 }
 
@@ -237,12 +280,16 @@ export async function isPublished(name, version) {
   return (await versionDocument(name, version)) !== undefined;
 }
 
-/** The dist-tags of a package ({} when it has none or is not there). Public: no authentication. */
-export async function distTags(name) {
+/** The dist-tags of a package ({} when it has none or is not there). Public: no authentication. `limits`: getJson's. */
+export async function distTags(name, limits = {}) {
   const url = registryUrl();
   if (url === undefined) return viewStandIn(name, 'dist-tags', `the dist-tags of ${name}`) ?? {};
   return (
-    (await getJson(`${url}/-/package/${encoded(name)}/dist-tags`, `the dist-tags of ${name}`)) ?? {}
+    (await getJson(
+      `${url}/-/package/${encoded(name)}/dist-tags`,
+      `the dist-tags of ${name}`,
+      limits,
+    )) ?? {}
   );
 }
 
@@ -262,6 +309,16 @@ export const READBACK_GAPS_MS = [
   ...Array(10).fill(120_000),
 ];
 
+/**
+ * When the read-back stops waiting: its gaps, and two minutes for the reads
+ * themselves (ADR 0104, addendum). Every request and wait is cut to what is
+ * left; then each package still missing is read once more (at most
+ * LAST_TRY_MS a read), and the job fails naming them. A registry that hangs
+ * or keeps failing thus ends it well inside the staging job's limit.
+ */
+export const READBACK_DEADLINE_MS =
+  READBACK_GAPS_MS.reduce((sum, gap) => sum + gap, 0) + 2 * 60_000;
+
 /** 1m 05s, 10m, 0s. */
 function shortTime(ms) {
   const seconds = Math.round(ms / 1000);
@@ -277,10 +334,27 @@ function shortTime(ms) {
  * the packages that are not there yet, and prints the state of each while it
  * waits. Bytes that differ fail at once: they never change once published.
  */
-export async function checkOnRegistry(steps, version, { tag, gaps = READBACK_GAPS_MS } = {}) {
+export async function checkOnRegistry(
+  steps,
+  version,
+  {
+    tag,
+    gaps = READBACK_GAPS_MS,
+    requestTimeoutMs = REQUEST_TIMEOUT_MS,
+    deadlineMs = READBACK_DEADLINE_MS,
+  } = {},
+) {
   const total = gaps.reduce((sum, gap) => sum + gap, 0);
   const want = new Map();
   for (const step of steps) want.set(step, await integrity(step.file));
+  const started = Date.now();
+  const deadline = started + deadlineMs;
+  const limits = { timeoutMs: requestTimeoutMs, deadline };
+  const elapsed = () => {
+    const ms = Date.now() - started;
+    return ms < 60_000 ? brief(ms) : shortTime(ms);
+  };
+  const span = deadlineMs < 60_000 ? brief(deadlineMs) : shortTime(deadlineMs);
   let pending = [...steps];
   let waited = 0;
   for (let round = 0; ; round += 1) {
@@ -297,7 +371,7 @@ export async function checkOnRegistry(steps, version, { tag, gaps = READBACK_GAP
       let document;
       let problem;
       try {
-        document = await versionDocument(step.name, version);
+        document = await versionDocument(step.name, version, limits);
       } catch (error) {
         problem = unread(error);
       }
@@ -314,7 +388,7 @@ export async function checkOnRegistry(steps, version, { tag, gaps = READBACK_GAP
       } else if (tag !== undefined) {
         let now;
         try {
-          now = (await distTags(step.name))[tag];
+          now = (await distTags(step.name, limits))[tag];
         } catch (error) {
           problem = unread(error);
         }
@@ -335,6 +409,11 @@ export async function checkOnRegistry(steps, version, { tag, gaps = READBACK_GAP
       );
     }
     if (still.length === 0) return;
+    if (Date.now() >= deadline) {
+      throw new ReleaseError(
+        `the read-back's limit of ${span} ran out after ${elapsed()} of reads: ${still.length} of the ${steps.length} packages are not as they should be: ${still.map((s) => s.problem.final).join('; ')}. Check them on npmjs.com. Do not re-run this release: a re-run would build the packages again, with other bytes (ADR 0102). If they show up later, ${version} is published but not checked: ship a new version (RELEASING.md).`,
+      );
+    }
     if (round >= gaps.length) {
       throw new ReleaseError(
         `after ${shortTime(total)} of reads, ${still.length} of the ${steps.length} packages are not as they should be: ${still.map((s) => s.problem.final).join('; ')}. Check them on npmjs.com. Do not re-run this release: a re-run would build the packages again, with other bytes (ADR 0102). If they show up later, ${version} is published but not checked: ship a new version (RELEASING.md).`,
@@ -345,7 +424,9 @@ export async function checkOnRegistry(steps, version, { tag, gaps = READBACK_GAP
         `waiting  ${label}: ${problem.now} (read ${round + 1}, ${shortTime(waited)} of ${shortTime(total)} waited)\n`,
       );
     }
-    await sleep(waitMs(gaps[round]));
+    // Never past the deadline: the last round then reads each package once
+    // more at it (getJson gives each read at least LAST_TRY_MS).
+    await sleep(Math.max(0, Math.min(waitMs(gaps[round]), deadline - Date.now())));
     waited += gaps[round];
     pending = still.map((s) => s.step);
   }
