@@ -38,3 +38,17 @@ Nothing newly broken. Two pre-existing cases, logged and not fixed (each ends in
 
 - **A registry that keeps failing.** A read that fails is tried three times, 2 s and 4 s apart, with no timeout of its own on the fetch. With all eight failing for the whole read-back, each round costs about 48 s more than its gap, about 19 minutes over 24 rounds, and the job's 50-minute limit can end it before the read-back names the missing packages. A per-fetch timeout (`AbortSignal.timeout`) and a wall-clock deadline in `checkOnRegistry` would fix it.
 - **A hung publish.** Each `npm publish` may take ten minutes before it is stopped (`publish-npm.mjs`). One hang still fits (about 47 minutes); two, plus a full read-back, do not. That was so with the old limit too.
+
+## Addendum (2026-12-16): a timeout per request and a deadline (the owner's request)
+
+The fresh review above logged two ways the read-back could reach the staging job's 50-minute limit before naming what is missing: a registry that keeps failing, and a request that never answers (each `fetch` had no timeout, so one hung request held the read-back until GitHub stopped the job). The owner asked for both to be closed for 0.6.1.
+
+- **`REQUEST_TIMEOUT_MS`, 30 s**, on every registry request (`AbortSignal.timeout` on the `fetch` in `getJson`). A request given up reads `no answer within 30s`, and counts as a failed try: it is tried three times, as an HTTP error is, then the package's state is `could not be read` and the next round reads it again.
+- **`READBACK_DEADLINE_MS`**: the gaps' thirty minutes plus two minutes for the reads, 32 minutes from the first read. No request, wait between tries or gap goes past it: each is cut to what is left. When it passes with packages missing, the job fails at once, naming each: `the read-back's limit of 32m ran out after <time> of reads: N of the 8 packages are not as they should be: ...`, with the same advice as before (do not re-run; ship a new version).
+- With a registry that answers, nothing changes: the same gaps and reads, the same messages.
+- The staging job's limit stays 50 minutes. A test now requires it to be at least the deadline plus fifteen minutes (47).
+- Every other registry read goes through the same `getJson`, so each gets the 30-second timeout: promotion's read-back (`checkOnRegistry` with its own two 6-second gaps, which never reach the deadline) and its dist-tag reads in `promote-npm.mjs`, `publish-npm.mjs`'s check before each publish, and `release-rerun.mjs`'s check. Only the read-back has a deadline.
+
+**Tests, written first and seen failing** (`release-readback.test.ts`, against a local HTTP server): `gives up on a registry request that never answers after its timeout, and reads on` (timed out at 20 s before the fix: the request never ended) and `stops at its deadline, naming each package still missing, when every read fails slowly` (timed out at 20 s); `has a request timeout, and a deadline past the gaps that fits the staging job with time to spare` failed on the missing constants. Its last check, the staging limit against the deadline, was added with the fix and holds already (50 ≥ 32 + 15), so it was not seen failing.
+
+**What still can reach the job's limit:** hung publishes. Each `npm publish` may take ten minutes before it is stopped (`publish-npm.mjs`); two hangs plus a full read-back still do not fit in 50 minutes, as before. That is unchanged.
