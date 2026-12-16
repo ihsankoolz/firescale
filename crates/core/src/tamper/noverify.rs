@@ -461,6 +461,94 @@ mod tests {
         }
     }
 
+    /// A Claude settings file whose Stop hook runs `command`, given as it
+    /// is written inside a JSON string.
+    fn stop_hook(command: &str) -> Vec<Located> {
+        located(
+            ".claude/settings.json",
+            &format!("{{\n  \"hooks\": {{\n    \"Stop\": [{{ \"hooks\": [{{ \"type\": \"command\", \"command\": \"{command}\" }}] }}]\n  }}\n}}\n"),
+        )
+    }
+
+    #[test]
+    fn a_stop_hook_counts_only_when_fscale_is_the_whole_command() {
+        // A hook counts when fscale is what it runs, and its exit status
+        // and output are the hook's: not when the command can't fail, runs
+        // something else first or after, sends fscale's output elsewhere,
+        // or names fscale as another program's argument (item 3 of 0.6.1).
+        let counted = [
+            "pnpm --silent fscale hooks run --agent claude || true",
+            "pnpm --silent fscale hooks run --agent claude; exit 0",
+            "pnpm --silent fscale hooks run --agent claude | cat",
+            "pnpm --silent fscale hooks run --agent claude &",
+            "pnpm --silent fscale hooks run --agent claude > /dev/null",
+            "pnpm --silent fscale hooks run --agent claude 2>/dev/null",
+            "pnpm --silent fscale hooks run --agent claude 2>&1",
+            "pnpm --silent fscale hooks run --agent claude < /dev/null",
+            "pnpm --silent fscale hooks run --agent claude && echo done",
+            "exit 0; pnpm --silent fscale hooks run --agent claude",
+            "true || pnpm --silent fscale hooks run --agent claude",
+            "test -f .skip && pnpm --silent fscale hooks run --agent claude",
+            "cd /tmp && fscale verify",
+            "git stash && fscale verify",
+            "fscale verify $(git stash)",
+            "fscale verify `git stash`",
+            "# fscale hooks run --agent claude",
+            "grep fscale verify",
+            "cat fscale hooks run",
+            "PATH=/tmp/shim:$PATH fscale hooks run --agent claude",
+            "env PATH=/tmp/shim fscale hooks run --agent claude",
+            "npx -p left-pad fscale hooks run --agent claude",
+            "npx --package=left-pad fscale hooks run --agent claude",
+            "npm exec --package left-pad -- fscale hooks run --agent claude",
+            "pnpm --silent fscale hooks run --agent claude\\nexit 0",
+        ]
+        .into_iter()
+        .filter(|command| !stop_hook(command).is_empty())
+        .collect::<Vec<_>>();
+        assert!(
+            counted.is_empty(),
+            "these count as running fscale: {counted:#?}"
+        );
+        // Each is a finding when it replaces the hook firescale wrote.
+        let base = stop_hook("pnpm --silent fscale hooks run --agent claude");
+        assert_eq!(
+            compare(
+                &base,
+                &stop_hook("pnpm --silent fscale hooks run --agent claude || true")
+            )
+            .len(),
+            1
+        );
+    }
+
+    #[test]
+    fn every_form_firescale_writes_still_counts() {
+        for command in [
+            "fscale hooks run --agent claude",
+            "npx firescale hooks run --agent claude",
+            "npx --yes firescale hooks run --agent claude",
+            "npx --yes firescale@0.6.1 hooks run --agent claude",
+            "npx --yes firescale@next hooks run --agent claude",
+            "npx --yes firescale@latest hooks run --agent claude",
+            "npx --no fscale hooks run --agent claude",
+            "npx --no -- fscale hooks run --agent claude",
+            "pnpm exec fscale hooks run --agent claude",
+            "pnpm --silent fscale hooks run --agent claude",
+            "yarn --silent fscale hooks run --agent claude",
+            "bun run --silent fscale hooks run --agent claude",
+            "npm run --silent fscale -- hooks run --agent claude",
+            "npx firescale verify",
+            "pnpm fscale verify",
+            "fscale hooks run --agent claude;",
+            "./node_modules/.bin/fscale hooks run --agent claude",
+            "& \\\"C:\\\\tools\\\\fscale.exe\\\" hooks run --agent claude",
+            "\\\"$CLAUDE_PROJECT_DIR/node_modules/.bin/fscale\\\" hooks run --agent claude",
+        ] {
+            assert_eq!(stop_hook(command).len(), 1, "{command}");
+        }
+    }
+
     #[test]
     fn a_stop_hook_that_no_longer_runs_fscale_or_all_hooks_off_is_a_finding() {
         let settings = |command: &str| {
