@@ -650,6 +650,21 @@ mod tests {
             "npx --package=left-pad fscale hooks run --agent claude",
             "npm exec --package left-pad -- fscale hooks run --agent claude",
             "pnpm --silent fscale hooks run --agent claude\\nexit 0",
+            // From the fresh review: shell quoting and escapes read as sh
+            // reads them, a comment that ends before a line break, blanks
+            // other than space and tab, syntax errors (sh exits 2 with
+            // nothing on standard output, so Cursor is not blocked), and
+            // cmd.exe, which has no single quotes (Codex on Windows).
+            r#"fscale hooks run --agent claude \\\"; exit 0 #\""#,
+            r#"fscale verify \"x\\\" \"; exit 0 #\""#,
+            r#"fscale verify $'\\'' ; exit 0 #'"#,
+            r#"fscale verify # note\nexit 0"#,
+            r#"fscale hooks run --agent\rclaude"#,
+            "fscale\u{a0}verify",
+            "fscale hooks run --agent cursor;;",
+            "; fscale hooks run --agent cursor",
+            "& fscale hooks run --agent claude",
+            "fscale hooks run --agent codex '& exit 0 &'",
         ]
         .into_iter()
         .filter(|command| !stop_hook(command).is_empty())
@@ -689,6 +704,8 @@ mod tests {
             "npx firescale verify",
             "pnpm fscale verify",
             "fscale hooks run --agent claude;",
+            "fscale hooks run --agent claude # the stop hook",
+            "fscale hooks run --agent claude;\\n",
             "./node_modules/.bin/fscale hooks run --agent claude",
             "& \\\"C:\\\\tools\\\\fscale.exe\\\" hooks run --agent claude",
             "\\\"$CLAUDE_PROJECT_DIR/node_modules/.bin/fscale\\\" hooks run --agent claude",
