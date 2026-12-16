@@ -43,3 +43,25 @@ Fixed, each with a test seen failing before its fix:
 - **Partial per-test results on the new path.** When the second run fails, a `new` step whose new tests all passed and whose remaining failures are the base's own is `flaky` (ADR 0039's per-test rule). A step the base cannot excuse is never judged that way: its unlabelled tests are not counted as new there, so it still blocks. Counting them would make a pass easier beyond what the owner settled (a second run, `flaky` when it passes); it errs toward blocking. Needs the owner's decision.
 - Pre-existing: a `new` step whose whole second run passes keeps its unlabelled (other-reason) and `pre-existing` tests' labels, so its summary can still say `the new failing tests of …` when some of them fail on the base too.
 - Neither #128 test drives the stop hook itself (`hooks run`); the hook calls the same verify.
+
+## Addendum (2026-12-16): a failed second run says so (#146)
+
+**What was reported.** On 0.6.0-rc.4, playground scenario 3, local run (about 1 in 9): the head and the base both failed `tests/test_flaky.py::test_sometimes_fails` with different random values, and verify blocked with `... for a different reason: tests/test_flaky.py::test_sometimes_fails, so this failure blocks as it would without a base.` It read as the #128 path with no second run.
+
+**What happens.** Reproduced with a build of `main` (0.6.0, the same verify code as rc.4) on `scenario/03-flaky` against `scenario/03-base`, `node scripts/scenario.mjs local --only 3` in a loop: blocked on loop 12. To see whether the second run happened, verify ran the same command in the scenario runner with `--progress`, and a pytest plugin from outside both repos (`PYTEST_PLUGINS`) logged every pytest session's folder, `FSCALE_BASE_RUN` and the flaky test's outcome. In the blocking run (loop 114 of that series) pytest ran three times: the head (failed), the base worktree (failed), then the head again (failed); the progress showed `a failure the base cannot excuse; running it once more before it blocks`. Of six runs on that path in the series, five were `flaky` and one blocked: a test that fails 1 run in 3 fails its second run 1 time in 3. The scenario loop stops at the first failing head run, so the block comes 1/3 (the base fails) × 1/3 (the second run fails) = 1 time in 9, as reported.
+
+**Why the rc.3 fix seemed to miss it.** It did not miss the second run. It missed saying so: this ADR's Decision kept the output of a failed second run unchanged ("When it fails again, nothing changes: it blocks with no label and the base's note, as before"), so a step run twice read exactly like a step never run again. The second run's progress line goes to stderr only in a terminal, and the scenario runs with `--no-progress`. The guard test (`still blocks ... when it fails the second time too`) counted three runs of its script but checked only the old note. rc.3's own scenario check met the path on a run that passed its second time, so the failed case was not looked at. The `new` path has the same gap: `FAILED (new)` after two failures never said the step ran twice.
+
+**Decision.** When the second run does not pass and nothing labels the step `flaky`, the report says it ran:
+
+- For a step the base cannot excuse, the base's note ends `; it failed again when run once more, so this failure blocks as it would without a base` (`it did not pass when run once more` when the second run timed out or needed setup).
+- For a `new` step, a note `<step>: it failed again when run once more, so it stays new` (or `it did not pass when run once more`).
+- A second run stopped with verify (Ctrl+C) adds nothing. The same steps run again, and the same ones block; only the text changes.
+
+The per-test rule for a `new` step (ADR 0039) moved into `new_tests_passed_again` unchanged.
+
+**Tests, written first and seen failing** (`stop-hook-blame.test.ts`): `says a failure the base cannot excuse failed again when run once more, when it blocks (#146)` and `says a new failure failed again when run once more, when it blocks (#146)` (the second also checks the runs were head, base, head). Both failed on the missing sentence. With the fix, on the playground: `... for a different reason: tests/test_flaky.py::test_sometimes_fails; it failed again when run once more, so this failure blocks as it would without a base.`
+
+**Changed tests (the new sentence, not a weakening).** Two older tests in `blame.test.ts` match the whole base note, and their steps are run once more and fail again, so the note now holds the new clause: `blocks a test that fails on the base too, but for a clearly different reason (ADR 0043)` (an anchored regular expression) and `a project's changed lockfile > leaves only that project without a base, with a note, and judges the others`. Each expected text gains `; it failed again when run once more` before `, so this failure blocks as it would without a base`; the regular expression stays anchored at both ends. Found by the fresh review.
+
+**Consequences.** Nothing passes that blocked before. A flaky test that fails three times in a row still blocks; the note now says the step was run once more.

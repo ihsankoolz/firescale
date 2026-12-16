@@ -201,6 +201,45 @@ describe('reruns', () => {
     expect(await readFile(lastCounter, 'utf8')).toBe('3');
   });
 
+  // #146: a second run that fails too read exactly like no second run, so
+  // a flaky test that failed three times in a row looked like #128 again.
+  it('says a failure the base cannot excuse failed again when run once more, when it blocks (#146)', async () => {
+    const { root, write } = await repoWith(
+      await counted([
+        'FAIL on the head: 0.14 >= 0.33',
+        'FAIL on the base: 0.25 >= 0.33',
+        'FAIL on the head: 0.21 >= 0.33',
+      ]),
+    );
+    await write('state.cfg', 'a change\n');
+    const result = await runCli(['verify'], root);
+    expect(result.code).toBe(1);
+    expect(await readFile(lastCounter, 'utf8')).toBe('3');
+    expect(result.stdout).toContain(
+      "not in the same way (its output on the head has lines the base's has not); it failed again when run once more, so this failure blocks as it would without a base",
+    );
+  });
+
+  it('says a new failure failed again when run once more, when it blocks (#146)', async () => {
+    const outside = await fixtures.create({ files: {}, track: 'no-git' });
+    const counter = path.join(outside.root, 'runs');
+    // Fails on the head every time, passes on the base: new, run once more, still new.
+    const script = [
+      "const fs = require('fs');",
+      `const counter = ${JSON.stringify(counter)};`,
+      "fs.appendFileSync(counter, process.env.FSCALE_BASE_RUN ? 'b' : 'h');",
+      "if (!process.env.FSCALE_BASE_RUN) { console.log('FAIL on the head'); process.exit(1); }",
+      'process.exit(0);',
+      '',
+    ].join('\n');
+    const { root, write } = await repoWith(script);
+    await write('state.cfg', 'a change\n');
+    const result = await runCli(['verify'], root);
+    expect(result.code).toBe(1);
+    expect(await readFile(counter, 'utf8')).toBe('hbh');
+    expect(result.stdout).toContain('test: it failed again when run once more, so it stays new');
+  });
+
   it('writes nothing about a flaky result to disk', async () => {
     const outside = await fixtures.create({ files: {}, track: 'no-git' });
     const marker = path.join(outside.root, 'ran-once');

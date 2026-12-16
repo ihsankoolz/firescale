@@ -2378,59 +2378,88 @@ fn rerun_new_failures(
             say(&format!("{}: passed the second time: flaky", place(step)));
             continue;
         }
-        // With per-test results: only on positive evidence that each new
-        // test passed. The rerun must have finished as a plain failure with
-        // the runner's counts, passed as many more tests as there are new
-        // ones, and failed only tests that already failed on the base.
-        let (Some(results), Some(head), Some(base)) =
-            (&again.test_results, &step.test_results, step.base.as_ref())
-        else {
-            continue;
-        };
-        if again.status != StepStatus::Failed
-            || again
-                .signature
-                .iter()
-                .any(|line| line == crate::verify::FAIL_FAST)
-        {
-            continue;
-        }
-        let new_tests: Vec<String> = step
-            .failed_tests
-            .iter()
-            .filter(|test| test.label == Some(Label::New))
-            .map(|test| test.id.clone())
-            .collect();
-        let old_tests: BTreeSet<&str> = step
-            .failed_tests
-            .iter()
-            .filter(|test| test.label == Some(Label::PreExisting))
-            .map(|test| test.id.as_str())
-            .collect();
-        let only_old = results
-            .failed
-            .iter()
-            .all(|id| old_tests.contains(id.as_str()));
-        let more_passed = results.passed >= head.passed + new_tests.len() as u64;
-        if new_tests.is_empty() || !only_old || !more_passed {
-            continue;
-        }
-        // What still fails must be the base's own failure, by the output
-        // evidence, to let it pass.
-        if base.status == BaseStatus::Failed && signature_within(&again.signature, &base.signature)
-        {
-            step.label = Some(Label::Flaky);
-            for test in &mut step.failed_tests {
-                if test.label == Some(Label::New) {
-                    test.label = Some(Label::Flaky);
-                }
-            }
+        if new_tests_passed_again(step, &again) {
             say(&format!(
                 "{}: its new tests passed the second time: flaky",
                 place(step)
             ));
+            continue;
+        }
+        // It blocks. Say that it was run once more: without this, a step
+        // whose second run failed too read exactly like one never run
+        // again (#146).
+        let what = match again.status {
+            StepStatus::Failed => "it failed again when run once more",
+            StepStatus::Stopped | StepStatus::NotRun => continue,
+            _ => "it did not pass when run once more",
+        };
+        if blocks_without_base {
+            if let Some(note) = step.base.as_mut().and_then(|base| base.note.as_mut()) {
+                if let Some(why) =
+                    note.strip_suffix(", so this failure blocks as it would without a base")
+                {
+                    *note =
+                        format!("{why}; {what}, so this failure blocks as it would without a base");
+                }
+            }
+        } else {
+            let note = format!("{}: {what}, so it stays new", place(step));
+            report.notes.push(note);
         }
     }
+}
+
+/// With per-test results, labels a `new` step's new tests `flaky` when its
+/// second run (`again`) failed: only on positive evidence that each new
+/// test passed. The rerun must have finished as a plain failure with the
+/// runner's counts, passed as many more tests as there are new ones, and
+/// failed only tests that already failed on the base. True when it did.
+fn new_tests_passed_again(step: &mut StepReport, again: &StepReport) -> bool {
+    let (Some(results), Some(head), Some(base)) =
+        (&again.test_results, &step.test_results, step.base.as_ref())
+    else {
+        return false;
+    };
+    if again.status != StepStatus::Failed
+        || again
+            .signature
+            .iter()
+            .any(|line| line == crate::verify::FAIL_FAST)
+    {
+        return false;
+    }
+    let new_tests: Vec<String> = step
+        .failed_tests
+        .iter()
+        .filter(|test| test.label == Some(Label::New))
+        .map(|test| test.id.clone())
+        .collect();
+    let old_tests: BTreeSet<&str> = step
+        .failed_tests
+        .iter()
+        .filter(|test| test.label == Some(Label::PreExisting))
+        .map(|test| test.id.as_str())
+        .collect();
+    let only_old = results
+        .failed
+        .iter()
+        .all(|id| old_tests.contains(id.as_str()));
+    let more_passed = results.passed >= head.passed + new_tests.len() as u64;
+    if new_tests.is_empty() || !only_old || !more_passed {
+        return false;
+    }
+    // What still fails must be the base's own failure, by the output
+    // evidence, to let it pass.
+    if base.status != BaseStatus::Failed || !signature_within(&again.signature, &base.signature) {
+        return false;
+    }
+    step.label = Some(Label::Flaky);
+    for test in &mut step.failed_tests {
+        if test.label == Some(Label::New) {
+            test.label = Some(Label::Flaky);
+        }
+    }
+    true
 }
 
 /// The new failing tests of a step (`failed`) that sit in a file the change added or

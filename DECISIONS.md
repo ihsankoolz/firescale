@@ -2,6 +2,19 @@
 
 A running log, newest milestone first. For each milestone: what was built, decisions made on your behalf (with the ADR), known limits, and what needs your decision. Anything you could reasonably disagree with is under "Needs your decision".
 
+## 0.6.1 — the run of 2026-12-16
+
+0.6.0 is released (`latest`). The owner asked for 0.6.1: seven pull requests, one each, in order: #146 (the flaky path), `@next` and `@latest` hook entries (ADR 0100), a tighter hook-command matcher for the tamper guard, an MSRV job in CI, the read-back's timeouts (ADR 0104), the owner's approval of #141's changed test values, and the version. The owner's prompt overrides "do not change the version". Worktree `../fs-061-wt`.
+
+**Pull request 1: #146, a failed second run says so (ADR 0099, addendum)**
+
+- **Flag: the reported bug is not the one in the issue.** Reproduced with a build of `main` (0.6.0) and `node scripts/scenario.mjs local --only 3` in a loop (blocked on loop 12). With `--progress` and a pytest plugin (`PYTEST_PLUGINS`, from the scratch folder) logging each session, the blocking run ran pytest three times: head, base, head again, each failed. The second run happens; it fails 1 time in 3, as the test does. The scenario's "about 1 in 9" is 1/3 × 1/3.
+- **Why the rc.3 fix seemed to miss it:** ADR 0099 left the output of a failed second run unchanged, so it read exactly like no second run; the progress line is stderr-only in a terminal, the scenario passes `--no-progress`, and the guard test checked only the old note. The `new` path had the same gap.
+- **Fix:** the report says the step was run once more and failed again (the base's note for a step the base cannot excuse; a note `... so it stays new` for a `new` step). Nothing passes that blocked before.
+- **Failing tests first:** two in `stop-hook-blame.test.ts`, seen failing on the missing sentence. On the playground with the fix: `...; it failed again when run once more, so this failure blocks as it would without a base.`
+- **From the fresh review, fixed:** two older tests in `blame.test.ts` match the whole base note and now see the new clause; their expected texts gain it (anchored as before; ADR 0099, "Changed tests"). Logged, not changed: a second run cut short by `verify.baseBudget` says `it did not pass when run once more` without naming the budget.
+- Issue #146 is referenced, not closed: whether the scenario's expectation ("if it fails twice in a row, it blocks") answers it is the owner's call.
+
 ## 0.6.0-rc.4 — release fixes, the run of 2026-12-15
 
 0.6.0-rc.3 is on npm under `next` (all eight packages, their bytes checked afterwards), but its release run (49561110566) failed at the registry read-back: `@firescale/cli-linux-x64` had not shown after ten minutes, and showed some minutes later with the right `sha512`. Its staging tests and the real repos never ran. On attempt 1 of the same run, GitHub never gave `build / darwin-x64` a macOS runner and cancelled it after 15 minutes, and the job `can this run be re-run` was skipped. The owner asked for release fixes only, one pull request each, then 0.6.0-rc.4 to replace rc.3 on `next` with a full, clean run. The owner's prompt overrides "do not change the version". Worktree `../fs-rc4-wt`, removed at the end. The tamper guard and the hook matching are left for 0.6.1. Merged: #141 (pull request 1), #142 (2), #143 (3), #144 (4); pull request 5 is the version.
