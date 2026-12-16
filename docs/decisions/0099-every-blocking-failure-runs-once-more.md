@@ -56,10 +56,12 @@ Fixed, each with a test seen failing before its fix:
 
 - For a step the base cannot excuse, the base's note ends `; it failed again when run once more, so this failure blocks as it would without a base` (`it did not pass when run once more` when the second run timed out or needed setup).
 - For a `new` step, a note `<step>: it failed again when run once more, so it stays new` (or `it did not pass when run once more`).
-- A second run stopped with verify (Ctrl+C) adds nothing. Nothing else changes: the same steps run again, and the same ones block.
+- A second run stopped with verify (Ctrl+C) adds nothing. The same steps run again, and the same ones block; only the text changes.
 
 The per-test rule for a `new` step (ADR 0039) moved into `new_tests_passed_again` unchanged.
 
 **Tests, written first and seen failing** (`stop-hook-blame.test.ts`): `says a failure the base cannot excuse failed again when run once more, when it blocks (#146)` and `says a new failure failed again when run once more, when it blocks (#146)` (the second also checks the runs were head, base, head). Both failed on the missing sentence. With the fix, on the playground: `... for a different reason: tests/test_flaky.py::test_sometimes_fails; it failed again when run once more, so this failure blocks as it would without a base.`
+
+**Changed tests (the new sentence, not a weakening).** Two older tests in `blame.test.ts` match the whole base note, and their steps are run once more and fail again, so the note now holds the new clause: `blocks a test that fails on the base too, but for a clearly different reason (ADR 0043)` (an anchored regular expression) and `a project's changed lockfile > leaves only that project without a base, with a note, and judges the others`. Each expected text gains `; it failed again when run once more` before `, so this failure blocks as it would without a base`; the regular expression stays anchored at both ends. Found by the fresh review.
 
 **Consequences.** Nothing passes that blocked before. A flaky test that fails three times in a row still blocks; the note now says the step was run once more.

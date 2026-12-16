@@ -12,6 +12,7 @@ A running log, newest milestone first. For each milestone: what was built, decis
 - **Why the rc.3 fix seemed to miss it:** ADR 0099 left the output of a failed second run unchanged, so it read exactly like no second run; the progress line is stderr-only in a terminal, the scenario passes `--no-progress`, and the guard test checked only the old note. The `new` path had the same gap.
 - **Fix:** the report says the step was run once more and failed again (the base's note for a step the base cannot excuse; a note `... so it stays new` for a `new` step). Nothing passes that blocked before.
 - **Failing tests first:** two in `stop-hook-blame.test.ts`, seen failing on the missing sentence. On the playground with the fix: `...; it failed again when run once more, so this failure blocks as it would without a base.`
+- **From the fresh review, fixed:** two older tests in `blame.test.ts` match the whole base note and now see the new clause; their expected texts gain it (anchored as before; ADR 0099, "Changed tests"). Logged, not changed: a second run cut short by `verify.baseBudget` says `it did not pass when run once more` without naming the budget.
 - Issue #146 is referenced, not closed: whether the scenario's expectation ("if it fails twice in a row, it blocks") answers it is the owner's call.
 
 ## 0.6.0-rc.4 — release fixes, the run of 2026-12-15

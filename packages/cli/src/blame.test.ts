@@ -1048,7 +1048,7 @@ describe('per-test labels', () => {
     const test = step(json, 'test');
     expect(test.label).toBeUndefined();
     expect(test.base?.note).toMatch(
-      /^this test fails on the base commit [0-9a-f]{7} too, but for a different reason: src\/math\.test\.ts > math > adds, so this failure blocks as it would without a base$/,
+      /^this test fails on the base commit [0-9a-f]{7} too, but for a different reason: src\/math\.test\.ts > math > adds; it failed again when run once more, so this failure blocks as it would without a base$/,
     );
     expect(failedTests(json)).toEqual([{ id: 'src/math.test.ts > math > adds' }]);
     // The same value again: pre-existing.
@@ -1211,7 +1211,7 @@ describe("a project's changed lockfile", () => {
     expect(a.label).toBeUndefined();
     expect(a.base?.status).toBe('setup-needed');
     expect(json.notes?.join('\n')).toContain(
-      "test in a: a/package-lock.json changed, so the head's installed dependencies do not stand for the base's; set verify.baseInstall to a command that installs them in the base worktree, so this failure blocks as it would without a base.",
+      "test in a: a/package-lock.json changed, so the head's installed dependencies do not stand for the base's; set verify.baseInstall to a command that installs them in the base worktree; it failed again when run once more, so this failure blocks as it would without a base.",
     );
     const b = step(json, 'test', 'b');
     expect(b.label).toBe('pre-existing');
