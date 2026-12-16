@@ -78,7 +78,7 @@ Each line says how to see it, with a command where there is one.
 
 **Releases**
 
-- **A release now reaches npm's `latest` only after staging and an approval** (ADR 0092): every version is first published under `next`, installed and tried on Linux, macOS and Windows, then moved to `latest` and tried again, and moved back if that fails. Before anything is built, `pnpm audit` and cargo-deny check the dependencies (ADR 0093), and every tarball is checked against the `SHA256SUMS` its build wrote. One release runs at a time. A pre-release such as this one stops at `next`. See it: `npm view firescale dist-tags`.
+- **A release now reaches npm's `latest` only after staging and an approval** (ADR 0092): every version is first published under `next`, installed and tried on Linux, macOS and Windows, then moved to `latest` and tried again, and moved back if that fails. Before anything is built, `pnpm audit` and cargo-deny check the dependencies (ADR 0093), and every tarball is checked against the `SHA256SUMS` its build wrote. One release runs at a time. A pre-release stops at `next`. See it: `npm view firescale dist-tags`.
 
 ### For CS464
 
