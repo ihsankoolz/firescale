@@ -30,7 +30,9 @@ const registry = async () =>
   (await import(path.join(REPO, 'scripts', 'release-registry.mjs'))) as Registry;
 
 /** How each package's version document is answered. */
-type Answer = 'ok' | 'hang' | 'slow-503';
+type Answer = 'ok' | 'hang' | 'slow-503' | 'late';
+/** For `late`: the time (Date.now()) from which the package is there. */
+let showsAt = 0;
 let answers = new Map<string, Answer>();
 const integrities = new Map<string, string>();
 let server: Server;
@@ -46,6 +48,11 @@ beforeAll(async () => {
     const name = decodeURIComponent((request.url ?? '').slice(1).replace(/\/[^/]*$/, ''));
     const answer = answers.get(name) ?? 'ok';
     if (answer === 'hang') return; // never answers
+    if (answer === 'late' && Date.now() < showsAt) {
+      response.statusCode = 404;
+      response.end('{}');
+      return;
+    }
     if (answer === 'slow-503') {
       setTimeout(() => {
         response.statusCode = 503;
@@ -135,6 +142,32 @@ describe('scripts/release-registry.mjs: the read-back', () => {
       );
       // The deadline, plus at most one request that started before it.
       expect(Date.now() - started).toBeLessThan(4_000);
+    },
+  );
+
+  it(
+    'still reads once more at its deadline, so a package that shows just before it is checked',
+    { timeout: 20_000 },
+    async () => {
+      // The fresh review: a last gap cut short by the deadline must not end
+      // the read-back without a read.
+      const { checkOnRegistry } = await registry();
+      answers.set('firescale', 'late');
+      // Real gaps here: the package shows after the second read and before
+      // the deadline, which cuts the third gap short.
+      process.env.FSCALE_RELEASE_WAIT_MS = '';
+      try {
+        showsAt = Date.now() + 650;
+        await expect(
+          checkOnRegistry(await steps(['firescale']), '1.2.3', {
+            gaps: [300, 300, 300],
+            requestTimeoutMs: 1_000,
+            deadlineMs: 700,
+          }),
+        ).resolves.toBeUndefined();
+      } finally {
+        process.env.FSCALE_RELEASE_WAIT_MS = '10';
+      }
     },
   );
 
