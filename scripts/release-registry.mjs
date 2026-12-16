@@ -220,7 +220,7 @@ async function getJson(url, what, { timeoutMs = REQUEST_TIMEOUT_MS, deadline } =
     try {
       const response = await globalThis.fetch(url, {
         headers: { accept: 'application/json' },
-        signal: AbortSignal.timeout(limit),
+        signal: globalThis.AbortSignal.timeout(limit),
       });
       if (response.status === 200) return await response.json();
       if (response.status === 404) return undefined;

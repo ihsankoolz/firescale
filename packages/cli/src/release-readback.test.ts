@@ -79,7 +79,7 @@ afterAll(async () => {
     ['FSCALE_NPM_COMMAND', saved.command],
     ['FSCALE_RELEASE_WAIT_MS', saved.wait],
   ] as const) {
-    if (value === undefined) delete process.env[key];
+    if (value === undefined) Reflect.deleteProperty(process.env, key);
     else process.env[key] = value;
   }
 });
