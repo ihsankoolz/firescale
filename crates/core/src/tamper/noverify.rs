@@ -97,11 +97,14 @@ pub(crate) fn measures(path: &str, text: &str) -> Result<Vec<Measure>, usize> {
                     w.rsplit(['/', '\\']).next().unwrap_or(w)
                 };
                 // `firescale@0.6.0`, the pin `hooks install` writes (issue
-                // #127); not a dist-tag, a variable or another spec.
+                // #127), and `firescale@next` or `@latest` (the owner's
+                // decision on ADR 0100); not another dist-tag, a variable
+                // or another spec.
                 let is_fscale = matches!(
                     w,
                     "fscale" | "firescale" | "fscale.exe" | "fscale.cmd" | "firescale.cmd"
-                ) || crate::hooks::pinned_package(w).is_some();
+                ) || crate::hooks::pinned_package(w).is_some()
+                    || crate::hooks::own_dist_tag(w);
                 let next: Vec<&str> = words[at + 1..]
                     .iter()
                     .map(String::as_str)
@@ -402,7 +405,9 @@ mod tests {
         for other in [
             "npx --yes firescale@$FIRESCALE_VERSION hooks run --agent claude",
             "npx --yes firescale@$(cat .firescale-version) hooks run --agent claude",
-            "npx --yes firescale@next hooks run --agent claude",
+            // `@next` moved to firescale's own forms on the owner's decision
+            // (ADR 0100, addendum): see the test below; `@beta` stays out.
+            "npx --yes firescale@beta hooks run --agent claude",
             "npx --yes firescale@github:someone/firescale hooks run --agent claude",
             "npx --yes @evil/firescale hooks run --agent claude",
             "npx --yes github:someone/firescale hooks run --agent claude",

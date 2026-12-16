@@ -121,6 +121,19 @@ pub fn pinned_package(spec: &str) -> Option<&str> {
     fits.then_some(version)
 }
 
+/// The npm dist-tags firescale publishes to (ADR 0092): a hook on one of
+/// them runs firescale's own release (the owner's decision on ADR 0100).
+const OWN_DIST_TAGS: [&str; 2] = ["next", "latest"];
+
+/// True when `spec` is `firescale@next` or `firescale@latest`, exactly: a
+/// dist-tag firescale publishes to. Any other tag, a variable or another
+/// spec is not one.
+#[must_use]
+pub fn own_dist_tag(spec: &str) -> bool {
+    spec.strip_prefix("firescale@")
+        .is_some_and(|tag| OWN_DIST_TAGS.contains(&tag))
+}
+
 /// True when version `a` comes before version `b`: `major.minor.patch`
 /// compared as numbers, and a pre-release (`0.5.2-rc.1`) before its
 /// release. A version that does not read as one is never older.
@@ -404,7 +417,8 @@ pub fn outside_hooks(agent: Agent, bytes: Option<&[u8]>) -> String {
 /// `hooks run --agent <name>`: the defaults of [`fscale_command`] now and
 /// before 0.5.2 (`fscale`, `npx firescale`, `npx --no fscale`), the
 /// unpinned `npx --yes firescale` that `hooks install --bin` writes while a
-/// version is not on npm (issue #127), and any pin ([`pinned_version`]).
+/// version is not on npm (issue #127), any pin ([`pinned_version`]), and
+/// `npx --yes firescale@next` or `@latest` ([`own_dist_tag`]).
 const WRITTEN: [&str; 10] = [
     "npx --yes firescale",
     "fscale",
@@ -425,7 +439,11 @@ const WRITTEN: [&str; 10] = [
 fn written_by_firescale(command: &str, agent: Agent) -> bool {
     command
         .strip_suffix(&format!(" hooks run --agent {}", agent.name()))
-        .is_some_and(|prefix| WRITTEN.contains(&prefix) || pinned_version(prefix).is_some())
+        .is_some_and(|prefix| {
+            WRITTEN.contains(&prefix)
+                || pinned_version(prefix).is_some()
+                || prefix.strip_prefix("npx --yes ").is_some_and(own_dist_tag)
+        })
 }
 
 /// Removes firescale's own stop hook entries from a `hooks` object, then
@@ -2553,7 +2571,9 @@ mod tests {
         for other in [
             "npx --yes \"firescale@$FIRESCALE_VERSION\" hooks run --agent claude",
             "npx --yes firescale@$(cat .firescale-version) hooks run --agent claude",
-            "npx --yes firescale@next hooks run --agent claude",
+            // `@next` moved to firescale's own forms on the owner's decision
+            // (ADR 0100, addendum): see the test below; `@beta` stays out.
+            "npx --yes firescale@beta hooks run --agent claude",
             "npx --yes firescale@github:someone/firescale hooks run --agent claude",
             "npx --yes firescale hooks run --agent codex",
             "true hooks run --agent claude",
