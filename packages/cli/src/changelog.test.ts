@@ -13,7 +13,16 @@ describe('CHANGELOG.md', () => {
     const changelog = await readFile(path.join(REPO, 'CHANGELOG.md'), 'utf8');
     const heading = /^## (.+)$/m.exec(changelog)?.[1] ?? '';
     const [release, pre] = pkg.version.split(/-(.*)/s);
-    expect(heading).toBe(pre ? `${release} (pre-release ${pkg.version})` : pkg.version);
+    if (pre) {
+      expect(heading).toBe(`${release} (pre-release ${pkg.version})`);
+    } else {
+      // A final release's heading carries the day it was made final.
+      const dated = /^(\S+) \((\d{4})-(\d{2})-(\d{2})\)$/.exec(heading);
+      expect(dated?.[1]).toBe(pkg.version);
+      const [year, month, day] = [dated?.[2], dated?.[3], dated?.[4]].map(Number);
+      const date = new Date(Date.UTC(year ?? 0, (month ?? 1) - 1, day ?? 0));
+      expect(date.toISOString().slice(0, 10)).toBe(`${dated?.[2]}-${dated?.[3]}-${dated?.[4]}`);
+    }
   });
 
   it('offers no other pre-release of this version: only the one in package.json', async () => {
