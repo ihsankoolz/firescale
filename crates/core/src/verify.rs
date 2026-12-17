@@ -7261,6 +7261,20 @@ mod tests {
         listener.local_addr().unwrap().port()
     }
 
+    #[test]
+    fn a_closed_port_is_one_no_system_hands_out() {
+        // The probe must find nothing listening on the test's port. A port
+        // that is free once `closed_port` returns can be taken in between by
+        // another test or process, and the test then fails though the code
+        // is right (`a_refused_connection_to_a_declared_service_that_is_down_
+        // is_seen_while_running` did, in 0.6.1's runs).
+        let port = closed_port();
+        // Below 1024, out of every system's range for the ports it hands to
+        // a listener bound to port 0 (Linux from 32768, macOS and Windows
+        // from 49152), so no other test or process can be given it.
+        assert!(port < 1024, "port {port} is one a system can hand out");
+    }
+
     /// Runs the watch twice, as if the confirming probe came later.
     fn early_in(fixture: &Fixture, activity: &Activity) -> Option<(String, String)> {
         let mut early = Early::new(Duration::ZERO);
