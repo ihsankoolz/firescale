@@ -741,6 +741,21 @@ mod tests {
             "bun x fscale hooks run --agent claude",
             "npm exec --yes -- fscale hooks run --agent claude",
             "npm x -y fscale hooks run --agent claude",
+            // npm reads its own flags after the package unless `--` comes
+            // first (npm's docs), so `--yes` there installs too.
+            "npm exec fscale --yes hooks run --agent claude",
+            "npm x fscale -y -- hooks run --agent claude",
+            // The parser's cases above that end in `verify` no longer count
+            // for that alone (fresh review): the same with `hooks run`.
+            "cd /tmp && fscale hooks run --agent claude",
+            "git stash && fscale hooks run --agent claude",
+            "fscale hooks run --agent claude $(git stash)",
+            "fscale hooks run --agent claude `git stash`",
+            "grep fscale hooks run",
+            r#"fscale hooks run --agent claude \"x\\\" \"; exit 0 #\""#,
+            r#"fscale hooks run --agent claude $'\\'' ; exit 0 #'"#,
+            r#"fscale hooks run --agent claude # note\nexit 0"#,
+            "fscale\u{a0}hooks run --agent claude",
         ]
         .into_iter()
         .filter(|command| !stop_hook(command).is_empty())
