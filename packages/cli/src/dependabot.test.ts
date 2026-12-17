@@ -67,7 +67,10 @@ describe('.github/dependabot.yml', () => {
     // were the first to need it). Dependabot only moves a pin up.
     const cargo = entries(await config()).get('cargo') ?? '';
     for (const name of ['globset', 'ignore']) {
-      expect(cargo, name).not.toContain(`dependency-name: ${name}\n`);
+      // Quoted or followed by a comment, a hold is still a hold.
+      expect(cargo, name).not.toMatch(
+        new RegExp(`dependency-name:\\s*['"]?${name}['"]?\\s*(#.*)?$`, 'm'),
+      );
     }
     const manifest = await readFile(path.join(REPO, 'Cargo.toml'), 'utf8');
     const patch = (name: string): number =>
