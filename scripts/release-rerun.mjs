@@ -23,7 +23,7 @@
 //
 // Only a tag push publishes; any other run (a rehearsal, a run by hand) is
 // let through with a note.
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { appendFile } from 'node:fs/promises';
 import path from 'node:path';
 import process from 'node:process';
@@ -60,6 +60,17 @@ const SHIP_NEW =
 const publishStarted = (dir) =>
   dir !== undefined && existsSync(path.join(dir, 'publish-started.txt'));
 
+/**
+ * The attempt whose staging wrote the marker (its line `attempt <n>`), or
+ * undefined when the marker does not say (written before 0.6.2), which
+ * counts as an earlier attempt.
+ */
+function markerAttempt(dir) {
+  const text = readFileSync(path.join(dir, 'publish-started.txt'), 'utf8');
+  const found = /^attempt (\d+)$/m.exec(text);
+  return found ? Number.parseInt(found[1] ?? '', 10) : undefined;
+}
+
 async function gate(version, { marker, anyAttempt }) {
   const now = attempt();
   if (!isTagPush()) {
@@ -73,6 +84,14 @@ async function gate(version, { marker, anyAttempt }) {
     return;
   }
   if (now > 1 && publishStarted(marker)) {
+    // Staging of this same attempt published (#159): the packages on npm are
+    // the ones this attempt's later jobs (promotion) check and move.
+    if (markerAttempt(marker) === now) {
+      process.stdout.write(
+        `release-rerun: attempt ${now}: staging began to publish ${version} in this attempt (its marker publish-started is from attempt ${now}), so the packages on npm are this attempt's own: go on.\n`,
+      );
+      return;
+    }
     throw new ReleaseError(
       `this is attempt ${now} of the release run, and staging began to publish ${version} in an earlier attempt of this run (its marker publish-started is there), so packages may be on npm even if npm does not show them yet. A re-run would build or download them again with other bytes, so nothing was done. Do not re-run this release. ${SHIP_NEW}`,
     );
