@@ -1,6 +1,6 @@
 # 0106 — Dependabot for Cargo, npm and GitHub Actions
 
-Status: accepted (2026-12-15, on the owner's request). Amended by ADR 0107 (an MSRV job in CI; `globset` and `ignore` held too). Answers ADR 0103's "Not done" (nothing opens the fix) and ADR 0009's "Nothing updates them automatically yet".
+Status: accepted (2026-12-15, on the owner's request). Amended by ADR 0107 (an MSRV job in CI; `globset` and `ignore` held too, then released again when `rust-version` became 1.88). Answers ADR 0103's "Not done" (nothing opens the fix) and ADR 0009's "Nothing updates them automatically yet".
 
 ## Context
 
