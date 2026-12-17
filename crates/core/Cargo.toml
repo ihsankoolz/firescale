@@ -31,7 +31,7 @@ tree-sitter-cpp.workspace = true
 tree-sitter-c-sharp.workspace = true
 tree-sitter-go.workspace = true
 tree-sitter-dart.workspace = true
-# Holds the grammars' shared runtime crate at a version that builds on Rust 1.85.
+# Holds the grammars' shared runtime crate at a version that builds on Rust 1.88 (0.1.8 and later need 1.90).
 tree-sitter-language.workspace = true
 tempfile = { workspace = true, optional = true }
 
