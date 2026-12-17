@@ -16,7 +16,9 @@
 // npm holds: the MSVC linker stamps each build. So from the second attempt of
 // a tag push on, the gate refuses when any of the eight packages of the
 // version is on npm, and says to ship a new version. On the first attempt,
-// and when nothing is published, it lets the job go on.
+// and when nothing is published, it lets the job go on. Staging's marker
+// says which attempt wrote it: in that same attempt, its later jobs
+// (promotion) go on, since the packages on npm are its own (#159).
 //
 // --advice never fails: it says, for a run that failed, whether a re-run is
 // safe, and writes it to the job summary too.

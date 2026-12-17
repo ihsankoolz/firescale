@@ -565,9 +565,9 @@ jobs:
           package-manager-cache: false
           registry-url: https://registry.npmjs.org
 
-      # Staging's marker that a publish began, if an earlier attempt left it
-      # (ADR 0102). Absent on a first attempt: this step then fails, and the
-      # job goes on.
+      # Staging's marker that a publish began (ADR 0102): from this attempt's
+      # staging, or left by an earlier attempt. Absent when no staging began
+      # to publish: this step then fails, and the job goes on.
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         continue-on-error: true
         with:
@@ -575,7 +575,8 @@ jobs:
           path: release-marker
 
       # ADR 0102: a re-run of a release whose packages are already on npm
-      # would build or download them again; it is refused here, first.
+      # would build or download them again; it is refused here, first. A
+      # marker from this attempt's own staging lets promotion go on (#159).
       - name: A re-run is safe
         shell: bash
         env:
