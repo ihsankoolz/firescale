@@ -775,6 +775,38 @@ describe('scripts/release-rerun.mjs', () => {
     expect(go.code, go.stderr).toBe(0);
   });
 
+  it('lets a later attempt go on when its own staging began to publish: the packages on npm are its own (#159)', async () => {
+    // The 0.6.1 run: attempt 1 failed before publishing (a build got no
+    // runner), attempt 2 published, then its promotion was refused because
+    // the marker was there, though attempt 2 itself had written it.
+    published = new Set(['firescale', '@firescale/sdk', '@firescale/cli-linux-x64']);
+    const dir = await scratch();
+    await writeFile(path.join(dir, 'publish-started.txt'), '1.2.3\nattempt 2\n');
+    const result = await run('2', {}, false, ['--marker', dir]);
+    expect(result.code, result.stderr).toBe(0);
+    expect(result.stdout).toContain(
+      "release-rerun: attempt 2: staging began to publish 1.2.3 in this attempt (its marker publish-started is from attempt 2), so the packages on npm are this attempt's own: go on.",
+    );
+  });
+
+  it('refuses a later attempt when the marker is from an earlier attempt, or says no attempt (#159)', async () => {
+    published = new Set(['firescale']);
+    for (const [now, text] of [
+      ['2', '1.2.3\nattempt 1\n'],
+      ['3', '1.2.3\nattempt 2\n'],
+      ['2', '1.2.3\n'],
+      ['2', '1.2.3\nattempt two\n'],
+    ] as const) {
+      const dir = await scratch();
+      await writeFile(path.join(dir, 'publish-started.txt'), text);
+      const result = await run(now, {}, false, ['--marker', dir]);
+      expect(result.code, `${now} ${JSON.stringify(text)}`).toBe(1);
+      expect(result.stderr).toContain(
+        `this is attempt ${now} of the release run, and staging began to publish 1.2.3 in an earlier attempt of this run`,
+      );
+    }
+  });
+
   it('with --any-attempt, refuses even a first attempt when the version is on npm: a tag pushed again (review of ADR 0102)', async () => {
     published = new Set(['@firescale/sdk']);
     const result = await run('1', {}, false, ['--any-attempt']);
@@ -1137,6 +1169,11 @@ describe('.github/workflows/release.yml', () => {
     const staging = job(text, 'staging');
     const marker = staging.indexOf('name: publish-started');
     expect(marker).toBeGreaterThan(-1);
+    // The marker says which attempt wrote it, so that attempt's own later
+    // jobs go on and a later attempt is refused (#159).
+    expect(staging).toContain(
+      'printf \'%s\\nattempt %s\\n\' "$VERSION" "$GITHUB_RUN_ATTEMPT" > release-marker/publish-started.txt',
+    );
     expect(marker).toBeLessThan(staging.indexOf('node scripts/publish-npm.mjs'));
     for (const name of ['version', 'build', 'smoke', 'staging', 'promote', 'rerun-advice']) {
       expect(job(text, name), name).toContain('--marker release-marker');
