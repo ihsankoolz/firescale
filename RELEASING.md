@@ -91,7 +91,7 @@ After the first release through the workflow has worked, npm recommends closing 
 
    (Starting the **CI** workflow by hand on `main` runs the same audit, but also the whole test matrix.) If either fails, fix the dependency in a pull request first (see "The audit fails" below).
 
-4. Tag the merged commit on `main` (where step 3 left you) and push the tag. The tag is `v` plus the version:
+4. Tag the merged commit on `main` (where step 3 left you) and push the tag. The tag is `v` plus the version. A coding agent's session may push the tag and create the GitHub release only when your prompt says so (`AGENTS.md`, Hard rules):
 
    ```bash
    git tag v0.1.2
@@ -117,7 +117,7 @@ After the first release through the workflow has worked, npm recommends closing 
    | production smoke | On Linux, macOS and Windows: `npx firescale@latest --version` is the version, then `init`, `check`, `verify` and `doctor`, with a new empty npm cache.                                      |
    | rollback         | Only when promotion or the production smoke failed or was cancelled: moves `latest` back to the record on all eight (environment `rollback`, no approval), then opens an issue.             |
 
-6. **Approve the production job.** When the staging tests and the real repos are green, the run waits at **production / move latest**: open the run, choose **Review deployments**, tick `production`, **Approve and deploy**. Until you approve, nothing moves `latest`; you can also reject, and `latest` stays where it was.
+6. **Approve the production job.** When the staging tests and the real repos are green, the run waits at **production / move latest**: open the run, choose **Review deployments**, tick `production`, **Approve and deploy**. Until you approve, nothing moves `latest`; you can also reject, and `latest` stays where it was. **A coding agent's session never approves on its own:** it reports the staging results and waits until you type "approve" in the session (`AGENTS.md`, Hard rules).
 
 7. When all of it is green, the release is done. `npm view firescale dist-tags` shows `latest` on the new version.
 
