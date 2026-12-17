@@ -4,11 +4,11 @@ A running log, newest milestone first. For each milestone: what was built, decis
 
 ## 0.6.2 — the run of 2026-12-17
 
-0.6.1 is tagged (`v0.6.1` on `c101b3b`, title `firescale 0.6.1`). The owner's decisions on 0.6.1, all for 0.6.2: raise `rust-version` to 1.88 and drop the `globset` and `ignore` pins; approve the tamper guard's findings on #149 and #155, recorded as for #141; close #146 (a flaky test that fails twice blocks: "run once more" is the settled rule, and 1 in 3 failing twice in a row is about 1 run in 9, as seen); make two matcher gaps findings (a Stop hook of plain `fscale verify`, which cannot block, and `npx --yes fscale`, which may download an unrelated npm package); fix the flaky test in firescale's own suite. One pull request each, then the version; tag `v0.6.2` if nothing needs the owner's decision.
+0.6.1 is tagged (`v0.6.1` on `c101b3b`, title `firescale 0.6.1`). The owner's decisions on 0.6.1, all for 0.6.2: raise `rust-version` to 1.88 and drop the `globset` and `ignore` pins; approve the tamper guard's findings on #149 and #155, recorded as for #141; close #146 (a flaky test that fails twice blocks: "run once more" is the settled rule, and a test that fails 1 time in 3 fails twice in a row about 1 run in 9, as seen; the real bug was the misleading message, fixed in #149); make two matcher gaps findings (a Stop hook of plain `fscale verify`, which cannot block, and `npx --yes fscale`, which may download an unrelated npm package); fix the flaky test in firescale's own suite. One pull request each, then the version; tag `v0.6.2` if nothing needs the owner's decision.
 
 **Pull request 1: the owner's 0.6.1 decisions recorded**
 
-- #149's two changed expected values approved (ADR 0099, "Changed tests"), recorded as for #141. #155's 20 `snapshot changed` findings approved (version only), in the 0.6.1 entry below. #146 closed with the owner's reason once this merges. Docs only: no code or test changes, so no failing test.
+- #149's two changed expected values approved (one tamper finding, two changed tests; ADR 0099, "Changed tests"), recorded as for #141. #155's 20 `snapshot changed` findings approved (version only), in the 0.6.1 entry below. #146 closed with the owner's reason once this merges. Docs only: no code or test changes, so no failing test.
 
 ## 0.6.1 — the run of 2026-12-16
 
