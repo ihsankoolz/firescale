@@ -796,6 +796,8 @@ describe('scripts/release-rerun.mjs', () => {
       ['3', '1.2.3\nattempt 2\n'],
       ['2', '1.2.3\n'],
       ['2', '1.2.3\nattempt two\n'],
+      // The marker of another version is not this run's (fresh review).
+      ['2', '9.9.9\nattempt 2\n'],
     ] as const) {
       const dir = await scratch();
       await writeFile(path.join(dir, 'publish-started.txt'), text);
@@ -869,6 +871,12 @@ describe('scripts/release-rerun.mjs', () => {
     const started = await run('1', { GITHUB_STEP_SUMMARY: summary }, true, ['--marker', marker]);
     expect(started.code).toBe(0);
     expect(started.stdout).toContain('**Not safe to re-run.** Staging began to publish 1.2.3');
+    // A marker from the failed attempt itself (its promotion failed): still
+    // never safe (fresh review of #159).
+    await writeFile(path.join(marker, 'publish-started.txt'), '1.2.3\nattempt 2\n');
+    const own = await run('2', { GITHUB_STEP_SUMMARY: summary }, true, ['--marker', marker]);
+    expect(own.code).toBe(0);
+    expect(own.stdout).toContain('**Not safe to re-run.** Staging began to publish 1.2.3');
   });
 });
 
