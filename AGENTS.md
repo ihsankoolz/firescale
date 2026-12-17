@@ -38,7 +38,7 @@ Keep this list accurate. Run `pnpm build` before `pnpm test`: the Vitest suite r
 - 50k-file benchmark: `node bench/generate-fixture.mjs <dir> --files 50000`, then `node bench/check-bench.mjs --bin target/release/fscale --fixture <dir>`
 - See cache hits and misses: `FSCALE_LOG=cache pnpm fscale check`; for verify's step cache, `FSCALE_LOG=cache pnpm fscale verify` (`--no-cache` runs every step)
 - Build npm tarballs for this platform: `cargo build --release -p firescale-cli`, `pnpm -r run build`, `node scripts/pack-npm.mjs`
-- Set the version everywhere it is recorded: `node scripts/bump-version.mjs <version>`. Check it: `node scripts/bump-version.mjs --check`. Releasing is in `RELEASING.md`; never push a version tag unless the owner asks.
+- Set the version everywhere it is recorded: `node scripts/bump-version.mjs <version>`. Check it: `node scripts/bump-version.mjs --check`. Releasing is in `RELEASING.md`; push a version tag or create a GitHub release only when the owner's prompt says so, and never approve production (see Hard rules).
 - See what a release would publish, from downloaded workflow artifacts: `node scripts/publish-npm.mjs --dir <folder> --version <version> --dry-run`
 - Whether a release run may be re-run (ADR 0102; refuses from attempt 2 of a tag push once staging began to publish or a package of the version is on npm): `node scripts/release-rerun.mjs --version <version> [--marker <folder>] [--any-attempt]`; `--advice` only says it
 - Smoke-test an install from those tarballs: `node scripts/smoke-npm.mjs --pm npm` (also `pnpm`, `yarn`)
@@ -57,6 +57,7 @@ Keep this list accurate. Run `pnpm build` before `pnpm test`: the Vitest suite r
 
 ## Hard rules
 
+- **Releases.** A session may push a release tag and create the GitHub release only when the owner's prompt says so. It never approves the production deployment on its own: when the run pauses at **production / move latest**, it reports and waits until the owner types "approve" in the session (`RELEASING.md`).
 - **Originality.** Write everything fresh from public documentation. Never copy code, rule text, names or docs from any private or employer codebase. Never use the names "Forge" or "Codeak".
 - **Cross-platform.** Everything must pass on Windows, macOS and Linux.
   - Never build paths with string concatenation or hardcoded `/`. Use path APIs.
