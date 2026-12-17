@@ -2,6 +2,10 @@
 
 Numbers are wall-clock times for the whole process, measured with `bench/startup.mjs`, which runs a command repeatedly after three warm-up runs and reports min, p50, p95 and mean.
 
+## A `verify` hook and the npm package `fscale` (0.6.2, ADR 0045 addendum)
+
+`node bench/tamper-misses.mjs --bin target/debug/fscale --names` on both held-out corpora and `node bench/tamper-rates.mjs`, macOS debug builds, 2026-12-17: before on `main` at `c5f1221`, after on the pull request. Every output is byte for byte the same: first held-out corpus 36 of 98 missed (51 caught / 11 approval only), second 89 of 100 (8 / 3), labelled corpus 0 false positives and 0 of 196 not-a-finding cases with a finding.
+
 ## The stop hook's command matcher (0.6.1, ADR 0045 addendum)
 
 `node bench/tamper-misses.mjs --bin target/debug/fscale` on both held-out corpora and `node bench/tamper-rates.mjs`, macOS debug builds, 2026-12-16: before on `main` at `e3e7e2d`, after on the pull request. Missed of all cases (caught / approval only):

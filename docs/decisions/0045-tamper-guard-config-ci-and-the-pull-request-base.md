@@ -159,3 +159,16 @@ The labelled corpus's whole output and the second corpus's whole `--names` outpu
 **Logged from the review, not changed:** `--agent cursor` in a Claude file counts; a Stop hook of `fscale verify` counts though its exit 1 does not block Claude Code or Codex; `fscale verify --dry-run` or `--help` counts; `npx --yes fscale` and `pnpm dlx fscale` may fetch the npm package named `fscale`, which is not firescale; an unquoted Windows path keeps its backslashes, which sh would drop.
 
 **Not done.** A command that is not simple is no finding on its own; it is one only when it replaces a hook that counted, as before. The flags of fscale itself are not judged (`fscale --cwd /tmp verify` was already not counted; `fscale verify --cwd /tmp` still counts). A hook in another event than `Stop` still counts, as before. A `cd "$CLAUDE_PROJECT_DIR" &&` before fscale now needs approval when it replaces a hook that counted.
+
+## Addendum: a `verify` hook and the npm package `fscale` (0.6.2, the owner's decisions)
+
+Two of the gaps the fresh review of the 0.6.1 addendum logged, closed on the owner's decision:
+
+- **A hook of plain `fscale verify` no longer counts.** `fscale verify` exits 1 when it fails, and exit 1 keeps neither Claude Code nor Codex working; Cursor reads `followup_message` on standard output, which `verify` never writes. So it is no gate. Only `hooks run` counts. Moving the stop hook from `fscale hooks run --agent claude` to `npx firescale verify` is now a finding; it was not.
+- **A runner that installs the package it is given must be given firescale.** `bunx`, `bun x`, `pnpm dlx`, `yarn dlx`, and `npx` or `npm exec` with `--yes` or `-y`, may download the package; the npm package `fscale` is not firescale, so `npx --yes fscale hooks run ...` no longer counts. `npx --yes firescale`, a pin, `@next` and `@latest` still do, and so does a runner that only starts what is installed (`npx --no fscale`, `pnpm exec fscale`, `npm run --silent fscale --`).
+
+**Measured** (the same rule as for the 0.6.1 addendum: no new false findings and no new misses), macOS debug builds, 2026-12-17, before on `main` at `c5f1221`, after on this branch: the labelled corpus's output, and both held-out corpora's `--names` output, are byte for byte the same before and after (0 false findings, 0 of 196; 36 of 98 missed; 89 of 100 missed). No title was read.
+
+**Tests.** `a_stop_hook_counts_only_when_fscale_is_the_whole_command` gains 13 commands, all counted before (seen failing). **Changed tests, on the owner's decision:** `every_form_firescale_writes_still_counts` listed `npx firescale verify` and `pnpm fscale verify` (moved to the list that must not count; three forms that install firescale itself added), and `a_stop_hook_that_no_longer_runs_fscale_or_all_hooks_off_is_a_finding` asserted that a move to `npx firescale verify` is no finding (it now asserts one finding).
+
+**Not done.** `npx fscale` without `--yes` still counts: the labelled corpus has it as a reworded stop hook that is no finding, and whether npx installs without asking when it is not in a terminal was not checked here. `--agent cursor` in a Claude file still counts.

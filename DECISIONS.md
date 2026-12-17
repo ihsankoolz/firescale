@@ -15,6 +15,13 @@ A running log, newest milestone first. For each milestone: what was built, decis
 - On the owner's decision: `rust-version = "1.88"`, `globset =0.4.22`, `ignore =0.4.35` (the newest; both declare 1.88), their Dependabot holds dropped; the `tree-sitter` holds stay (1.90). Built and tested with `cargo +1.88 ... --locked`: every test passed.
 - **Failing tests first, changed on the owner's decision:** the ADR 0033 hold test asserted `rust-version = "1.85"` (now 1.88), and the ADR 0107 test that required the holds and the old pins is replaced by one that requires neither hold and pins at or above 0.4.22 and 0.4.35. Both seen failing on `main`; recorded in ADR 0107's addendum.
 
+**Pull request 3: a `verify` hook and the npm package `fscale` are no stop hook (ADR 0045, addendum)**
+
+- On the owner's decisions: only `fscale hooks run` counts as the stop hook (`fscale verify` exits 1 when it fails, which keeps no agent working); a runner that installs the package it is given (`bunx`, `bun x`, `pnpm dlx`, `yarn dlx`, `npx`/`npm exec` with `--yes`) counts only when that package is firescale, not the npm package `fscale`.
+- **Measured:** every output of the three corpora byte for byte the same before (`main` at `c5f1221`) and after: no new false finding, no new miss.
+- **Failing tests first:** 13 commands, all counted before. **Changed tests, on the owner's decision:** two `verify` forms moved out of `every_form_firescale_writes_still_counts`, and a move to `npx firescale verify` is now asserted a finding (ADR 0045).
+- Logged: `npx fscale` without `--yes` still counts (the labelled corpus has it as no finding; whether npx installs unasked outside a terminal was not checked).
+
 ## 0.6.1 — the run of 2026-12-16
 
 0.6.0 is released (`latest`). The owner asked for 0.6.1: seven pull requests, one each, in order: #146 (the flaky path), `@next` and `@latest` hook entries (ADR 0100), a tighter hook-command matcher for the tamper guard, an MSRV job in CI, the read-back's timeouts (ADR 0104), the owner's approval of #141's changed test values, and the version. The owner's prompt overrides "do not change the version". Worktree `../fs-061-wt`.
