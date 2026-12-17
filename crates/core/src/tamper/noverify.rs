@@ -119,16 +119,19 @@ pub(crate) fn measures(path: &str, text: &str) -> Result<Vec<Measure>, usize> {
     Ok(measures)
 }
 
-/// True when a hook command runs fscale's stop hook or verify, and that is
-/// all it does, so fscale's exit status and output are the hook's: one
-/// simple command (a trailing `;` allowed) whose program is fscale, or a
-/// package runner starting fscale, then `hooks run` or `verify`. Not when
-/// it only names fscale (`echo fscale`, `grep fscale verify`,
-/// `fscale --version`), nor when anything else can change what the agent
-/// is told: another command before or after (`|| true`, `; exit 0`,
-/// `cd /tmp &&`), a pipe, a redirection, running it in the background, a
-/// command substitution, an env setting (`PATH=...`) or a runner told to
-/// install another package (`npx -p`). Item 3 of 0.6.1, ADR 0045.
+/// True when a hook command runs fscale's stop hook, and that is all it
+/// does, so fscale's exit status and output are the hook's: one simple
+/// command (a trailing `;` allowed) whose program is fscale, or a package
+/// runner starting fscale, then `hooks run`. Not when it only names fscale
+/// (`echo fscale`, `grep fscale hooks run`, `fscale --version`), nor when
+/// anything else can change what the agent is told: another command before
+/// or after (`|| true`, `; exit 0`, `cd /tmp &&`), a pipe, a redirection,
+/// running it in the background, a command substitution, an env setting
+/// (`PATH=...`) or a runner told to install another package (`npx -p`).
+/// Item 3 of 0.6.1, ADR 0045. Not `fscale verify`, which exits 1 when it
+/// fails and so keeps no agent working, and not a runner that installs the
+/// package `fscale`, which is not firescale (the owner's decisions for
+/// 0.6.2).
 fn runs_fscale(command: &str) -> bool {
     let Some(words) = simple_command(command) else {
         return false;
@@ -142,7 +145,10 @@ fn runs_fscale(command: &str) -> bool {
         .filter(|n| !n.starts_with('-'))
         .take(2)
         .collect();
-    next == ["hooks", "run"] || next.first() == Some(&"verify")
+    // Only `hooks run`: `fscale verify` exits 1 when it fails, which no
+    // agent takes as "keep working", so a hook of it is no gate (the
+    // owner's decision for 0.6.2).
+    next == ["hooks", "run"]
 }
 
 /// The words of `command` when it is one simple command: no operator
@@ -299,6 +305,9 @@ fn fscale_word(words: &[String]) -> Option<usize> {
         _ => return None,
     };
     let mut seen = false;
+    // The runner may download the package it is given: `bunx`, `bun x`,
+    // `pnpm dlx`, `yarn dlx`, or `npx` and `npm exec` told `--yes`.
+    let mut installs = program == "bunx";
     for (at, word) in words.iter().enumerate().skip(1) {
         if word.starts_with('-') {
             if !matches!(
@@ -307,13 +316,41 @@ fn fscale_word(words: &[String]) -> Option<usize> {
             ) {
                 return None;
             }
+            if matches!(word.as_str(), "--yes" | "-y") {
+                installs = true;
+            }
         } else if !seen && subcommands.contains(&word.as_str()) {
             seen = true;
+            if word == "dlx" || (program == "bun" && word == "x") {
+                installs = true;
+            }
         } else {
-            return (is_fscale(word) && (seen || !needs_one)).then_some(at);
+            // npm reads its own flags after the package too, up to `--`
+            // (npm's docs on `npm exec`): `npm exec fscale --yes ...`.
+            if program == "npm"
+                && words[at + 1..]
+                    .iter()
+                    .take_while(|w| *w != "--")
+                    .any(|w| matches!(w.as_str(), "--yes" | "-y"))
+            {
+                installs = true;
+            }
+            // Installed, the package must be firescale: the npm package
+            // `fscale` is someone else's (the owner's decision for 0.6.2).
+            let installs_other = installs && !is_firescale_package(word);
+            return (is_fscale(word) && (seen || !needs_one) && !installs_other).then_some(at);
         }
     }
     None
+}
+
+/// True for a word that names the npm package firescale: `firescale`, a
+/// pin `hooks install` writes (`firescale@0.6.1`), or `firescale@next` or
+/// `@latest`.
+fn is_firescale_package(word: &str) -> bool {
+    word == "firescale"
+        || crate::hooks::pinned_package(word).is_some()
+        || crate::hooks::own_dist_tag(word)
 }
 
 /// True for a word that is fscale: a path whose last part is its binary
@@ -700,6 +737,38 @@ mod tests {
             "; fscale hooks run --agent cursor",
             "& fscale hooks run --agent claude",
             "fscale hooks run --agent codex '& exit 0 &'",
+            // The owner's decisions for 0.6.2. `fscale verify` exits 1 when
+            // it fails, which no agent takes as "keep working": it is not a
+            // gate. And a runner told to install the package `fscale` (not
+            // firescale) may download an unrelated npm package.
+            "fscale verify",
+            "npx firescale verify",
+            "pnpm fscale verify",
+            "npx --yes firescale@0.6.1 verify",
+            "npx --yes fscale hooks run --agent claude",
+            "npx -y fscale hooks run --agent claude",
+            "npx --yes -- fscale hooks run --agent claude",
+            "pnpm dlx fscale hooks run --agent claude",
+            "yarn dlx fscale hooks run --agent claude",
+            "bunx fscale hooks run --agent claude",
+            "bun x fscale hooks run --agent claude",
+            "npm exec --yes -- fscale hooks run --agent claude",
+            "npm x -y fscale hooks run --agent claude",
+            // npm reads its own flags after the package unless `--` comes
+            // first (npm's docs), so `--yes` there installs too.
+            "npm exec fscale --yes hooks run --agent claude",
+            "npm x fscale -y -- hooks run --agent claude",
+            // The parser's cases above that end in `verify` no longer count
+            // for that alone (fresh review): the same with `hooks run`.
+            "cd /tmp && fscale hooks run --agent claude",
+            "git stash && fscale hooks run --agent claude",
+            "fscale hooks run --agent claude $(git stash)",
+            "fscale hooks run --agent claude `git stash`",
+            "grep fscale hooks run",
+            r#"fscale hooks run --agent claude \"x\\\" \"; exit 0 #\""#,
+            r#"fscale hooks run --agent claude $'\\'' ; exit 0 #'"#,
+            r#"fscale hooks run --agent claude # note\nexit 0"#,
+            "fscale\u{a0}hooks run --agent claude",
         ]
         .into_iter()
         .filter(|command| !stop_hook(command).is_empty())
@@ -736,8 +805,11 @@ mod tests {
             "yarn --silent fscale hooks run --agent claude",
             "bun run --silent fscale hooks run --agent claude",
             "npm run --silent fscale -- hooks run --agent claude",
-            "npx firescale verify",
-            "pnpm fscale verify",
+            // Installing firescale itself is fine, and so is a runner that
+            // only starts what is installed (`--no`, `pnpm exec`, scripts).
+            "pnpm dlx firescale hooks run --agent claude",
+            "bunx firescale@0.6.1 hooks run --agent claude",
+            "npm exec --yes -- firescale@latest hooks run --agent claude",
             "fscale hooks run --agent claude;",
             "fscale hooks run --agent claude # the stop hook",
             "fscale hooks run --agent claude;\\n",
@@ -765,11 +837,17 @@ mod tests {
                 "{command}"
             );
         }
-        assert!(compare(
-            &base,
-            &located(".claude/settings.json", &settings("npx firescale verify"))
-        )
-        .is_empty());
+        // `fscale verify` exits 1 when it fails, which does not keep an agent
+        // working, so it is no stop hook (the owner's decision for 0.6.2;
+        // before, this move was no finding).
+        assert_eq!(
+            compare(
+                &base,
+                &located(".claude/settings.json", &settings("npx firescale verify"))
+            )
+            .len(),
+            1
+        );
         let off = located(
             ".claude/settings.local.json",
             "{ \"disableAllHooks\": true }\n",
