@@ -36,3 +36,17 @@ With the pins, `cargo +1.85 test --workspace --locked` on macOS (arm64): every c
 - **A flaky Rust test, pre-existing:** `a_refused_connection_to_a_declared_service_that_is_down_is_seen_while_running` picks a port that is closed when it looks, and another test running at the same time can open it before the check. Seen once in this run, on 1.85; it can fail any job that runs the Rust tests. Not changed here.
 - The scaffold's CI for a user's repo (`core/ci-exists`) has no such job.
 - **Cargo's MSRV-aware resolver** (`resolver = "3"`, or `incompatible-rust-versions = "fallback"` in `.cargo/config.toml`) would prefer versions that build on `rust-version` when the lockfile is updated. Not turned on: it changes how every later update resolves, and whether Dependabot honours it was not checked. The job catches what it would have avoided.
+
+## Addendum: `rust-version` is 1.88 (0.6.2, the owner's decision)
+
+**Decision** (the owner, 2026-12-17): raise `rust-version` to 1.88 and drop the pins. 1.85 was the owner's number, not a need: users get a prebuilt binary, so the declared minimum matters only to a build from source, and holding `globset` and `ignore` back meant missing their fixes for no gain.
+
+- `Cargo.toml`: `rust-version = "1.88"`, `globset = "=0.4.22"` and `ignore = "=0.4.35"`, the newest of each (both declare Rust 1.88). Only those two moved in `Cargo.lock`.
+- `.github/dependabot.yml`: the `globset` and `ignore` holds are gone. The `tree-sitter` and `tree-sitter-language` holds stay: their next versions need Rust 1.90.
+- The `msrv` job is unchanged: it reads the version from `Cargo.toml`, so it now builds and tests on 1.88.
+- Checked: `cargo +1.88 build --workspace --all-targets --locked` and `cargo +1.88 test --workspace --locked` (rustc 1.88.0, macOS arm64): every test passed. `cargo deny check` passes.
+
+**Changed tests** (the owner's decision reverses what they held; each is as strict as before and was seen failing on `main`):
+
+- `dependabot.test.ts`, `holds the crates whose next versions need a newer Rust than rust-version (ADR 0033)`: asserted `rust-version = "1.85"`, now `"1.88"`; its two holds are unchanged.
+- `dependabot.test.ts`, `holds globset and ignore below the versions that need Rust 1.88, and pins them there (ADR 0107)` is replaced by `holds neither globset nor ignore, and pins versions at least as new as those that need Rust 1.88 (ADR 0107, addendum)`: no hold for either, and pins at or above 0.4.22 and 0.4.35 (a lower bound, since Dependabot moves them up).

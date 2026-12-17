@@ -10,6 +10,11 @@ A running log, newest milestone first. For each milestone: what was built, decis
 
 - #149's two changed expected values approved (one tamper finding, two changed tests; ADR 0099, "Changed tests"), recorded as for #141. #155's 20 `snapshot changed` findings approved (version only), in the 0.6.1 entry below. #146 closed with the owner's reason once this merges. Docs only: no code or test changes, so no failing test.
 
+**Pull request 2: `rust-version` 1.88; `globset` and `ignore` follow their releases again (ADR 0107, addendum)**
+
+- On the owner's decision: `rust-version = "1.88"`, `globset =0.4.22`, `ignore =0.4.35` (the newest; both declare 1.88), their Dependabot holds dropped; the `tree-sitter` holds stay (1.90). Built and tested with `cargo +1.88 ... --locked`: every test passed.
+- **Failing tests first, changed on the owner's decision:** the ADR 0033 hold test asserted `rust-version = "1.85"` (now 1.88), and the ADR 0107 test that required the holds and the old pins is replaced by one that requires neither hold and pins at or above 0.4.22 and 0.4.35. Both seen failing on `main`; recorded in ADR 0107's addendum.
+
 ## 0.6.1 — the run of 2026-12-16
 
 0.6.0 is released (`latest`). The owner asked for 0.6.1: seven pull requests, one each, in order: #146 (the flaky path), `@next` and `@latest` hook entries (ADR 0100), a tighter hook-command matcher for the tamper guard, an MSRV job in CI, the read-back's timeouts (ADR 0104), the owner's approval of #141's changed test values, and the version. The owner's prompt overrides "do not change the version". Worktree `../fs-061-wt`.
