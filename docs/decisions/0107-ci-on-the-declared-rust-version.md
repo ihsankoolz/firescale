@@ -33,7 +33,7 @@ With the pins, `cargo +1.85 test --workspace --locked` on macOS (arm64): every c
 ## Not done
 
 - **Raising `rust-version` to 1.88 instead** would keep the newer `globset` and `ignore` (still below `tree-sitter`'s 1.90). The owner named 1.85, so 1.85 is kept; this is the alternative if the older crates ever matter.
-- **A flaky Rust test, pre-existing:** `a_refused_connection_to_a_declared_service_that_is_down_is_seen_while_running` picks a port that is closed when it looks, and another test running at the same time can open it before the check. Seen once in this run, on 1.85; it can fail any job that runs the Rust tests. Not changed here.
+- **A flaky Rust test, pre-existing:** `a_refused_connection_to_a_declared_service_that_is_down_is_seen_while_running` picks a port that is closed when it looks, and another test running at the same time can open it before the check. Seen once in this run, on 1.85; it can fail any job that runs the Rust tests. Not changed here. **Fixed in 0.6.2** (the owner's decision): the four tests that only probe a closed port use port 1, which no system hands out to a listener on port 0, after checking that nothing listens there; `a_closed_port_is_one_no_system_hands_out` holds it (seen failing on the old helper).
 - The scaffold's CI for a user's repo (`core/ci-exists`) has no such job.
 - **Cargo's MSRV-aware resolver** (`resolver = "3"`, or `incompatible-rust-versions = "fallback"` in `.cargo/config.toml`) would prefer versions that build on `rust-version` when the lockfile is updated. Not turned on: it changes how every later update resolves, and whether Dependabot honours it was not checked. The job catches what it would have avoided.
 
