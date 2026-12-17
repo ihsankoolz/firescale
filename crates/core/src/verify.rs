@@ -7272,7 +7272,8 @@ mod tests {
 
     /// A port nothing listens on now, for a test that binds it later (a
     /// service that comes up). Another test or process can be given it in
-    /// between; the test then fails at its first check (a suspect found).
+    /// between; the test then fails at its first check (a suspect found) or
+    /// at its bind.
     fn free_port() -> u16 {
         let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
         listener.local_addr().unwrap().port()
