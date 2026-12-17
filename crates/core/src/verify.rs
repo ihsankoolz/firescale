@@ -7255,10 +7255,42 @@ mod tests {
         );
     }
 
-    /// A port with nothing listening on it.
+    /// A port with nothing listening on it, for a test that only probes it:
+    /// port 1. A port taken from a listener on port 0 and then let go is free
+    /// again at once, and another test or process was given it before the
+    /// probe in 0.6.1's runs. No system hands out port 1 for port 0, and no
+    /// test binds it; checked here, so a machine with a service there says so.
     fn closed_port() -> u16 {
+        let port = 1;
+        let address = std::net::SocketAddr::from(([127, 0, 0, 1], port));
+        assert!(
+            std::net::TcpStream::connect_timeout(&address, Duration::from_secs(5)).is_err(),
+            "something listens on 127.0.0.1:{port}; these tests need nothing there"
+        );
+        port
+    }
+
+    /// A port nothing listens on now, for a test that binds it later (a
+    /// service that comes up). Another test or process can be given it in
+    /// between; the test then fails at its first check (a suspect found) or
+    /// at its bind.
+    fn free_port() -> u16 {
         let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
         listener.local_addr().unwrap().port()
+    }
+
+    #[test]
+    fn a_closed_port_is_one_no_system_hands_out() {
+        // The probe must find nothing listening on the test's port. A port
+        // that is free once `closed_port` returns can be taken in between by
+        // another test or process, and the test then fails though the code
+        // is right (`a_refused_connection_to_a_declared_service_that_is_down_
+        // is_seen_while_running` did, in 0.6.1's runs).
+        let port = closed_port();
+        // Below 1024, out of every system's range for the ports it hands to
+        // a listener bound to port 0 (Linux from 32768, macOS and Windows
+        // from 49152), so no other test or process can be given it.
+        assert!(port < 1024, "port {port} is one a system can hand out");
     }
 
     /// Runs the watch twice, as if the confirming probe came later.
@@ -7279,7 +7311,7 @@ mod tests {
     #[test]
     fn a_service_that_comes_up_before_the_second_probe_is_not_down() {
         // A step that starts or waits for its own database (ADR 0025).
-        let port = closed_port();
+        let port = free_port();
         let fixture = Fixture::new(
             &[(
                 ".env.example",
