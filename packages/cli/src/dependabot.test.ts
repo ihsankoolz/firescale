@@ -45,11 +45,12 @@ describe('.github/dependabot.yml', () => {
   });
 
   it('holds the crates whose next versions need a newer Rust than rust-version (ADR 0033)', async () => {
-    // CI builds with rust-toolchain.toml's Rust, not the declared 1.85, so a
-    // green pull request would not show that the MSRV broke.
+    // These need Rust 1.90; the declared rust-version is 1.88 (the owner's
+    // decision for 0.6.2, ADR 0107). The msrv job would fail a pull request
+    // that moved them.
     const cargo = entries(await config()).get('cargo') ?? '';
     const manifest = await readFile(path.join(REPO, 'Cargo.toml'), 'utf8');
-    expect(manifest).toMatch(/^rust-version = "1\.85"$/m);
+    expect(manifest).toMatch(/^rust-version = "1\.88"$/m);
     for (const [name, from] of [
       ['tree-sitter', '0.27'],
       ['tree-sitter-language', '0.1.8'],
@@ -60,22 +61,19 @@ describe('.github/dependabot.yml', () => {
     }
   });
 
-  it('holds globset and ignore below the versions that need Rust 1.88, and pins them there (ADR 0107)', async () => {
-    // globset 0.4.20 declares Rust 1.88; ignore 0.4.30 declares nothing but
-    // uses let chains (Rust 1.88), and 0.4.31 and later declare 1.88. The msrv job
-    // would fail every weekly pull request that moved them.
+  it('holds neither globset nor ignore, and pins versions at least as new as those that need Rust 1.88 (ADR 0107, addendum)', async () => {
+    // The owner's decision for 0.6.2: rust-version is 1.88, so globset and
+    // ignore follow their releases again (globset 0.4.20 and ignore 0.4.31
+    // were the first to need it). Dependabot only moves a pin up.
     const cargo = entries(await config()).get('cargo') ?? '';
-    for (const [name, from] of [
-      ['globset', '0.4.20'],
-      ['ignore', '0.4.30'],
-    ] as const) {
-      expect(cargo, name).toContain(
-        `      - dependency-name: ${name}\n        versions: ['>=${from}']\n`,
-      );
+    for (const name of ['globset', 'ignore']) {
+      expect(cargo, name).not.toContain(`dependency-name: ${name}\n`);
     }
     const manifest = await readFile(path.join(REPO, 'Cargo.toml'), 'utf8');
-    expect(manifest).toMatch(/^ignore = "=0\.4\.29"$/m);
-    expect(manifest).toMatch(/^globset = "=0\.4\.19"$/m);
+    const patch = (name: string): number =>
+      Number(new RegExp(`^${name} = "=0\\.4\\.(\\d+)"$`, 'm').exec(manifest)?.[1] ?? -1);
+    expect(patch('globset')).toBeGreaterThanOrEqual(22);
+    expect(patch('ignore')).toBeGreaterThanOrEqual(35);
   });
 
   it("waits at least as long as pnpm's minimumReleaseAge before it proposes a new npm version", async () => {
