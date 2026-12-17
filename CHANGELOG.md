@@ -2,9 +2,23 @@
 
 What changes for a user in each release. The reasons are in `docs/decisions/` (ADR numbers below) and `DECISIONS.md`. Releasing is in `RELEASING.md`.
 
+## 0.6.2 (2026-12-17)
+
+Compared with 0.6.0, the last release on `latest`. `npx firescale` gives 0.6.2 once its release run has moved npm's `latest` to it.
+
+**0.6.1 is on npm under `next`, but never became `latest`.** Its release run (49956987882) was re-run once before anything was published (GitHub gave a macOS build no runner), then published all eight packages and passed its staging tests and the real repos; its promotion was then refused by the re-run gate, which took the marker its own attempt had written for one left by an earlier attempt (#159). 0.6.2 holds 0.6.1's changes (its section below), except that 0.6.1's Rust 1.85 line is replaced by the Rust 1.88 line here, plus everything under "Since 0.6.1".
+
+### Since 0.6.1
+
+- **Every step runs once more after the upgrade**: the version is in the step key. `npx --yes firescale@0.6.2 sync` moves the stop hooks' pin to `firescale@0.6.2`. See it: `FSCALE_LOG=cache fscale verify`.
+- **The tamper guard no longer counts a stop hook of plain `fscale verify`** (ADR 0045). `fscale verify` exits 1 when it fails, which keeps neither Claude Code nor Codex working, so it is no gate; only `fscale hooks run` counts. Replacing the stop hook with `fscale verify` is now a finding. See it: `fscale tamper --base main` after that change.
+- **The tamper guard no longer counts a runner that installs the npm package `fscale`** (ADR 0045): `npx --yes fscale`, `pnpm dlx fscale`, `yarn dlx fscale`, `bunx fscale`, `bun x fscale`, `npm exec --yes fscale`. That package is not firescale. `npx --yes firescale`, a pin, `@next` and `@latest` still count, and so does a runner that only starts what is installed (`npx --no fscale`, `pnpm exec fscale`). See it: `fscale tamper --base main` after that change.
+- **The declared minimum Rust is 1.88** (ADR 0107), and `globset` and `ignore` follow their releases again (0.4.22 and 0.4.35). Only a build from source sees it. See it: `cargo +1.88 build --workspace --locked`.
+- **Releases** (ADR 0102): a release run re-run before anything was published can now promote what it then publishes: staging's marker records its attempt. Nothing a user runs changes.
+
 ## 0.6.1 (2026-12-17)
 
-Compared with 0.6.0. `npx firescale` gives 0.6.1 once its release run has moved npm's `latest` to it. Each line says how to see it.
+Compared with 0.6.0. **0.6.1 is on npm under `next` only: it never became `latest`** (see 0.6.2). Each line says how to see it.
 
 - **Every step runs once more after the upgrade**: the version is in the step key. `npx --yes firescale@0.6.1 sync` moves the stop hooks' pin to `firescale@0.6.1`. See it: `FSCALE_LOG=cache fscale verify`.
 
