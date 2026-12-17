@@ -43,6 +43,10 @@ A running log, newest milestone first. For each milestone: what was built, decis
 - **Failing test first:** `changelog.test.ts`, `opens with the version in package.json`, seen failing after the bump.
 - **To release:** run both audits on an up-to-date `main`, then tag `v0.6.2` on this pull request's merge commit, title `firescale 0.6.2`. The production approval is the owner's.
 
+**Releasing 0.6.2 (the owner's prompt of 2026-12-17)**
+
+- #162 merged. `AGENTS.md` (Hard rules) and `RELEASING.md` now say: a session may push a release tag and create the GitHub release only when the owner's prompt says so, and never approves production on its own; it reports and waits for the owner to type "approve" in the session.
+
 **Needs your decision (this run)**
 
 - 0.6.1 stays on `next` only (#159): leave it, with 0.6.2 the next `latest`, or move it by hand? (Nothing was done by hand.)
