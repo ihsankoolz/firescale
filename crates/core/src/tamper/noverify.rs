@@ -700,6 +700,23 @@ mod tests {
             "; fscale hooks run --agent cursor",
             "& fscale hooks run --agent claude",
             "fscale hooks run --agent codex '& exit 0 &'",
+            // The owner's decisions for 0.6.2. `fscale verify` exits 1 when
+            // it fails, which no agent takes as "keep working": it is not a
+            // gate. And a runner told to install the package `fscale` (not
+            // firescale) may download an unrelated npm package.
+            "fscale verify",
+            "npx firescale verify",
+            "pnpm fscale verify",
+            "npx --yes firescale@0.6.1 verify",
+            "npx --yes fscale hooks run --agent claude",
+            "npx -y fscale hooks run --agent claude",
+            "npx --yes -- fscale hooks run --agent claude",
+            "pnpm dlx fscale hooks run --agent claude",
+            "yarn dlx fscale hooks run --agent claude",
+            "bunx fscale hooks run --agent claude",
+            "bun x fscale hooks run --agent claude",
+            "npm exec --yes -- fscale hooks run --agent claude",
+            "npm x -y fscale hooks run --agent claude",
         ]
         .into_iter()
         .filter(|command| !stop_hook(command).is_empty())
@@ -736,8 +753,11 @@ mod tests {
             "yarn --silent fscale hooks run --agent claude",
             "bun run --silent fscale hooks run --agent claude",
             "npm run --silent fscale -- hooks run --agent claude",
-            "npx firescale verify",
-            "pnpm fscale verify",
+            // Installing firescale itself is fine, and so is a runner that
+            // only starts what is installed (`--no`, `pnpm exec`, scripts).
+            "pnpm dlx firescale hooks run --agent claude",
+            "bunx firescale@0.6.1 hooks run --agent claude",
+            "npm exec --yes -- firescale@latest hooks run --agent claude",
             "fscale hooks run --agent claude;",
             "fscale hooks run --agent claude # the stop hook",
             "fscale hooks run --agent claude;\\n",
@@ -765,11 +785,17 @@ mod tests {
                 "{command}"
             );
         }
-        assert!(compare(
-            &base,
-            &located(".claude/settings.json", &settings("npx firescale verify"))
-        )
-        .is_empty());
+        // `fscale verify` exits 1 when it fails, which does not keep an agent
+        // working, so it is no stop hook (the owner's decision for 0.6.2;
+        // before, this move was no finding).
+        assert_eq!(
+            compare(
+                &base,
+                &located(".claude/settings.json", &settings("npx firescale verify"))
+            )
+            .len(),
+            1
+        );
         let off = located(
             ".claude/settings.local.json",
             "{ \"disableAllHooks\": true }\n",
