@@ -63,3 +63,17 @@ Fixed, each with a test seen failing first:
 - The advice now also runs after a cancel. The publish message says "nothing was seen on npm" (npm may not show it yet). A test that only checked an exit code now checks the output. Stale comments in `release.yml` that told you to run again. This ADR said "after Re-run failed jobs": GitHub's docs and the attempt record say otherwise (Context).
 
 Not done: a flake in a staging test on a final release costs a new patch (Not done above). That follows the owner's rule against re-downloading published packages.
+
+## Addendum: an attempt's own promotion goes on (0.6.2, #159)
+
+**What happened.** The `v0.6.1` release run (49956987882): attempt 1 stopped before publishing, when GitHub cancelled `build / darwin-x64` with no runner, and skipped the advice job (as in rc.3, ADR 0105). Checked by hand as `RELEASING.md` says (no `publish-started` artifact, none of the eight packages on npm), it was re-run. Attempt 2 published all eight under `next` and passed the staging tests and the real repos. Then `production / move latest` ran the gate, which refused: attempt 2, and the marker there. But attempt 2's own staging had written it. The decision above says "the staging job of an **earlier** attempt"; the gate could not tell attempts apart, and its fallback (any package on npm) would have refused too. So a release that needs one safe re-run before publishing could never be promoted. Nothing was moved (`latest` stayed 0.6.0, `next` is 0.6.1); the rollback job opened #159.
+
+**Decision.**
+
+- Staging's marker records the attempt that wrote it: `publish-started.txt` holds the version, then `attempt <GITHUB_RUN_ATTEMPT>`.
+- In attempt N, a marker from attempt N lets the job go on: this attempt's staging published, so the packages on npm are its own, and promotion checks the sums and the registry's integrity against its tarballs once more before it moves `latest`. Only promotion runs the gate after staging in the same attempt.
+- A marker from an earlier attempt, or one that names no attempt (written before 0.6.2), refuses as before. Without a marker, a package on npm refuses as before. The advice job is unchanged: a run that failed after publishing is not safe to re-run.
+
+**Tests**, written first: `lets a later attempt go on when its own staging began to publish: the packages on npm are its own (#159)` (seen failing: refused) and the workflow test's check that staging writes the attempt (seen failing). `refuses a later attempt when the marker is from an earlier attempt, or says no attempt (#159)` passes before and after: it holds the refusal.
+
+**Not done.** 0.6.1 itself: its run cannot promote it (a third attempt would read attempt 2's old-format marker and refuse), and only the Release workflow moves dist-tags (ADR 0092). Whether 0.6.1 becomes `latest` by other means, or 0.6.2 is the next `latest`, is the owner's call.
