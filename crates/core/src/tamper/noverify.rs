@@ -142,7 +142,10 @@ fn runs_fscale(command: &str) -> bool {
         .filter(|n| !n.starts_with('-'))
         .take(2)
         .collect();
-    next == ["hooks", "run"] || next.first() == Some(&"verify")
+    // Only `hooks run`: `fscale verify` exits 1 when it fails, which no
+    // agent takes as "keep working", so a hook of it is no gate (the
+    // owner's decision for 0.6.2).
+    next == ["hooks", "run"]
 }
 
 /// The words of `command` when it is one simple command: no operator
@@ -299,6 +302,9 @@ fn fscale_word(words: &[String]) -> Option<usize> {
         _ => return None,
     };
     let mut seen = false;
+    // The runner may download the package it is given: `bunx`, `bun x`,
+    // `pnpm dlx`, `yarn dlx`, or `npx` and `npm exec` told `--yes`.
+    let mut installs = program == "bunx";
     for (at, word) in words.iter().enumerate().skip(1) {
         if word.starts_with('-') {
             if !matches!(
@@ -307,13 +313,31 @@ fn fscale_word(words: &[String]) -> Option<usize> {
             ) {
                 return None;
             }
+            if matches!(word.as_str(), "--yes" | "-y") {
+                installs = true;
+            }
         } else if !seen && subcommands.contains(&word.as_str()) {
             seen = true;
+            if word == "dlx" || (program == "bun" && word == "x") {
+                installs = true;
+            }
         } else {
-            return (is_fscale(word) && (seen || !needs_one)).then_some(at);
+            // Installed, the package must be firescale: the npm package
+            // `fscale` is someone else's (the owner's decision for 0.6.2).
+            let installs_other = installs && !is_firescale_package(word);
+            return (is_fscale(word) && (seen || !needs_one) && !installs_other).then_some(at);
         }
     }
     None
+}
+
+/// True for a word that names the npm package firescale: `firescale`, a
+/// pin `hooks install` writes (`firescale@0.6.1`), or `firescale@next` or
+/// `@latest`.
+fn is_firescale_package(word: &str) -> bool {
+    word == "firescale"
+        || crate::hooks::pinned_package(word).is_some()
+        || crate::hooks::own_dist_tag(word)
 }
 
 /// True for a word that is fscale: a path whose last part is its binary
