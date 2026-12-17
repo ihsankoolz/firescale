@@ -39,7 +39,7 @@ A running log, newest milestone first. For each milestone: what was built, decis
 
 **Pull request 6: version 0.6.2 and `CHANGELOG.md`**
 
-- `node scripts/bump-version.mjs 0.6.2`; the three snapshot files that hold the version follow it, each identical to `main` with the version masked (report-only `snapshot changed` findings, version only). `CHANGELOG.md`: `0.6.2 (2026-12-17)`, compared with 0.6.0 (the last `latest`), saying 0.6.1 never became `latest`; the 0.6.1 section's upgrade line says so too.
+- `node scripts/bump-version.mjs 0.6.2`; the three snapshot files that hold the version follow it, each identical to `main` with the version masked (20 report-only `snapshot changed` findings, version only). **From the fresh review:** nothing blocking; HANDOFF's stale 0.6.1 line, the CHANGELOG's account of what 0.6.2 holds, and the findings' count fixed. `CHANGELOG.md`: `0.6.2 (2026-12-17)`, compared with 0.6.0 (the last `latest`), saying 0.6.1 never became `latest`; the 0.6.1 section's upgrade line says so too.
 - **Failing test first:** `changelog.test.ts`, `opens with the version in package.json`, seen failing after the bump.
 - **To release:** run both audits on an up-to-date `main`, then tag `v0.6.2` on this pull request's merge commit, title `firescale 0.6.2`. The production approval is the owner's.
 
@@ -47,7 +47,7 @@ A running log, newest milestone first. For each milestone: what was built, decis
 
 - 0.6.1 stays on `next` only (#159): leave it, with 0.6.2 the next `latest`, or move it by hand? (Nothing was done by hand.)
 - `npx fscale` without `--yes` still counts as the stop hook: npm assumes `--yes` when standard input is not a terminal, so it may download the npm package `fscale`; making it a finding changes the labelled corpus case `nv: the stop hook command reworded` (ADR 0045).
-- The tamper guard's report-only findings: one `expected value changed` on #157 (`rust-version` 1.85 to 1.88, your decision), and the version-only `snapshot changed` findings on this pull request.
+- The tamper guard's report-only findings: one `expected value changed` on #157 (`rust-version` 1.85 to 1.88, your decision), and the 20 version-only `snapshot changed` findings on this pull request.
 - Logged, not decided: a failed download of the `publish-started` marker looks like no marker (`continue-on-error`, ADR 0102); the TypeScript tests' `closedPort()` uses the freed-port pattern.
 
 ## 0.6.1 — the run of 2026-12-16

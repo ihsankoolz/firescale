@@ -6,7 +6,7 @@ What changes for a user in each release. The reasons are in `docs/decisions/` (A
 
 Compared with 0.6.0, the last release on `latest`. `npx firescale` gives 0.6.2 once its release run has moved npm's `latest` to it.
 
-**0.6.1 is on npm under `next`, but never became `latest`.** Its release run (49956987882) was re-run once before anything was published (GitHub gave a macOS build no runner), then published all eight packages and passed its staging tests and the real repos; its promotion was then refused by the re-run gate, which took the marker its own attempt had written for one left by an earlier attempt (#159). 0.6.2 holds everything in 0.6.1 (its section below) and the fix.
+**0.6.1 is on npm under `next`, but never became `latest`.** Its release run (49956987882) was re-run once before anything was published (GitHub gave a macOS build no runner), then published all eight packages and passed its staging tests and the real repos; its promotion was then refused by the re-run gate, which took the marker its own attempt had written for one left by an earlier attempt (#159). 0.6.2 holds 0.6.1's changes (its section below), except that 0.6.1's Rust 1.85 line is replaced by the Rust 1.88 line here, plus everything under "Since 0.6.1".
 
 ### Since 0.6.1
 
