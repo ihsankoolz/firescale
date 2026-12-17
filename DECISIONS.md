@@ -2,6 +2,14 @@
 
 A running log, newest milestone first. For each milestone: what was built, decisions made on your behalf (with the ADR), known limits, and what needs your decision. Anything you could reasonably disagree with is under "Needs your decision".
 
+## 0.6.2 — the run of 2026-12-17
+
+0.6.1 is tagged (`v0.6.1` on `c101b3b`, title `firescale 0.6.1`). The owner's decisions on 0.6.1, all for 0.6.2: raise `rust-version` to 1.88 and drop the `globset` and `ignore` pins; approve the tamper guard's findings on #149 and #155, recorded as for #141; close #146 (a flaky test that fails twice blocks: "run once more" is the settled rule, and a test that fails 1 time in 3 fails twice in a row about 1 run in 9, as seen; the real bug was the misleading message, fixed in #149); make two matcher gaps findings (a Stop hook of plain `fscale verify`, which cannot block, and `npx --yes fscale`, which may download an unrelated npm package); fix the flaky test in firescale's own suite. One pull request each, then the version; tag `v0.6.2` if nothing needs the owner's decision.
+
+**Pull request 1: the owner's 0.6.1 decisions recorded**
+
+- #149's two changed expected values approved (one tamper finding, two changed tests; ADR 0099, "Changed tests"), recorded as for #141. #155's 20 `snapshot changed` findings approved (version only), in the 0.6.1 entry below. #146 closed with the owner's reason once this merges. Docs only: no code or test changes, so no failing test.
+
 ## 0.6.1 — the run of 2026-12-16
 
 0.6.0 is released (`latest`). The owner asked for 0.6.1: seven pull requests, one each, in order: #146 (the flaky path), `@next` and `@latest` hook entries (ADR 0100), a tighter hook-command matcher for the tamper guard, an MSRV job in CI, the read-back's timeouts (ADR 0104), the owner's approval of #141's changed test values, and the version. The owner's prompt overrides "do not change the version". Worktree `../fs-061-wt`.
@@ -12,8 +20,8 @@ A running log, newest milestone first. For each milestone: what was built, decis
 - **Why the rc.3 fix seemed to miss it:** ADR 0099 left the output of a failed second run unchanged, so it read exactly like no second run; the progress line is stderr-only in a terminal, the scenario passes `--no-progress`, and the guard test checked only the old note. The `new` path had the same gap.
 - **Fix:** the report says the step was run once more and failed again (the base's note for a step the base cannot excuse; a note `... so it stays new` for a `new` step). Nothing passes that blocked before.
 - **Failing tests first:** two in `stop-hook-blame.test.ts`, seen failing on the missing sentence. On the playground with the fix: `...; it failed again when run once more, so this failure blocks as it would without a base.`
-- **From the fresh review, fixed:** two older tests in `blame.test.ts` match the whole base note and now see the new clause; their expected texts gain it (anchored as before; ADR 0099, "Changed tests"). Logged, not changed: a second run cut short by `verify.baseBudget` says `it did not pass when run once more` without naming the budget.
-- Issue #146 is referenced, not closed: whether the scenario's expectation ("if it fails twice in a row, it blocks") answers it is the owner's call.
+- **Approved by the owner 2026-12-17 (ADR 0099, "Changed tests").** **From the fresh review, fixed:** two older tests in `blame.test.ts` match the whole base note and now see the new clause; their expected texts gain it (anchored as before; ADR 0099, "Changed tests"). Logged, not changed: a second run cut short by `verify.baseBudget` says `it did not pass when run once more` without naming the budget.
+- Issue #146 is referenced, not closed: whether the scenario's expectation ("if it fails twice in a row, it blocks") answers it is the owner's call. **Decided 2026-12-17: close it** (0.6.2, pull request 1).
 
 **Pull request 2: `npx --yes firescale@next` and `@latest` are firescale's own hook entry (ADR 0100, addendum)**
 
@@ -50,7 +58,7 @@ A running log, newest milestone first. For each milestone: what was built, decis
 
 **Pull request 7: version 0.6.1 and `CHANGELOG.md`**
 
-- `node scripts/bump-version.mjs 0.6.1` (Cargo.toml, Cargo.lock, the five package.json). The three snapshot files that hold the version (`agent-files`, `hooks`, `scaffold`) follow it; each differs in the version only (checked with the version masked). `CHANGELOG.md`: a section `0.6.1 (2026-12-17)`.
+- `node scripts/bump-version.mjs 0.6.1` (Cargo.toml, Cargo.lock, the five package.json). The three snapshot files that hold the version (`agent-files`, `hooks`, `scaffold`) follow it; each differs in the version only (checked with the version masked). **The tamper guard's 20 report-only `snapshot changed` findings on #155 are approved by the owner (2026-12-17): version-only updates.** `CHANGELOG.md`: a section `0.6.1 (2026-12-17)`.
 - **Failing test first:** `changelog.test.ts`, `opens with the version in package.json`, seen failing after the bump (`Expected: "0.6.1"`, `Received: "0.6.0"`).
 - A snapshot update run by hand in a half-built worktree (the fake agent CLI not yet built) deleted `doctor.test.ts.snap` as obsolete; it was restored from git before any commit, and the full suite then passed with it.
 - **From the fresh review:** nothing blocking; added the upgrade line (every step runs once more; `sync` moves the pin), the second run's other wording, and the read-back's last read.
