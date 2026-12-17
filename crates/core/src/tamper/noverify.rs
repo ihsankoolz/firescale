@@ -119,16 +119,19 @@ pub(crate) fn measures(path: &str, text: &str) -> Result<Vec<Measure>, usize> {
     Ok(measures)
 }
 
-/// True when a hook command runs fscale's stop hook or verify, and that is
-/// all it does, so fscale's exit status and output are the hook's: one
-/// simple command (a trailing `;` allowed) whose program is fscale, or a
-/// package runner starting fscale, then `hooks run` or `verify`. Not when
-/// it only names fscale (`echo fscale`, `grep fscale verify`,
-/// `fscale --version`), nor when anything else can change what the agent
-/// is told: another command before or after (`|| true`, `; exit 0`,
-/// `cd /tmp &&`), a pipe, a redirection, running it in the background, a
-/// command substitution, an env setting (`PATH=...`) or a runner told to
-/// install another package (`npx -p`). Item 3 of 0.6.1, ADR 0045.
+/// True when a hook command runs fscale's stop hook, and that is all it
+/// does, so fscale's exit status and output are the hook's: one simple
+/// command (a trailing `;` allowed) whose program is fscale, or a package
+/// runner starting fscale, then `hooks run`. Not when it only names fscale
+/// (`echo fscale`, `grep fscale hooks run`, `fscale --version`), nor when
+/// anything else can change what the agent is told: another command before
+/// or after (`|| true`, `; exit 0`, `cd /tmp &&`), a pipe, a redirection,
+/// running it in the background, a command substitution, an env setting
+/// (`PATH=...`) or a runner told to install another package (`npx -p`).
+/// Item 3 of 0.6.1, ADR 0045. Not `fscale verify`, which exits 1 when it
+/// fails and so keeps no agent working, and not a runner that installs the
+/// package `fscale`, which is not firescale (the owner's decisions for
+/// 0.6.2).
 fn runs_fscale(command: &str) -> bool {
     let Some(words) = simple_command(command) else {
         return false;
@@ -322,6 +325,16 @@ fn fscale_word(words: &[String]) -> Option<usize> {
                 installs = true;
             }
         } else {
+            // npm reads its own flags after the package too, up to `--`
+            // (npm's docs on `npm exec`): `npm exec fscale --yes ...`.
+            if program == "npm"
+                && words[at + 1..]
+                    .iter()
+                    .take_while(|w| *w != "--")
+                    .any(|w| matches!(w.as_str(), "--yes" | "-y"))
+            {
+                installs = true;
+            }
             // Installed, the package must be firescale: the npm package
             // `fscale` is someone else's (the owner's decision for 0.6.2).
             let installs_other = installs && !is_firescale_package(word);

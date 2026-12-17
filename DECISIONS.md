@@ -20,7 +20,8 @@ A running log, newest milestone first. For each milestone: what was built, decis
 - On the owner's decisions: only `fscale hooks run` counts as the stop hook (`fscale verify` exits 1 when it fails, which keeps no agent working); a runner that installs the package it is given (`bunx`, `bun x`, `pnpm dlx`, `yarn dlx`, `npx`/`npm exec` with `--yes`) counts only when that package is firescale, not the npm package `fscale`.
 - **Measured:** every output of the three corpora byte for byte the same before (`main` at `c5f1221`) and after: no new false finding, no new miss.
 - **Failing tests first:** 13 commands, all counted before. **Changed tests, on the owner's decision:** two `verify` forms moved out of `every_form_firescale_writes_still_counts`, and a move to `npx firescale verify` is now asserted a finding (ADR 0045).
-- Logged: `npx fscale` without `--yes` still counts (the labelled corpus has it as no finding; whether npx installs unasked outside a terminal was not checked).
+- **From the fresh review, fixed:** nine parser cases ended in `verify`, which now keeps them out by itself, so they tested nothing: each is there again with `hooks run` (22 of the list count with the parser bypassed); `npm exec fscale --yes ...` counted (npm reads its flags after the package), test first; docs/hooks.md and the doc comment.
+- **For you:** `npx fscale` without `--yes` still counts. npm's docs: "When standard input is not a TTY or a CI environment is detected, `--yes` is assumed", and a hook's input is a pipe, so without firescale installed it may download the npm package `fscale`. Making it a finding changes the labelled corpus's case `nv: the stop hook command reworded` (no finding today), so it is your call.
 
 ## 0.6.1 — the run of 2026-12-16
 
