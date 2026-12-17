@@ -63,12 +63,14 @@ const publishStarted = (dir) =>
   dir !== undefined && existsSync(path.join(dir, 'publish-started.txt'));
 
 /**
- * The attempt whose staging wrote the marker (its line `attempt <n>`), or
- * undefined when the marker does not say (written before 0.6.2), which
- * counts as an earlier attempt.
+ * The attempt whose staging wrote the marker of `version` (its first line
+ * the version, then `attempt <n>`), or undefined when the marker does not
+ * say (written before 0.6.2) or names another version, which counts as an
+ * earlier attempt.
  */
-function markerAttempt(dir) {
+function markerAttempt(dir, version) {
   const text = readFileSync(path.join(dir, 'publish-started.txt'), 'utf8');
+  if (text.split(/\r?\n/)[0] !== version) return undefined;
   const found = /^attempt (\d+)$/m.exec(text);
   return found ? Number.parseInt(found[1] ?? '', 10) : undefined;
 }
@@ -88,7 +90,7 @@ async function gate(version, { marker, anyAttempt }) {
   if (now > 1 && publishStarted(marker)) {
     // Staging of this same attempt published (#159): the packages on npm are
     // the ones this attempt's later jobs (promotion) check and move.
-    if (markerAttempt(marker) === now) {
+    if (markerAttempt(marker, version) === now) {
       process.stdout.write(
         `release-rerun: attempt ${now}: staging began to publish ${version} in this attempt (its marker publish-started is from attempt ${now}), so the packages on npm are this attempt's own: go on.\n`,
       );
