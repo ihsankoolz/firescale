@@ -2,6 +2,16 @@
 
 A running log, newest milestone first. For each milestone: what was built, decisions made on your behalf (with the ADR), known limits, and what needs your decision. Anything you could reasonably disagree with is under "Needs your decision".
 
+## Promotion when a release run cannot finish — the run of 2026-12-18
+
+The owner's prompt of 2026-12-18: after the hand promotion of 0.6.2, on `main`, as an ADR and one pull request each: the release run attaches its SHA-256 sums to the GitHub release; a separate `Promote` workflow, started by hand with a version, checks npm's bytes for all eight against those sums, waits for approval in `production`, moves `latest`, runs the production smoke and rolls back on failure; a job GitHub never started is reported by name, and the re-run advice runs in that case too. Promotion must not become easier: the same byte check, approval, smoke and rollback. No release.
+
+**Pull request 1: the release's SHA-256 sums on the GitHub release (ADR 0108)**
+
+- A job `release sums / attach to the GitHub release` between the smoke and staging: one `SHA256SUMS` of the eight published tarballs, attached to the tag's release and read back. Staging needs it, so nothing is published without it. The re-run gate runs first, so the file is replaced only while nothing is published. `contents: write` is on this job only. A missing release stops the run before publishing.
+- **Failing tests first:** three, in `release.test.ts`, seen failing.
+- **Changed tests:** two existing tests pin the workflow's shape: the job list of `restores no cache in any job`, and staging's `needs`. Each was extended by the new job and nothing else (ADR 0108, "Changed tests").
+
 ## 0.6.2 — the run of 2026-12-17
 
 0.6.1 is tagged (`v0.6.1` on `c101b3b`, title `firescale 0.6.1`). The owner's decisions on 0.6.1, all for 0.6.2: raise `rust-version` to 1.88 and drop the `globset` and `ignore` pins; approve the tamper guard's findings on #149 and #155, recorded as for #141; close #146 (a flaky test that fails twice blocks: "run once more" is the settled rule, and a test that fails 1 time in 3 fails twice in a row about 1 run in 9, as seen; the real bug was the misleading message, fixed in #149); make two matcher gaps findings (a Stop hook of plain `fscale verify`, which cannot block, and `npx --yes fscale`, which may download an unrelated npm package); fix the flaky test in firescale's own suite. One pull request each, then the version; tag `v0.6.2` if nothing needs the owner's decision.

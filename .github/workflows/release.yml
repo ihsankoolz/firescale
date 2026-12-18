@@ -1,6 +1,6 @@
 # From a tag to `latest` on npm, the same bytes all the way (ADR 0092):
 #   check version, audit, build (with SHA-256 sums), smoke the tarballs,
-#   staging (publish under next), staging tests (npx firescale@next, real repos),
+#   attach the sums to the GitHub release, staging (publish under next), staging tests (npx firescale@next, real repos),
 #   record latest, approval (environment production), promote (move latest),
 #   production smoke (npx firescale@latest), and rollback (move latest back,
 #   open an issue) when promotion or that smoke fails.
@@ -327,12 +327,93 @@ jobs:
       - name: Install smoke test (yarn)
         run: node scripts/smoke-npm.mjs --pm yarn --tarballs dist-npm
 
+  sums:
+    # ADR 0108: one SHA256SUMS of the eight tarballs that are published,
+    # attached to the GitHub release of the tag before anything is published.
+    # The run's artifacts expire, and a run can stop after publishing (a job
+    # GitHub never started, the v0.6.2 run): the Promote workflow then checks
+    # npm's bytes against this file. Staging needs this job, so no package goes
+    # out without its sums on the release.
+    if: (github.event_name == 'push' && github.ref_type == 'tag') || (github.event_name == 'workflow_dispatch' && inputs.rehearsal)
+    needs: [version, build, smoke]
+    name: release sums / attach to the GitHub release
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # The release's assets only. No other job writes to the repository.
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          # setup-node caches npm's store by itself when npm is the package manager. Off: a release restores nothing.
+          package-manager-cache: false
+
+      # Staging's marker that a publish began, if an earlier attempt left it
+      # (ADR 0102). Absent on a first attempt: this step then fails, and the
+      # job goes on.
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        continue-on-error: true
+        with:
+          name: publish-started
+          path: release-marker
+
+      # ADR 0102: a re-run of a release whose packages are already on npm
+      # would build or download them again; it is refused here, first. So the
+      # sums on the release are replaced only while nothing is published.
+      - name: A re-run is safe
+        shell: bash
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+        run: node scripts/release-rerun.mjs --version "$VERSION" --marker release-marker
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          path: artifacts
+          pattern: npm-*
+
+      - name: The tarballs match their sums
+        run: node scripts/release-sums.mjs check artifacts
+
+      - name: The sums of the eight published tarballs
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+        run: node scripts/release-sums.mjs release artifacts --version "$VERSION" --out release-sums/SHA256SUMS
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-sums
+          path: release-sums/SHA256SUMS
+          overwrite: true
+          if-no-files-found: error
+
+      # The release is the owner's (RELEASING.md, step 4): this job only adds
+      # the file, and reads it back.
+      - name: Attach the sums to the GitHub release
+        if: ${{ !inputs.rehearsal }}
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          if ! gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json tagName > /dev/null; then
+            echo "::error::No GitHub release for $TAG. Create it (title firescale plus the version, not a pre-release unless the version is one), then choose Re-run failed jobs: nothing is published yet."
+            exit 1
+          fi
+          gh release upload "$TAG" release-sums/SHA256SUMS --clobber --repo "$GITHUB_REPOSITORY"
+          mkdir -p "$RUNNER_TEMP/readback"
+          gh release download "$TAG" --pattern SHA256SUMS --dir "$RUNNER_TEMP/readback" --repo "$GITHUB_REPOSITORY"
+          cmp release-sums/SHA256SUMS "$RUNNER_TEMP/readback/SHA256SUMS"
+          echo "SHA256SUMS of the eight published tarballs is on the release $TAG."
+
   staging:
     # Step 5 of ADR 0092. Only for a pushed version tag: a run started by hand
     # stops after the smoke. Every package goes out under the dist-tag next,
     # a normal version too, so latest is never touched here.
     if: (github.event_name == 'push' && github.ref_type == 'tag') || (github.event_name == 'workflow_dispatch' && inputs.rehearsal)
-    needs: [version, build, smoke]
+    needs: [version, build, smoke, sums]
     name: staging / publish to npm under next
     # Trusted publishing works on GitHub-hosted runners only.
     runs-on: ubuntu-latest
@@ -782,6 +863,7 @@ jobs:
         audit,
         build,
         smoke,
+        sums,
         staging,
         staging-test,
         real-repos,

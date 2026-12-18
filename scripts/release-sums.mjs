@@ -8,15 +8,25 @@
 //                 downloaded artifacts: one folder per platform), and fails
 //                 unless each listed tarball is there with the same bytes and
 //                 every tarball is listed.
+//   release <dir> --version <v> --out <file>
+//                 checks <dir> as `check` does, then writes one SHA256SUMS of
+//                 the eight tarballs that are published (each platform's from
+//                 its own build, the sdk and firescale from linux-x64's), in
+//                 the same format. The Release workflow attaches it to the
+//                 GitHub release, so the bytes npm should hold are known after
+//                 the run's artifacts are gone (ADR 0108).
 //
 // Usage: node scripts/release-sums.mjs <write|check> <dir>
+//        node scripts/release-sums.mjs release <dir> --version <v> --out <file>
 import { createHash } from 'node:crypto';
-import { readdir, readFile, writeFile } from 'node:fs/promises';
+import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import process from 'node:process';
+import { ReleaseError, VERSION, plan, tarballs } from './release-registry.mjs';
 
 const SUMS = 'SHA256SUMS';
-const USAGE = 'Usage: node scripts/release-sums.mjs <write|check> <dir>';
+const USAGE =
+  'Usage: node scripts/release-sums.mjs <write|check> <dir>\n       node scripts/release-sums.mjs release <dir> --version <v> --out <file>';
 
 function fail(message) {
   process.stderr.write(`release-sums: ${message}\n`);
@@ -128,8 +138,34 @@ async function check(root) {
   process.stdout.write(`${matched} tarballs match ${SUMS} (${lists} folders)\n`);
 }
 
+/** The sums of the eight published tarballs of `version`, for the GitHub release (ADR 0108). */
+async function release(root, version, out) {
+  await check(root);
+  let steps;
+  try {
+    steps = plan(await tarballs(root), version);
+  } catch (error) {
+    if (error instanceof ReleaseError) fail(error.message);
+    throw error;
+  }
+  const lines = [];
+  for (const step of steps) lines.push(`${await sha256(step.file)}  ${path.basename(step.file)}`);
+  lines.sort((a, b) => (a.slice(66) < b.slice(66) ? -1 : 1));
+  await mkdir(path.dirname(out), { recursive: true });
+  await writeFile(out, `${lines.join('\n')}\n`);
+  process.stdout.write(
+    `${SUMS} for the GitHub release: the ${steps.length} published tarballs of ${version}, in ${out}\n`,
+  );
+}
+
 const [command, dir, ...rest] = process.argv.slice(2);
-if (!dir || rest.length > 0) fail(USAGE);
-if (command === 'write') await write(path.resolve(dir));
+if (!dir) fail(USAGE);
+if (command === 'release') {
+  const [versionFlag, version, outFlag, out, ...extra] = rest;
+  if (versionFlag !== '--version' || outFlag !== '--out' || !out || extra.length > 0) fail(USAGE);
+  if (!VERSION.test(version)) fail(`"${version}" is not a version such as 1.2.3. ${USAGE}`);
+  await release(path.resolve(dir), version, path.resolve(out));
+} else if (rest.length > 0) fail(USAGE);
+else if (command === 'write') await write(path.resolve(dir));
 else if (command === 'check') await check(path.resolve(dir));
 else fail(`unknown command "${command}". ${USAGE}`);
