@@ -12,6 +12,28 @@
 //            that each `latest` is still the recorded one (or already <v>);
 //            then moves `latest` to <v>, the platform packages first and
 //            firescale last, and reads each back.
+//   fetch    --version <v> --sums <file> --out <dir>
+//            For the Promote workflow (ADR 0109): downloads the eight
+//            tarballs of <v> from the registry, checks each against the
+//            integrity npm gives for it and against <file>, the SHA256SUMS the
+//            Release run attached to its GitHub release (ADR 0108), and lays
+//            them out in <dir> as the build's artifacts are (npm-<platform>,
+//            the sdk and firescale with linux-x64, a SHA256SUMS in each), so
+//            that `promote --dir <dir>` checks and moves them as in a release.
+//            Writes nothing unless all eight match.
+//   sums-asset --version <v> --release <file>
+//            Reads <file>, the GitHub release of v<v> as the REST API gives
+//            it, and prints the API url of its SHA256SUMS, after checking that
+//            the release is v<v>, not a draft, and that the one SHA256SUMS on
+//            it was uploaded by the Release workflow (github-actions[bot]).
+//   release-run --version <v> --run <file> --jobs <file>
+//            For the Promote workflow: <file> is the latest Release run of the
+//            tag v<v> (REST API), and <jobs> its jobs, one a line. Refuses
+//            unless that run has finished without success, its staging job
+//            published, its own promotion and rollback never ran, and every
+//            other job passed, was skipped, or was never started by GitHub
+//            (cancelled with runner_id 0, ADR 0110). Promote finishes only a
+//            run that could not finish, never one that failed.
 //   rollback --record <file>
 //            Moves `latest` back to the recorded version on every package
 //            whose `latest` is the candidate, firescale first, and reads each
@@ -26,13 +48,17 @@
 //
 // FSCALE_NPM_COMMAND replaces `npm` and the registry (the tests and the
 // rehearsal); the real npm is refused in a run that is not a tag push.
-import { readFile, writeFile } from 'node:fs/promises';
+import { Buffer } from 'node:buffer';
+import { createHash } from 'node:crypto';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import process from 'node:process';
 import { setTimeout as sleep } from 'node:timers/promises';
 import {
   PACKAGES,
+  PLATFORMS,
   ReleaseError,
+  SHARED_FROM,
   VERSION,
   assertRealNpmAllowed,
   atLeast,
@@ -42,8 +68,10 @@ import {
   isPrerelease,
   npm,
   plan,
+  registryUrl,
   runScript,
   tarballs,
+  versionDocument,
   waitMs,
 } from './release-registry.mjs';
 
@@ -51,6 +79,9 @@ const MIN_NPM = [11, 21, 0];
 const USAGE = [
   'Usage: node scripts/promote-npm.mjs record --version <v> --out <file>',
   '       node scripts/promote-npm.mjs promote --version <v> --record <file> --dir <artifacts>',
+  '       node scripts/promote-npm.mjs fetch --version <v> --sums <file> --out <dir>',
+  '       node scripts/promote-npm.mjs sums-asset --version <v> --release <file>',
+  '       node scripts/promote-npm.mjs release-run --version <v> --run <file> --jobs <file>',
   '       node scripts/promote-npm.mjs rollback --record <file>',
 ].join('\n');
 const READS = 10;
@@ -62,7 +93,19 @@ function parseArgs(argv) {
   for (let i = 0; i < rest.length; i += 2) {
     const key = rest[i] ?? '';
     const value = rest[i + 1];
-    if (!['--version', '--out', '--record', '--dir'].includes(key) || value === undefined) {
+    if (
+      ![
+        '--version',
+        '--out',
+        '--record',
+        '--dir',
+        '--sums',
+        '--release',
+        '--run',
+        '--jobs',
+      ].includes(key) ||
+      value === undefined
+    ) {
       throw new ReleaseError(`unknown argument "${key}".\n${USAGE}`);
     }
     options[key.slice(2)] = value;
@@ -70,6 +113,9 @@ function parseArgs(argv) {
   const need = {
     record: ['version', 'out'],
     promote: ['version', 'record', 'dir'],
+    fetch: ['version', 'sums', 'out'],
+    'sums-asset': ['version', 'release'],
+    'release-run': ['version', 'run', 'jobs'],
     rollback: ['record'],
   }[command ?? ''];
   if (!need) throw new ReleaseError(`unknown command "${command ?? ''}".\n${USAGE}`);
@@ -217,6 +263,250 @@ async function promote(options) {
   );
 }
 
+/** Each of the eight packages of `version`: its tarball's name and the artifact folder it goes in. */
+function expected(version) {
+  return [
+    ...PLATFORMS.map((platform) => ({
+      name: `@firescale/cli-${platform}`,
+      file: `firescale-cli-${platform}-${version}.tgz`,
+      folder: `npm-${platform}`,
+    })),
+    { name: '@firescale/sdk', file: `firescale-sdk-${version}.tgz`, folder: `npm-${SHARED_FROM}` },
+    { name: 'firescale', file: `firescale-${version}.tgz`, folder: `npm-${SHARED_FROM}` },
+  ];
+}
+
+/** The release's SHA256SUMS: exactly the eight tarballs of `version`, by file name. */
+async function readSums(file, version) {
+  let text;
+  try {
+    text = await readFile(file, 'utf8');
+  } catch {
+    throw new ReleaseError(
+      `cannot read the sums ${file}. Download SHA256SUMS from the GitHub release v${version} first.`,
+    );
+  }
+  const want = new Set(expected(version).map((e) => e.file));
+  const sums = new Map();
+  const problems = [];
+  for (const line of text.split(/\r?\n/)) {
+    if (line.trim() === '') continue;
+    const match = /^([0-9a-f]{64}) [ *](.+)$/.exec(line);
+    if (!match) problems.push(`a line that is not "<sha256>  <file>": ${line}`);
+    else if (!want.has(match[2])) problems.push(`lists ${match[2]}, which is not one of the eight`);
+    else if (sums.has(match[2])) problems.push(`lists ${match[2]} twice`);
+    else sums.set(match[2], match[1]);
+  }
+  for (const name of want) if (!sums.has(name)) problems.push(`lists no ${name}`);
+  if (problems.length > 0) {
+    throw new ReleaseError(
+      `the sums ${file} are not the eight tarballs of ${version}: ${problems.join('; ')}. Use the SHA256SUMS the Release run of v${version} attached to its GitHub release (ADR 0108).`,
+    );
+  }
+  return sums;
+}
+
+/** The bytes at `url`, three tries; a ReleaseError naming `what` after that. */
+async function download(url, what) {
+  let last = '';
+  for (let attempt = 1; attempt <= 3; attempt += 1) {
+    try {
+      const response = await globalThis.fetch(url, {
+        signal: globalThis.AbortSignal.timeout(120_000),
+      });
+      if (response.status === 200) return Buffer.from(await response.arrayBuffer());
+      last = `HTTP ${response.status}`;
+    } catch (error) {
+      last = error instanceof Error ? error.message : String(error);
+    }
+    if (attempt < 3) await sleep(waitMs(2000) * attempt);
+  }
+  throw new ReleaseError(
+    `could not download ${what} (${last}). Nothing was written. Run the job again.`,
+  );
+}
+
+async function fetchFromRegistry(options) {
+  refusePrerelease(options.version);
+  const version = options.version;
+  const sums = await readSums(options.sums, version);
+  const base = registryUrl();
+  if (base === undefined) {
+    throw new ReleaseError(
+      'fetch reads the registry itself, and the stand-in npm has no tarballs: set FSCALE_NPM_REGISTRY, or leave both unset for npm.',
+    );
+  }
+  const origin = new globalThis.URL(base).origin;
+  const problems = [];
+  const got = [];
+  for (const entry of expected(version)) {
+    const label = `${entry.name}@${version}`;
+    const document = await versionDocument(entry.name, version);
+    if (document === undefined) {
+      problems.push(`${label} is not on npm`);
+      continue;
+    }
+    const tarball = String(document.dist?.tarball ?? '');
+    let host = '';
+    try {
+      host = new globalThis.URL(tarball).origin;
+    } catch {
+      // Not a URL: refused below.
+    }
+    if (host !== origin) {
+      problems.push(`${label}: its tarball is not on the registry (${tarball || 'none'})`);
+      continue;
+    }
+    const bytes = await download(tarball, label);
+    const sri = `sha512-${createHash('sha512').update(bytes).digest('base64')}`;
+    if (sri !== document.dist?.integrity) {
+      problems.push(`${label}: the download does not match the integrity npm gives for it`);
+      continue;
+    }
+    if (createHash('sha256').update(bytes).digest('hex') !== sums.get(entry.file)) {
+      problems.push(`${label} on npm is not the bytes of the release's SHA256SUMS (${entry.file})`);
+      continue;
+    }
+    got.push({ ...entry, bytes });
+    process.stdout.write(`checked  ${label}: npm's bytes match the release's SHA256SUMS\n`);
+  }
+  if (problems.length > 0) {
+    throw new ReleaseError(
+      `${problems.join('\n  ')}\nDo not promote ${version}: what npm serves is not what its Release run built and recorded (ADR 0108, ADR 0109). Nothing was written and nothing moved.`,
+    );
+  }
+  const root = path.resolve(options.out);
+  const folders = new Map();
+  for (const entry of got) {
+    const dir = path.join(root, entry.folder);
+    await mkdir(dir, { recursive: true });
+    await writeFile(path.join(dir, entry.file), entry.bytes);
+    const lines = folders.get(dir) ?? [];
+    lines.push(`${sums.get(entry.file)}  ${entry.file}`);
+    folders.set(dir, lines);
+  }
+  for (const [dir, lines] of folders) {
+    await writeFile(
+      path.join(dir, 'SHA256SUMS'),
+      `${lines.sort((a, b) => (a.slice(66) < b.slice(66) ? -1 : 1)).join('\n')}\n`,
+    );
+  }
+  process.stdout.write(
+    `npm's bytes of all ${got.length} packages of ${version} match the release's SHA256SUMS; laid out in ${options.out}\n`,
+  );
+}
+
+/** The release's SHA256SUMS, uploaded by the Release workflow: its API url. */
+async function sumsAsset(options) {
+  const tag = `v${options.version}`;
+  let release;
+  try {
+    release = JSON.parse(await readFile(options.release, 'utf8'));
+  } catch {
+    throw new ReleaseError(
+      `cannot read the release ${options.release} as JSON. Pass the REST API's answer for releases/tags/${tag}.`,
+    );
+  }
+  if (release.tag_name !== tag) {
+    throw new ReleaseError(`the release is for ${release.tag_name ?? 'no tag'}, not ${tag}.`);
+  }
+  if (release.draft) {
+    throw new ReleaseError(
+      `the release ${tag} is a draft. Publish it first: its sums are the Release run's (ADR 0108).`,
+    );
+  }
+  const found = (release.assets ?? []).filter((asset) => asset.name === 'SHA256SUMS');
+  if (found.length === 0) {
+    throw new ReleaseError(
+      `the release ${tag} has no SHA256SUMS. Its Release run attaches one before it publishes (ADR 0108); a release made before that cannot be promoted by this workflow.`,
+    );
+  }
+  if (found.length > 1) {
+    throw new ReleaseError(
+      `the release ${tag} has ${found.length} assets named SHA256SUMS; it should have one.`,
+    );
+  }
+  const [asset] = found;
+  const uploader = asset.uploader?.login ?? 'nobody';
+  if (uploader !== 'github-actions[bot]') {
+    throw new ReleaseError(
+      `SHA256SUMS on the release ${tag} was uploaded by ${uploader}, not by the Release workflow (github-actions[bot]). Only the sums the Release run wrote are trusted (ADR 0109). Nothing was done.`,
+    );
+  }
+  if (asset.state !== 'uploaded') {
+    throw new ReleaseError(`SHA256SUMS on the release ${tag} is ${asset.state}, not uploaded.`);
+  }
+  process.stdout.write(`${asset.url}\n`);
+}
+
+const STAGING_JOB = 'staging / publish to npm under next';
+const OWN_PROMOTION = ['production / move latest', 'rollback / move latest back'];
+
+/** A job GitHub never started: cancelled, runner_id 0, no runner, no step (ADR 0110). */
+const neverStarted = (job) =>
+  job.conclusion === 'cancelled' &&
+  job.runner_id === 0 &&
+  !job.runner_name &&
+  (job.steps ?? []).length === 0;
+
+async function releaseRun(options) {
+  const tag = `v${options.version}`;
+  const stop = (why) => {
+    throw new ReleaseError(
+      `${why} Do not promote ${options.version} with this workflow: it finishes only a Release run that published under next and could not go on (ADR 0109). Fix the cause and ship a new version.`,
+    );
+  };
+  let run;
+  let jobs;
+  try {
+    run = JSON.parse(await readFile(options.run, 'utf8'));
+    jobs = (await readFile(options.jobs, 'utf8'))
+      .split(/\r?\n/)
+      .filter((line) => line.trim() !== '')
+      .map((line) => JSON.parse(line));
+  } catch (error) {
+    throw new ReleaseError(
+      `cannot read the Release run or its jobs (${error instanceof Error ? error.message : String(error)}). Nothing was done.`,
+    );
+  }
+  if (!run) stop(`There is no Release run of the tag ${tag}.`);
+  if (
+    run.head_branch !== tag ||
+    run.event !== 'push' ||
+    run.path !== '.github/workflows/release.yml'
+  ) {
+    stop(`The run ${run.html_url ?? run.id} is not a Release run of the tag ${tag}.`);
+  }
+  if (run.status !== 'completed')
+    stop(`The Release run of ${tag} is still ${run.status}: let it finish.`);
+  if (run.conclusion === 'success') {
+    stop(`The Release run of ${tag} succeeded: its own promotion ran.`);
+  }
+  const staging = jobs.find((job) => job.name === STAGING_JOB);
+  if (staging?.conclusion !== 'success') {
+    stop(
+      `In the Release run of ${tag} (${run.html_url}), its staging job did not publish (${staging?.conclusion ?? 'not in the run'}).`,
+    );
+  }
+  const problems = [];
+  const missing = [];
+  for (const job of jobs) {
+    if (OWN_PROMOTION.includes(job.name) && job.conclusion !== 'skipped') {
+      problems.push(`${job.name} ran (${job.conclusion})`);
+    } else if (neverStarted(job)) {
+      missing.push(job.name);
+    } else if (job.conclusion !== 'success' && job.conclusion !== 'skipped') {
+      problems.push(`${job.name} (${job.conclusion})`);
+    }
+  }
+  if (problems.length > 0) {
+    stop(`The Release run of ${tag} (${run.html_url}) did not just stop: ${problems.join(', ')}.`);
+  }
+  process.stdout.write(
+    `The Release run of ${tag} (${run.html_url}) published under next and could not finish: ${missing.length > 0 ? `GitHub never started ${missing.join(', ')}.` : 'no job failed, and none was left out by GitHub.'}\n`,
+  );
+}
+
 async function rollback(options) {
   const saved = await readRecord(options.record);
   checkNpm();
@@ -262,5 +552,8 @@ await runScript('promote-npm', async () => {
   const options = parseArgs(process.argv.slice(2));
   if (options.command === 'record') await record(options);
   else if (options.command === 'promote') await promote(options);
+  else if (options.command === 'fetch') await fetchFromRegistry(options);
+  else if (options.command === 'sums-asset') await sumsAsset(options);
+  else if (options.command === 'release-run') await releaseRun(options);
   else await rollback(options);
 });

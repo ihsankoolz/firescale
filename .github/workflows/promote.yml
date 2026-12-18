@@ -1,0 +1,338 @@
+# Moves `latest` to a version whose Release run published it under next but
+# could not finish (ADR 0109): a job GitHub never started, as in the v0.6.2
+# run. The release run keeps its own promotion; this is only for when that
+# run cannot get there, since a run past publishing is never re-run (ADR 0102).
+#
+# Nothing here is easier than in a release run (ADR 0092):
+#   check          the tag's Release run published and only stopped (no job
+#                  failed, its promotion never ran); the GitHub release's
+#                  SHA256SUMS, uploaded by the Release
+#                  run (ADR 0108); npm's eight tarballs downloaded and checked
+#                  against it and against npm's integrity; latest recorded
+#   staging test   the version as npm serves it, on three OSes
+#   production     waits for the owner's approval; the bytes checked again;
+#                  latest moved on the eight, firescale last, each read back
+#   production smoke, rollback and the issue: as in release.yml
+#
+# Started by hand from main only, with the version. Moving dist-tags uses npm
+# trusted publishing (OIDC): each package must name this file, promote.yml, as
+# a trusted publisher with "Allow npm dist-tag" (RELEASING.md).
+name: Promote
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'The version to move latest to, such as 0.6.3: published under next by a Release run that could not finish (ADR 0109)'
+        type: string
+        required: true
+
+# The Release workflow's group: a promotion and a release never move latest
+# at the same time, and neither is ever cancelled for the other.
+concurrency:
+  group: release
+  cancel-in-progress: false
+  queue: max
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    # A branch's own copy of this file is never run with the real npm
+    # (release-registry.mjs refuses it too).
+    if: github.ref == 'refs/heads/main'
+    name: check npm against the release's sums
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      # Actions are pinned to commit SHAs. The comment is the tag the SHA belongs to (ADR 0009).
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          # setup-node caches npm's store by itself when npm is the package manager. Off: nothing is restored.
+          package-manager-cache: false
+
+      # The input reaches the shell only through the environment.
+      - name: The version
+        id: version
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          if [[ ! "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::\"$VERSION\" is not a version such as 0.6.3. A pre-release never becomes latest."
+            exit 1
+          fi
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+
+      # The latest Release run of the tag, and its jobs: Promote finishes only
+      # a run that published under next and could not go on (GitHub never
+      # started a job), never one where a job failed or the promotion ran.
+      - name: The Release run published and could not finish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/actions/workflows/release.yml/runs?event=push&branch=v$VERSION&per_page=100" \
+            --jq '[.workflow_runs[] | select(.head_branch == "v" + env.VERSION)] | max_by(.run_number)' > "$RUNNER_TEMP/run.json"
+          run_id=$(jq -r '.id // empty' "$RUNNER_TEMP/run.json")
+          attempt=$(jq -r '.run_attempt // empty' "$RUNNER_TEMP/run.json")
+          : > "$RUNNER_TEMP/jobs.ndjson"
+          if [ -n "$run_id" ]; then
+            gh api --paginate "repos/$GITHUB_REPOSITORY/actions/runs/$run_id/attempts/$attempt/jobs?per_page=100" --jq '.jobs[]' > "$RUNNER_TEMP/jobs.ndjson"
+          fi
+          node scripts/promote-npm.mjs release-run --version "$VERSION" --run "$RUNNER_TEMP/run.json" --jobs "$RUNNER_TEMP/jobs.ndjson"
+
+      # The release's SHA256SUMS, only if the Release workflow uploaded it.
+      - name: The release's sums
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/releases/tags/v$VERSION" > "$RUNNER_TEMP/release.json"
+          asset=$(node scripts/promote-npm.mjs sums-asset --version "$VERSION" --release "$RUNNER_TEMP/release.json")
+          mkdir -p release-sums
+          gh api -H "Accept: application/octet-stream" "$asset" > release-sums/SHA256SUMS
+          cat release-sums/SHA256SUMS
+
+      # npm's eight tarballs, against npm's integrity and the release's sums.
+      - name: npm's bytes are the ones the Release run built
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: node scripts/promote-npm.mjs fetch --version "$VERSION" --sums release-sums/SHA256SUMS --out artifacts
+
+      - name: The tarballs match their sums
+        run: node scripts/release-sums.mjs check artifacts
+
+      # As the release run's record job: refuses a latest that is already the
+      # version, and a version lower than the latest of firescale.
+      - name: Record the latest of the eight packages
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          mkdir -p record
+          node scripts/promote-npm.mjs record --version "$VERSION" --out record/promotion-record.json
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-sums
+          path: release-sums/SHA256SUMS
+          overwrite: true
+          if-no-files-found: error
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: promotion-record
+          path: record/promotion-record.json
+          overwrite: true
+          if-no-files-found: error
+
+  staging-test:
+    # As the release run's staging test, before the approval: the version as
+    # npm serves it, installed the way a user would, on each OS.
+    needs: check
+    name: staging test / ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          # setup-node caches npm's store by itself when npm is the package manager. Off: nothing is restored.
+          package-manager-cache: false
+
+      # next still names the version: nothing newer was staged since.
+      - name: npx firescale@next --version is the version
+        shell: bash
+        env:
+          VERSION: ${{ needs.check.outputs.version }}
+        run: node scripts/verify-published.mjs "$VERSION" --tag next
+
+      - name: npx firescale@<version> init, check, verify and doctor
+        shell: bash
+        env:
+          VERSION: ${{ needs.check.outputs.version }}
+        run: node scripts/try-published.mjs "$VERSION" --expect "$VERSION"
+
+  promote:
+    # The environment production has a required reviewer, the owner: this job
+    # waits for the approval, as the release run's does.
+    needs: [check, staging-test]
+    name: production / move latest
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      # npm dist-tag through trusted publishing (OIDC): no npm token.
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          # setup-node caches npm's store by itself when npm is the package manager. Off: nothing is restored.
+          package-manager-cache: false
+          registry-url: https://registry.npmjs.org
+
+      # dist-tags through OIDC need npm 11.21.0 or later (ADR 0092). One exact version.
+      - name: Install npm 11.21.3
+        run: |
+          npm install -g npm@11.21.3
+          npm --version
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-sums
+          path: release-sums
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: promotion-record
+          path: record
+
+      # After the approval, npm's bytes once more, then the release run's own
+      # promotion: the registry against these tarballs, each latest still the
+      # recorded one, the moves, each read back.
+      - name: npm's bytes are still the ones the Release run built
+        env:
+          VERSION: ${{ needs.check.outputs.version }}
+        run: node scripts/promote-npm.mjs fetch --version "$VERSION" --sums release-sums/SHA256SUMS --out artifacts
+
+      - name: The tarballs match their sums
+        run: node scripts/release-sums.mjs check artifacts
+
+      - name: Move latest on the eight packages
+        env:
+          VERSION: ${{ needs.check.outputs.version }}
+        run: node scripts/promote-npm.mjs promote --version "$VERSION" --record record/promotion-record.json --dir artifacts
+
+  smoke-latest:
+    # As the release run: what npm now serves as latest, on each OS, with a new
+    # empty npm cache.
+    needs: [check, promote]
+    if: ${{ !cancelled() && needs.promote.result == 'success' }}
+    name: production smoke / ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          # setup-node caches npm's store by itself when npm is the package manager. Off: nothing is restored.
+          package-manager-cache: false
+
+      - name: npx firescale@latest --version is the version
+        shell: bash
+        env:
+          VERSION: ${{ needs.check.outputs.version }}
+        run: node scripts/verify-published.mjs "$VERSION" --tag latest
+
+      - name: npx firescale@latest init, check, verify and doctor
+        shell: bash
+        env:
+          VERSION: ${{ needs.check.outputs.version }}
+        run: node scripts/try-published.mjs latest --expect "$VERSION"
+
+  rollback:
+    # As the release run: when promotion or the production smoke failed or was
+    # cancelled, latest goes back to the record on all eight, without waiting
+    # for anyone.
+    needs: [check, promote, smoke-latest]
+    if: >-
+      always() && needs.promote.result != 'skipped'
+      && (needs.promote.result == 'failure' || needs.promote.result == 'cancelled'
+      || needs.smoke-latest.result == 'failure' || needs.smoke-latest.result == 'cancelled')
+    name: rollback / move latest back
+    runs-on: ubuntu-latest
+    environment: rollback
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      # npm dist-tag through trusted publishing (OIDC): no npm token.
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          # setup-node caches npm's store by itself when npm is the package manager. Off: nothing is restored.
+          package-manager-cache: false
+          registry-url: https://registry.npmjs.org
+
+      - name: Install npm 11.21.3
+        run: |
+          npm install -g npm@11.21.3
+          npm --version
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: promotion-record
+          path: record
+
+      - name: Move latest back on the eight packages
+        run: node scripts/promote-npm.mjs rollback --record record/promotion-record.json
+
+  issue:
+    # As the release run: an issue that says what failed and what the rollback did.
+    needs: [check, promote, smoke-latest, rollback]
+    if: always() && needs.rollback.result != 'skipped'
+    name: open an issue
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          # setup-node caches npm's store by itself when npm is the package manager. Off: nothing is restored.
+          package-manager-cache: false
+
+      - name: Open the issue
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.check.outputs.version }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          PROMOTE: ${{ needs.promote.result }}
+          SMOKE: ${{ needs.smoke-latest.result }}
+          ROLLBACK: ${{ needs.rollback.result }}
+        run: |
+          title=$(node scripts/release-issue.mjs --version "$VERSION" --run "$RUN_URL" \
+            --promote "$PROMOTE" --smoke "$SMOKE" --rollback "$ROLLBACK" --out "$RUNNER_TEMP/issue.md" --workflow Promote)
+          url=$(gh issue create --repo "$GITHUB_REPOSITORY" --title "$title" --body-file "$RUNNER_TEMP/issue.md")
+          echo "Opened $url"

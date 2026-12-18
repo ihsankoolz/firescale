@@ -150,14 +150,26 @@ export async function integrity(file) {
 
 const standIn = () => process.env.FSCALE_NPM_COMMAND || '';
 
-/** Throws unless the real npm may run here: anywhere but a GitHub Actions run that is not a tag push. */
+/**
+ * Throws unless the real npm may run here: anywhere but a GitHub Actions run
+ * that is neither a tag push nor the Promote workflow (ADR 0109) started by
+ * hand on main.
+ */
 export function assertRealNpmAllowed() {
   if (standIn()) return;
   const env = process.env;
   if (env.GITHUB_ACTIONS !== 'true') return;
   if (env.GITHUB_EVENT_NAME === 'push' && env.GITHUB_REF_TYPE === 'tag') return;
+  if (
+    env.GITHUB_EVENT_NAME === 'workflow_dispatch' &&
+    env.GITHUB_REPOSITORY &&
+    env.GITHUB_WORKFLOW_REF ===
+      `${env.GITHUB_REPOSITORY}/.github/workflows/promote.yml@refs/heads/main`
+  ) {
+    return;
+  }
   throw new ReleaseError(
-    `refusing to run the real npm in a run that is not a tag push (event ${env.GITHUB_EVENT_NAME || 'unknown'}, ref type ${env.GITHUB_REF_TYPE || 'unknown'}). Only a pushed tag v<version> publishes or moves a tag; a rehearsal sets FSCALE_NPM_COMMAND to scripts/fake-npm.mjs.`,
+    `refusing to run the real npm in a run that is not a tag push (event ${env.GITHUB_EVENT_NAME || 'unknown'}, ref type ${env.GITHUB_REF_TYPE || 'unknown'}). Only a pushed tag v<version> publishes or moves a tag, and the Promote workflow started on main moves one; a rehearsal sets FSCALE_NPM_COMMAND to scripts/fake-npm.mjs.`,
   );
 }
 
@@ -175,7 +187,8 @@ export function npm(args, options = {}) {
   return spawnSync('npm', quoted, { encoding: 'utf8', shell: windows, ...options });
 }
 
-function registryUrl() {
+/** The registry's URL, or undefined when the stand-in npm is the registry. */
+export function registryUrl() {
   const set = process.env.FSCALE_NPM_REGISTRY;
   if (set) return set.replace(/\/+$/, '');
   return standIn() ? undefined : 'https://registry.npmjs.org';
