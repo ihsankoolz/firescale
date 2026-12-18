@@ -4,7 +4,9 @@
 # run cannot get there, since a run past publishing is never re-run (ADR 0102).
 #
 # Nothing here is easier than in a release run (ADR 0092):
-#   check          the GitHub release's SHA256SUMS, uploaded by the Release
+#   check          the tag's Release run published and only stopped (no job
+#                  failed, its promotion never ran); the GitHub release's
+#                  SHA256SUMS, uploaded by the Release
 #                  run (ADR 0108); npm's eight tarballs downloaded and checked
 #                  against it and against npm's integrity; latest recorded
 #   staging test   the version as npm serves it, on three OSes
@@ -63,11 +65,29 @@ jobs:
         env:
           VERSION: ${{ inputs.version }}
         run: |
-          if ! printf '%s' "$VERSION" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$'; then
+          if [[ ! "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
             echo "::error::\"$VERSION\" is not a version such as 0.6.3. A pre-release never becomes latest."
             exit 1
           fi
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+
+      # The latest Release run of the tag, and its jobs: Promote finishes only
+      # a run that published under next and could not go on (GitHub never
+      # started a job), never one where a job failed or the promotion ran.
+      - name: The Release run published and could not finish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/actions/workflows/release.yml/runs?event=push&branch=v$VERSION&per_page=100" \
+            --jq '[.workflow_runs[] | select(.head_branch == "v" + env.VERSION)] | max_by(.run_number)' > "$RUNNER_TEMP/run.json"
+          run_id=$(jq -r '.id // empty' "$RUNNER_TEMP/run.json")
+          attempt=$(jq -r '.run_attempt // empty' "$RUNNER_TEMP/run.json")
+          : > "$RUNNER_TEMP/jobs.ndjson"
+          if [ -n "$run_id" ]; then
+            gh api --paginate "repos/$GITHUB_REPOSITORY/actions/runs/$run_id/attempts/$attempt/jobs?per_page=100" --jq '.jobs[]' > "$RUNNER_TEMP/jobs.ndjson"
+          fi
+          node scripts/promote-npm.mjs release-run --version "$VERSION" --run "$RUNNER_TEMP/run.json" --jobs "$RUNNER_TEMP/jobs.ndjson"
 
       # The release's SHA256SUMS, only if the Release workflow uploaded it.
       - name: The release's sums
@@ -103,12 +123,14 @@ jobs:
         with:
           name: release-sums
           path: release-sums/SHA256SUMS
+          overwrite: true
           if-no-files-found: error
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: promotion-record
           path: record/promotion-record.json
+          overwrite: true
           if-no-files-found: error
 
   staging-test:
@@ -311,6 +333,6 @@ jobs:
           ROLLBACK: ${{ needs.rollback.result }}
         run: |
           title=$(node scripts/release-issue.mjs --version "$VERSION" --run "$RUN_URL" \
-            --promote "$PROMOTE" --smoke "$SMOKE" --rollback "$ROLLBACK" --out "$RUNNER_TEMP/issue.md")
+            --promote "$PROMOTE" --smoke "$SMOKE" --rollback "$ROLLBACK" --out "$RUNNER_TEMP/issue.md" --workflow Promote)
           url=$(gh issue create --repo "$GITHUB_REPOSITORY" --title "$title" --body-file "$RUNNER_TEMP/issue.md")
           echo "Opened $url"

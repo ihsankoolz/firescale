@@ -337,6 +337,149 @@ describe('scripts/promote-npm.mjs sums-asset (ADR 0109)', () => {
   });
 });
 
+describe('scripts/promote-npm.mjs release-run: only a Release run that published and could not finish (fresh review)', () => {
+  const RUN = {
+    id: 50000754450,
+    event: 'push',
+    head_branch: 'v1.3.0',
+    path: '.github/workflows/release.yml',
+    status: 'completed',
+    conclusion: 'failure',
+    html_url: 'https://github.com/o/r/actions/runs/50000754450',
+  };
+  const job = (name: string, conclusion: string, runner: number | null = 7, steps = 3) => ({
+    name,
+    status: 'completed',
+    conclusion,
+    runner_id: runner,
+    runner_name: runner ? `GitHub Actions ${runner}` : '',
+    steps: Array.from({ length: steps }, (_, i) => ({ number: i + 1 })),
+  });
+  /** The v0.6.2 run: everything passed up to the real repos, one of which GitHub never started. */
+  const stopped = () => [
+    job('check version', 'success'),
+    job('staging / publish to npm under next', 'success'),
+    job('staging test / ubuntu-latest', 'success'),
+    job('real-repos / dotnet / serilog/serilog', 'success'),
+    job('real-repos / xcode / SwiftyJSON/SwiftyJSON', 'cancelled', 0, 0),
+    job('real-repos / build / ${{ matrix.os }}', 'skipped', null, 0),
+    job('record latest', 'skipped', null, 0),
+    job('production / move latest', 'skipped', null, 0),
+    job('rollback / move latest back', 'skipped', null, 0),
+    job('can this run be re-run', 'skipped', null, 0),
+  ];
+  const check = async (run: unknown, jobs: unknown[], version = '1.3.0') => {
+    const dir = await scratch();
+    await writeFile(path.join(dir, 'run.json'), JSON.stringify(run));
+    await writeFile(
+      path.join(dir, 'jobs.ndjson'),
+      `${jobs.map((j) => JSON.stringify(j)).join('\n')}\n`,
+    );
+    return node('promote-npm.mjs', [
+      'release-run',
+      '--version',
+      version,
+      '--run',
+      path.join(dir, 'run.json'),
+      '--jobs',
+      path.join(dir, 'jobs.ndjson'),
+    ]);
+  };
+
+  it('accepts a run whose staging published and whose only gaps are jobs GitHub never started', async () => {
+    const result = await check(RUN, stopped());
+    expect(result.stderr).toBe('');
+    expect(result.code).toBe(0);
+    expect(result.stdout).toContain(
+      'The Release run of v1.3.0 (https://github.com/o/r/actions/runs/50000754450) published under next and could not finish: GitHub never started real-repos / xcode / SwiftyJSON/SwiftyJSON.',
+    );
+  });
+
+  it('refuses a run with a failed job, naming it: a real repo, a staging test, a production smoke', async () => {
+    for (const name of [
+      'real-repos / go / gorilla/mux',
+      'staging test / windows-latest',
+      'production smoke / macos-latest',
+    ]) {
+      const jobs = [...stopped(), job(name, 'failure')];
+      const result = await check(RUN, jobs);
+      expect(result.code, name).toBe(1);
+      expect(result.stderr).toContain(`${name} (failure)`);
+      expect(result.stderr).toContain('Do not promote 1.3.0');
+    }
+  });
+
+  it('refuses a run whose own promotion or rollback ran, or whose staging did not publish', async () => {
+    for (const [name, conclusion] of [
+      ['production / move latest', 'success'],
+      ['production / move latest', 'failure'],
+      ['rollback / move latest back', 'success'],
+      ['staging / publish to npm under next', 'skipped'],
+    ] as const) {
+      const jobs = stopped().map((j) => (j.name === name ? job(name, conclusion) : j));
+      const result = await check(RUN, jobs);
+      expect(result.code, `${name} ${conclusion}`).toBe(1);
+    }
+    const noStaging = await check(
+      RUN,
+      stopped().filter((j) => j.name !== 'staging / publish to npm under next'),
+    );
+    expect(noStaging.code).toBe(1);
+    expect(noStaging.stderr).toContain('its staging job did not publish');
+  });
+
+  it('refuses a job cancelled while it ran, or with the whole run, and a run still going, passed or of another tag', async () => {
+    const ran = await check(RUN, [...stopped(), job('build / win32-x64', 'cancelled')]);
+    expect(ran.code).toBe(1);
+    expect(ran.stderr).toContain('build / win32-x64 (cancelled)');
+    const byHand = await check(RUN, [...stopped(), job('record latest x', 'cancelled', null, 0)]);
+    expect(byHand.code).toBe(1);
+    const going = await check({ ...RUN, status: 'in_progress', conclusion: null }, stopped());
+    expect(going.code).toBe(1);
+    expect(going.stderr).toContain('is still in_progress');
+    const passed = await check({ ...RUN, conclusion: 'success' }, stopped());
+    expect(passed.code).toBe(1);
+    expect(passed.stderr).toContain('succeeded: its own promotion ran');
+    const other = await check(RUN, stopped(), '1.3.1');
+    expect(other.code).toBe(1);
+    expect(other.stderr).toContain('not a Release run of the tag v1.3.1');
+    const none = await check(null, stopped());
+    expect(none.code).toBe(1);
+    expect(none.stderr).toContain('no Release run of the tag v1.3.0');
+  });
+});
+
+describe('scripts/release-issue.mjs --workflow (fresh review)', () => {
+  it("names the Promote workflow when it was Promote's rollback", async () => {
+    const out = path.join(await scratch(), 'issue.md');
+    const args = [
+      '--version',
+      '1.3.0',
+      '--run',
+      'https://github.com/o/r/actions/runs/3',
+      '--promote',
+      'success',
+      '--smoke',
+      'failure',
+      '--rollback',
+      'success',
+      '--out',
+      out,
+    ];
+    const result = await node('release-issue.mjs', [...args, '--workflow', 'Promote']);
+    expect(result.code).toBe(0);
+    expect(await readFile(out, 'utf8')).toContain(
+      'The Promote workflow for **1.3.0** moved `latest` back',
+    );
+    // The Release workflow's issue is unchanged.
+    await node('release-issue.mjs', args);
+    expect(await readFile(out, 'utf8')).toContain(
+      'The Release workflow for **1.3.0** moved `latest` back',
+    );
+    expect((await node('release-issue.mjs', [...args, '--workflow', 'Other'])).code).toBe(1);
+  });
+});
+
 describe('the real npm in the Promote workflow (ADR 0109)', () => {
   type Registry = { assertRealNpmAllowed: () => void };
   const load = async () => (await import(path.join(SCRIPTS, 'release-registry.mjs'))) as Registry;
@@ -412,12 +555,22 @@ describe('.github/workflows/promote.yml (ADR 0109)', () => {
     const text = await read();
     expect(text).toMatch(/\non:\n {2}workflow_dispatch:\n {4}inputs:\n {6}version:\n(?: {8}.+\n)+/);
     expect(text).toContain('required: true');
-    expect(text).not.toMatch(/\n {2}push:|pull_request|workflow_run|schedule/);
+    const triggers = text.slice(text.indexOf('\non:\n'), text.indexOf('\nconcurrency:\n'));
+    expect(triggers).not.toMatch(
+      /\n {2}(push|pull_request|pull_request_target|workflow_run|schedule):/,
+    );
     // One group with the Release workflow: a release and a promotion never move latest together.
     expect(text).toMatch(
       /\nconcurrency:\n {2}group: release\n {2}cancel-in-progress: false\n {2}queue: max\n/,
     );
     expect(job(text, 'check')).toContain("if: github.ref == 'refs/heads/main'");
+    // One line, the whole of it (fresh review: grep matched any line of the input).
+    expect(job(text, 'check')).toContain(
+      'if [[ ! "$VERSION" =~ ^[0-9]+\\.[0-9]+\\.[0-9]+$ ]]; then',
+    );
+    expect(text).not.toContain('grep -Eq');
+    // A re-run of the check replaces its artifacts.
+    expect(job(text, 'check').match(/overwrite: true/g)).toHaveLength(2);
     // The version reaches a shell only through the environment.
     expect(text).not.toMatch(/run:[^\n]*\$\{\{ (inputs|github\.event\.inputs)\.version/);
     expect(text).toMatch(/\npermissions:\n {2}contents: read\n/);
@@ -430,6 +583,8 @@ describe('.github/workflows/promote.yml (ADR 0109)', () => {
     expect(check).not.toContain('id-token');
     expect(check).not.toContain('environment:');
     inOrder(check, [
+      'gh api "repos/$GITHUB_REPOSITORY/actions/workflows/release.yml/runs?event=push&branch=v$VERSION&per_page=100"',
+      'node scripts/promote-npm.mjs release-run --version "$VERSION" --run "$RUNNER_TEMP/run.json" --jobs "$RUNNER_TEMP/jobs.ndjson"',
       'gh api "repos/$GITHUB_REPOSITORY/releases/tags/v$VERSION"',
       'node scripts/promote-npm.mjs sums-asset --version "$VERSION" --release',
       '-H "Accept: application/octet-stream"',
@@ -500,6 +655,7 @@ describe('.github/workflows/promote.yml (ADR 0109)', () => {
     expect(issue).toContain("if: always() && needs.rollback.result != 'skipped'");
     expect(issue).toMatch(/permissions:\n {6}contents: read\n {6}issues: write\n/);
     expect(issue).toContain('node scripts/release-issue.mjs --version "$VERSION"');
+    expect(issue).toContain('--workflow Promote');
   });
 
   it('uses the real npm, never the stand-in, pins every action and restores no cache', async () => {
@@ -521,7 +677,9 @@ describe('.github/workflows/promote.yml (ADR 0109)', () => {
   it('RELEASING.md says when to use it, and the trusted publishers it needs', async () => {
     const releasing = await readFile(path.join(REPO, 'RELEASING.md'), 'utf8');
     expect(releasing).toContain('## When a release run cannot finish: Promote');
-    expect(releasing).toContain('| Workflow filename    | `promote.yml` |');
+    expect(releasing).toMatch(/\| Workflow filename +\| `promote\.yml` +\| `promote\.yml` +\|/);
     expect(releasing).toContain('**Allow npm dist-tag**, and not **`npm publish`**');
+    // Two entries, each bound to an environment that only main and v* tags may use (fresh review).
+    expect(releasing).toMatch(/\| Environment name +\| `production` +\| `rollback` +\|/);
   });
 });

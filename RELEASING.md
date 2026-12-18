@@ -190,29 +190,30 @@ Do not publish by hand to finish a release that the workflow started, unless the
 The **Promote** workflow (`.github/workflows/promote.yml`, ADR 0109) does the release run's promotion for a version that run published but could not move to `latest`. Its checks are the release's own: the same byte check, the same approval, the same production smoke and rollback. The release run keeps its own promotion. Use Promote only when all of these hold:
 
 - the run's staging job published all eight under `next`, and its read-back passed;
-- every job of the run that ran passed, and what is missing never ran (a job GitHub never started: **Release advice** names it, ADR 0110), or the run stopped for a reason outside firescale;
+- every job of the run that ran passed, and what is missing never ran (a job GitHub never started: **Release advice** names it, ADR 0110). Promote checks this itself, and refuses otherwise;
 - the run cannot be re-run (it is past publishing, ADR 0102).
 
 If a staging test or a real repo **failed**, do not promote: fix it and ship a new version. Promote does not run the real repos again: read the run's results first.
 
-### Once: a second trusted publisher on each package
+### Once: two more trusted publishers on each package
 
-npm accepts a dist-tag move from a workflow only when the package names that workflow file as a trusted publisher. A package can have up to 10. For **each of the eight packages**, add one more, as in "Once: set up the trusted publishers" above, with these fields:
+npm accepts a dist-tag move from a workflow only when the package names that workflow file as a trusted publisher. A package can have up to 10. For **each of the eight packages**, add two more, as in "Once: set up the trusted publishers" above. Promote moves `latest` in the environment `production` and moves it back in `rollback`, so there is one entry for each:
 
-| Field                | Value         |
-| -------------------- | ------------- |
-| Organization or user | `ihsankoolz`  |
-| Repository           | `firescale`   |
-| Workflow filename    | `promote.yml` |
-| Environment name     | leave empty   |
+| Field                | First entry   | Second entry  |
+| -------------------- | ------------- | ------------- |
+| Organization or user | `ihsankoolz`  | `ihsankoolz`  |
+| Repository           | `firescale`   | `firescale`   |
+| Workflow filename    | `promote.yml` | `promote.yml` |
+| Environment name     | `production`  | `rollback`    |
 
-Under **Allowed actions**, tick **Allow npm dist-tag**, and not **`npm publish`**: Promote never publishes. npm says a new trusted publisher must be used within 2 days or it expires. So add the eight shortly before you need Promote, and if it fails with `ENEEDAUTH`, delete the entry and add it again.
+Under **Allowed actions**, tick **Allow npm dist-tag**, and not **`npm publish`**: Promote never publishes. Why the environments: npm checks only the workflow's file name, so without them a changed copy of `promote.yml` on a branch could move a tag. With the environment named, its token is accepted only from a job in `production` or `rollback`, and both environments let only `main` and `v*` tags deploy (Settings, Environments; `production` also needs your approval). Keep that policy on both. npm says a new trusted publisher must be used within 2 days or it expires. So add the eight shortly before you need Promote, and if it fails with `ENEEDAUTH`, delete the entry and add it again.
 
 ### Run it
 
 1. Actions tab, **Promote**, **Run workflow**, branch `main`, with the version (such as `0.6.3`). From any other branch it does nothing.
 2. **check npm against the release's sums:**
-   - reads the GitHub release `v<version>` and its `SHA256SUMS`, which only the Release workflow's own upload is trusted for (`github-actions[bot]`, ADR 0108);
+   - reads the latest Release run of the tag `v<version>`, and refuses unless its staging job published, its own promotion and rollback never ran, and every other job passed, was skipped, or was never started by GitHub (ADR 0110). A run where a job failed is never promoted this way;
+   - reads the GitHub release `v<version>` and its `SHA256SUMS`, refused unless a workflow's token uploaded it (`github-actions[bot]`, as the Release run's `release sums` job does, ADR 0108), not a person;
    - downloads the eight tarballs from npm, and checks each against npm's integrity and against those sums;
    - records the current `latest` of all eight.
 

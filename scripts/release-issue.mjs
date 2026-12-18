@@ -3,20 +3,21 @@
 // (ADR 0092, step 10). Prints the title on stdout and writes the body to --out.
 //
 // Usage: node scripts/release-issue.mjs --version <v> --run <url> --promote <result>
-//          --smoke <result> --rollback <result> --out <file> [--rehearsal]
+//          --smoke <result> --rollback <result> --out <file> [--rehearsal] [--workflow Release|Promote]
+//   --workflow: the workflow whose rollback it was (ADR 0109); Release by default.
 //   <result> is a GitHub job result: success, failure, cancelled or skipped.
 import { writeFileSync } from 'node:fs';
 import process from 'node:process';
 
 const USAGE =
-  'Usage: node scripts/release-issue.mjs --version <v> --run <url> --promote <result> --smoke <result> --rollback <result> --out <file> [--rehearsal]';
+  'Usage: node scripts/release-issue.mjs --version <v> --run <url> --promote <result> --smoke <result> --rollback <result> --out <file> [--rehearsal] [--workflow Release|Promote]';
 
 function fail(message) {
   process.stderr.write(`release-issue: ${message}\n`);
   process.exit(1);
 }
 
-const options = { rehearsal: false };
+const options = { rehearsal: false, workflow: 'Release' };
 const argv = process.argv.slice(2);
 for (let i = 0; i < argv.length; i += 1) {
   const key = argv[i] ?? '';
@@ -24,7 +25,11 @@ for (let i = 0; i < argv.length; i += 1) {
     options.rehearsal = true;
     continue;
   }
-  if (!['--version', '--run', '--promote', '--smoke', '--rollback', '--out'].includes(key))
+  if (
+    !['--version', '--run', '--promote', '--smoke', '--rollback', '--out', '--workflow'].includes(
+      key,
+    )
+  )
     fail(USAGE);
   const value = argv[i + 1];
   if (value === undefined) fail(USAGE);
@@ -34,6 +39,8 @@ for (let i = 0; i < argv.length; i += 1) {
 for (const key of ['version', 'run', 'promote', 'smoke', 'rollback', 'out']) {
   if (!options[key]) fail(USAGE);
 }
+if (!['Release', 'Promote'].includes(options.workflow))
+  fail(`--workflow is Release or Promote. ${USAGE}`);
 
 const v = options.version;
 const what =
@@ -54,7 +61,7 @@ if (options.rehearsal) {
   );
 }
 lines.push(
-  `The Release workflow for **${v}** moved \`latest\` back after ${what}: ${options.run}`,
+  `The ${options.workflow} workflow for **${v}** moved \`latest\` back after ${what}: ${options.run}`,
   '',
   `- Promotion: ${options.promote}`,
   `- Production smoke (\`npx firescale@latest\` on Linux, macOS and Windows): ${options.smoke}`,

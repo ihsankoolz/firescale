@@ -26,6 +26,14 @@
 //            it, and prints the API url of its SHA256SUMS, after checking that
 //            the release is v<v>, not a draft, and that the one SHA256SUMS on
 //            it was uploaded by the Release workflow (github-actions[bot]).
+//   release-run --version <v> --run <file> --jobs <file>
+//            For the Promote workflow: <file> is the latest Release run of the
+//            tag v<v> (REST API), and <jobs> its jobs, one a line. Refuses
+//            unless that run has finished without success, its staging job
+//            published, its own promotion and rollback never ran, and every
+//            other job passed, was skipped, or was never started by GitHub
+//            (cancelled with runner_id 0, ADR 0110). Promote finishes only a
+//            run that could not finish, never one that failed.
 //   rollback --record <file>
 //            Moves `latest` back to the recorded version on every package
 //            whose `latest` is the candidate, firescale first, and reads each
@@ -73,6 +81,7 @@ const USAGE = [
   '       node scripts/promote-npm.mjs promote --version <v> --record <file> --dir <artifacts>',
   '       node scripts/promote-npm.mjs fetch --version <v> --sums <file> --out <dir>',
   '       node scripts/promote-npm.mjs sums-asset --version <v> --release <file>',
+  '       node scripts/promote-npm.mjs release-run --version <v> --run <file> --jobs <file>',
   '       node scripts/promote-npm.mjs rollback --record <file>',
 ].join('\n');
 const READS = 10;
@@ -85,7 +94,16 @@ function parseArgs(argv) {
     const key = rest[i] ?? '';
     const value = rest[i + 1];
     if (
-      !['--version', '--out', '--record', '--dir', '--sums', '--release'].includes(key) ||
+      ![
+        '--version',
+        '--out',
+        '--record',
+        '--dir',
+        '--sums',
+        '--release',
+        '--run',
+        '--jobs',
+      ].includes(key) ||
       value === undefined
     ) {
       throw new ReleaseError(`unknown argument "${key}".\n${USAGE}`);
@@ -97,6 +115,7 @@ function parseArgs(argv) {
     promote: ['version', 'record', 'dir'],
     fetch: ['version', 'sums', 'out'],
     'sums-asset': ['version', 'release'],
+    'release-run': ['version', 'run', 'jobs'],
     rollback: ['record'],
   }[command ?? ''];
   if (!need) throw new ReleaseError(`unknown command "${command ?? ''}".\n${USAGE}`);
@@ -420,6 +439,74 @@ async function sumsAsset(options) {
   process.stdout.write(`${asset.url}\n`);
 }
 
+const STAGING_JOB = 'staging / publish to npm under next';
+const OWN_PROMOTION = ['production / move latest', 'rollback / move latest back'];
+
+/** A job GitHub never started: cancelled, runner_id 0, no runner, no step (ADR 0110). */
+const neverStarted = (job) =>
+  job.conclusion === 'cancelled' &&
+  job.runner_id === 0 &&
+  !job.runner_name &&
+  (job.steps ?? []).length === 0;
+
+async function releaseRun(options) {
+  const tag = `v${options.version}`;
+  const stop = (why) => {
+    throw new ReleaseError(
+      `${why} Do not promote ${options.version} with this workflow: it finishes only a Release run that published under next and could not go on (ADR 0109). Fix the cause and ship a new version.`,
+    );
+  };
+  let run;
+  let jobs;
+  try {
+    run = JSON.parse(await readFile(options.run, 'utf8'));
+    jobs = (await readFile(options.jobs, 'utf8'))
+      .split(/\r?\n/)
+      .filter((line) => line.trim() !== '')
+      .map((line) => JSON.parse(line));
+  } catch (error) {
+    throw new ReleaseError(
+      `cannot read the Release run or its jobs (${error instanceof Error ? error.message : String(error)}). Nothing was done.`,
+    );
+  }
+  if (!run) stop(`There is no Release run of the tag ${tag}.`);
+  if (
+    run.head_branch !== tag ||
+    run.event !== 'push' ||
+    run.path !== '.github/workflows/release.yml'
+  ) {
+    stop(`The run ${run.html_url ?? run.id} is not a Release run of the tag ${tag}.`);
+  }
+  if (run.status !== 'completed')
+    stop(`The Release run of ${tag} is still ${run.status}: let it finish.`);
+  if (run.conclusion === 'success') {
+    stop(`The Release run of ${tag} succeeded: its own promotion ran.`);
+  }
+  const staging = jobs.find((job) => job.name === STAGING_JOB);
+  if (staging?.conclusion !== 'success') {
+    stop(
+      `In the Release run of ${tag} (${run.html_url}), its staging job did not publish (${staging?.conclusion ?? 'not in the run'}).`,
+    );
+  }
+  const problems = [];
+  const missing = [];
+  for (const job of jobs) {
+    if (OWN_PROMOTION.includes(job.name) && job.conclusion !== 'skipped') {
+      problems.push(`${job.name} ran (${job.conclusion})`);
+    } else if (neverStarted(job)) {
+      missing.push(job.name);
+    } else if (job.conclusion !== 'success' && job.conclusion !== 'skipped') {
+      problems.push(`${job.name} (${job.conclusion})`);
+    }
+  }
+  if (problems.length > 0) {
+    stop(`The Release run of ${tag} (${run.html_url}) did not just stop: ${problems.join(', ')}.`);
+  }
+  process.stdout.write(
+    `The Release run of ${tag} (${run.html_url}) published under next and could not finish: ${missing.length > 0 ? `GitHub never started ${missing.join(', ')}.` : 'no job failed, and none was left out by GitHub.'}\n`,
+  );
+}
+
 async function rollback(options) {
   const saved = await readRecord(options.record);
   checkNpm();
@@ -467,5 +554,6 @@ await runScript('promote-npm', async () => {
   else if (options.command === 'promote') await promote(options);
   else if (options.command === 'fetch') await fetchFromRegistry(options);
   else if (options.command === 'sums-asset') await sumsAsset(options);
+  else if (options.command === 'release-run') await releaseRun(options);
   else await rollback(options);
 });
