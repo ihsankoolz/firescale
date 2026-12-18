@@ -13,6 +13,16 @@ The owner's prompt of 2026-12-18: after the hand promotion of 0.6.2, on `main`, 
 - **Changed tests:** two existing tests pin the workflow's shape: the job list of `restores no cache in any job`, and staging's `needs`. Each was extended by the new job and nothing else (ADR 0108, "Changed tests").
 - **From the fresh review:** nothing blocking. Taken: `persist-credentials: false` on the job's checkout; `RELEASING.md` step 4 shows `gh release create`, and a deleted tag means a deleted release; the error wording. Logged: anyone with write access can replace the file (so `Promote` also checks the uploader, ADR 0109); staging does not compare its planned files with the `release-sums` artifact.
 
+**Pull request 2: the re-run advice from outside the run, naming jobs GitHub never started (ADR 0110)**
+
+- In the rc.3 and v0.6.2 runs, GitHub cancelled a job it never gave a runner and skipped every later job, the advice too, `always()` or not (ADR 0105). A new workflow, `Release advice`, starts on `workflow_run` when a Release run of a tag completes without success. It lists that attempt's jobs, reads that run's marker and npm, and gives the same advice (`release-rerun.mjs --advice --tag-push --jobs`). It names each job that was cancelled with no runner and no steps, as an error annotation and in its summary. Read-only (`actions: read`). The run's own advice job stays.
+- **Failing tests first:** five, in `release.test.ts`, then three from the review, each seen failing. No existing test changed.
+- **From the fresh review, fixed, each test first:**
+  - **Blocking:** a run cancelled by hand leaves its waiting jobs `cancelled` with `runner_id: null`, and they would have been named. The check is now `runner_id === 0`.
+  - A failed download of the marker no longer reads as no marker (`--marker-listed`, from the run's artifact list; unreadable means **No answer**, never "Safe").
+  - The job list is moved into place only when every page came, and the advice runs when it could not be read.
+  - Names in annotations are encoded, and the wording is softer.
+
 ## 0.6.2 — the run of 2026-12-17
 
 0.6.1 is tagged (`v0.6.1` on `c101b3b`, title `firescale 0.6.1`). The owner's decisions on 0.6.1, all for 0.6.2: raise `rust-version` to 1.88 and drop the `globset` and `ignore` pins; approve the tamper guard's findings on #149 and #155, recorded as for #141; close #146 (a flaky test that fails twice blocks: "run once more" is the settled rule, and a test that fails 1 time in 3 fails twice in a row about 1 run in 9, as seen; the real bug was the misleading message, fixed in #149); make two matcher gaps findings (a Stop hook of plain `fscale verify`, which cannot block, and `npx --yes fscale`, which may download an unrelated npm package); fix the flaky test in firescale's own suite. One pull request each, then the version; tag `v0.6.2` if nothing needs the owner's decision.

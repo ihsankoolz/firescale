@@ -1,7 +1,7 @@
 // Whether a release run may start again (ADR 0102).
 //
 //   node scripts/release-rerun.mjs --version <version> [--marker <dir>] [--any-attempt]
-//   node scripts/release-rerun.mjs --version <version> [--marker <dir>] --advice
+//   node scripts/release-rerun.mjs --version <version> [--marker <dir>] --advice [--tag-push] [--jobs <file>] [--marker-listed <n|unknown>]
 //
 // --marker names the folder the artifact publish-started was downloaded to,
 // if it was: staging uploads it before its first npm publish, so it says a
@@ -21,7 +21,14 @@
 // (promotion) go on, since the packages on npm are its own (#159).
 //
 // --advice never fails: it says, for a run that failed, whether a re-run is
-// safe, and writes it to the job summary too.
+// safe, and writes it to the job summary too. The workflow Release advice
+// (ADR 0110) gives it from outside the run, after the run has finished: its
+// own event is workflow_run, so --tag-push says that the run it advises on
+// was a tag push, and --jobs names a file of that run's jobs (one JSON object
+// a line, from the REST API), so that each job GitHub never started (no
+// runner picked it up before it was cancelled) is named. --marker-listed is
+// how many publish-started artifacts the run's list has (or "unknown"), so a
+// marker whose download failed never reads as no marker.
 //
 // Only a tag push publishes; any other run (a rehearsal, a run by hand) is
 // let through with a note.
@@ -32,8 +39,10 @@ import process from 'node:process';
 import { parseArgs } from 'node:util';
 import { PACKAGES, ReleaseError, VERSION, isPublished, runScript } from './release-registry.mjs';
 
+let toldTagPush = false;
 const isTagPush = () =>
-  process.env.GITHUB_EVENT_NAME === 'push' && process.env.GITHUB_REF_TYPE === 'tag';
+  toldTagPush ||
+  (process.env.GITHUB_EVENT_NAME === 'push' && process.env.GITHUB_REF_TYPE === 'tag');
 
 function attempt() {
   const set = Number.parseInt(process.env.GITHUB_RUN_ATTEMPT ?? '1', 10);
@@ -111,7 +120,71 @@ async function gate(version, { marker, anyAttempt }) {
   );
 }
 
-async function advice(version, { marker }) {
+/**
+ * The jobs GitHub never started: cancelled, runner_id 0, no runner name and
+ * no step (the v0.6.2 run: "The job was not acquired by Runner of type hosted
+ * even after multiple attempts"). A skipped job, and a job still waiting when
+ * the whole run was cancelled, have runner_id null; a job cancelled while it
+ * ran had a runner. Undefined when the file cannot be read.
+ */
+function neverStarted(file) {
+  let text;
+  try {
+    text = readFileSync(file, 'utf8');
+  } catch {
+    return undefined;
+  }
+  const names = [];
+  for (const line of text.split(/\r?\n/)) {
+    if (line.trim() === '') continue;
+    let job;
+    try {
+      job = JSON.parse(line);
+    } catch {
+      return undefined;
+    }
+    // runner_id 0, not null: a job still waiting when the whole run was
+    // cancelled has null (run 45986144913), and was not refused a runner.
+    if (
+      job.conclusion === 'cancelled' &&
+      job.runner_id === 0 &&
+      !job.runner_name &&
+      (job.steps ?? []).length === 0
+    ) {
+      names.push(String(job.name));
+    }
+  }
+  return names;
+}
+
+async function reportJobs(file) {
+  const names = neverStarted(file);
+  if (names === undefined) {
+    const text = `Could not read the list of jobs (${file}), so jobs GitHub never started are not named here: look at the run.`;
+    process.stdout.write(`${text}\n`);
+    await summary(text);
+    return;
+  }
+  if (names.length === 0) {
+    const text = 'Every job of this run that should have run had a runner.';
+    process.stdout.write(`${text}\n`);
+    await summary(text);
+    return;
+  }
+  // What GitHub reads as the end of an annotation's message, encoded.
+  const escaped = (text) => text.replace(/%/g, '%25').replace(/\r/g, '%0D').replace(/\n/g, '%0A');
+  for (const name of names) {
+    process.stdout.write(
+      `::error title=No runner::GitHub never started the job ${escaped(name)}: it was cancelled before any runner picked it up.\n`,
+    );
+  }
+  const text = `GitHub never started ${names.length} job${names.length === 1 ? '' : 's'} of this run (no runner picked ${names.length === 1 ? 'it' : 'them'} up): ${names.join(', ')}. In the rc.3 and v0.6.2 runs GitHub then skipped every later job, the run's own advice too (ADR 0110).`;
+  process.stdout.write(`${text}\n`);
+  await summary(`${text}\n\n${names.map((name) => `- ${name}`).join('\n')}\n`);
+}
+
+async function advice(version, { marker, jobs, listed }) {
+  if (jobs !== undefined) await reportJobs(jobs);
   if (!isTagPush()) {
     const text = 'Not a tag push: nothing was published, so this run is safe to re-run.';
     process.stdout.write(`${text}\n`);
@@ -127,11 +200,20 @@ async function advice(version, { marker }) {
     await summary(text);
     return;
   }
-  const text = publishStarted(marker)
-    ? `**Not safe to re-run.** Staging began to publish ${version} (the run's marker publish-started is there), so packages may be on npm though npm does not show ${found.length === 0 ? 'any' : `all of them; it shows ${found.join(', ')}`} yet. ${SHIP_NEW}`
-    : found.length === 0
-      ? `**Safe to re-run.** None of the ${PACKAGES.length} packages of ${version} is on npm: "Re-run failed jobs" builds and publishes it from the start.`
-      : `**Not safe to re-run.** ${found.length} of the ${PACKAGES.length} packages of ${version} are on npm (${found.join(', ')}). A re-run would build them again with other bytes, and it refuses at its first job. ${SHIP_NEW}`;
+  // --marker-listed: how many publish-started artifacts the run's list has,
+  // read apart from the download, which may fail on its own (ADR 0110).
+  if (listed === 'unknown' && !publishStarted(marker)) {
+    const text = `**No answer.** Could not read whether staging began to publish ${version} (the run's artifacts could not be listed), and npm shows ${found.length === 0 ? 'none of its packages' : found.join(', ')}. Do not re-run until you have checked by hand (RELEASING.md, "When the run gives no answer").`;
+    process.stdout.write(`${text}\n`);
+    await summary(text);
+    return;
+  }
+  const text =
+    publishStarted(marker) || (listed !== undefined && listed !== 'unknown' && Number(listed) > 0)
+      ? `**Not safe to re-run.** Staging began to publish ${version} (the run's marker publish-started is there), so packages may be on npm though npm does not show ${found.length === 0 ? 'any' : `all of them; it shows ${found.join(', ')}`} yet. ${SHIP_NEW}`
+      : found.length === 0
+        ? `**Safe to re-run.** None of the ${PACKAGES.length} packages of ${version} is on npm: "Re-run failed jobs" builds and publishes it from the start.`
+        : `**Not safe to re-run.** ${found.length} of the ${PACKAGES.length} packages of ${version} are on npm (${found.join(', ')}). A re-run would build them again with other bytes, and it refuses at its first job. ${SHIP_NEW}`;
   process.stdout.write(`${text}\n`);
   await summary(text);
 }
@@ -143,9 +225,25 @@ async function main() {
       advice: { type: 'boolean', default: false },
       marker: { type: 'string' },
       'any-attempt': { type: 'boolean', default: false },
+      'tag-push': { type: 'boolean', default: false },
+      jobs: { type: 'string' },
+      'marker-listed': { type: 'string' },
     },
     strict: true,
   });
+  if (
+    !values.advice &&
+    (values['tag-push'] || values.jobs !== undefined || values['marker-listed'] !== undefined)
+  ) {
+    throw new ReleaseError(
+      '--tag-push, --jobs and --marker-listed go with --advice: they describe a finished run. The gate goes by its own run.',
+    );
+  }
+  const listed = values['marker-listed'];
+  if (listed !== undefined && listed !== 'unknown' && !/^\d+$/.test(listed)) {
+    throw new ReleaseError(`--marker-listed is a count or "unknown", not "${listed}".`);
+  }
+  toldTagPush = values['tag-push'];
   const version = values.version ?? '';
   if (!VERSION.test(version)) {
     throw new ReleaseError(
@@ -153,7 +251,7 @@ async function main() {
     );
   }
   const marker = values.marker;
-  if (values.advice) await advice(version, { marker });
+  if (values.advice) await advice(version, { marker, jobs: values.jobs, listed });
   else await gate(version, { marker, anyAttempt: values['any-attempt'] });
 }
 
