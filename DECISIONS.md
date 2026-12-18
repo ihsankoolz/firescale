@@ -46,10 +46,14 @@ A running log, newest milestone first. For each milestone: what was built, decis
 **Releasing 0.6.2 (the owner's prompt of 2026-12-17)**
 
 - #162 merged. `AGENTS.md` (Hard rules) and `RELEASING.md` now say: a session may push a release tag and create the GitHub release only when the owner's prompt says so, and never approves production on its own; it reports and waits for the owner to type "approve" in the session.
+- Both audits passed on `main`; `v0.6.2` tagged on `27c3e29`, release `firescale 0.6.2` (run 50000754450). Every build, smoke and staging job passed; staging published all eight under `next`; the three staging tests and 14 of the 15 real repos passed.
+- **`real-repos / xcode / SwiftyJSON/SwiftyJSON` never ran.** GitHub gave it no macOS runner and cancelled it after 15 minutes ("The job was not acquired by Runner of type hosted even after multiple attempts"; GitHub's notice of macOS arm64 capacity). Every later job was skipped in the same second, `can this run be re-run` too, as in the rc.3 run (ADR 0105). This was after publishing, so the run could not be re-run: its marker `publish-started` is there, and a second attempt's promotion would refuse it (ADR 0102).
+- **0.6.2 was promoted by hand, by the owner,** on 2026-12-18: `latest` moved to 0.6.2 on all eight packages. Checked first, on the owner's Mac: `node scripts/try-published.mjs next --expect 0.6.2` passed (init, check, verify and doctor exit 0), and playground scenario 3 against `next` ran nine times as expected (6 flaky, 3 FAILED, each FAILED having failed again when run once more). After the move: `node scripts/try-published.mjs latest --expect 0.6.2` passed, and `npm view` shows `latest: 0.6.2` on all eight.
+- To do, each with a new ADR and pull request (not yet written when this was recorded): the release run attaches its SHA-256 sums to the GitHub release; a `Promote` workflow, started by hand, does the release's promotion for a version whose run cannot finish (the same byte check, approval, smoke and rollback); a job GitHub never started is named, and the re-run advice is given in that case too.
 
 **Needs your decision (this run)**
 
-- 0.6.1 stays on `next` only (#159): leave it, with 0.6.2 the next `latest`, or move it by hand? (Nothing was done by hand.)
+- ~~0.6.1 stays on `next` only (#159): leave it, with 0.6.2 the next `latest`, or move it by hand?~~ **Answered:** 0.6.2 is `latest` (moved by hand by the owner); 0.6.1 stays on `next` only.
 - `npx fscale` without `--yes` still counts as the stop hook: npm assumes `--yes` when standard input is not a terminal, so it may download the npm package `fscale`; making it a finding changes the labelled corpus case `nv: the stop hook command reworded` (ADR 0045).
 - The tamper guard's report-only findings: one `expected value changed` on #157 (`rust-version` 1.85 to 1.88, your decision), and the 20 version-only `snapshot changed` findings on this pull request.
 - Logged, not decided: a failed download of the `publish-started` marker looks like no marker (`continue-on-error`, ADR 0102); the TypeScript tests' `closedPort()` uses the freed-port pattern.
