@@ -43,13 +43,34 @@ jobs:
           # setup-node caches npm's store by itself when npm is the package manager. Off: nothing is restored.
           package-manager-cache: false
 
-      # The jobs of the attempt that finished, one JSON object a line.
+      # The jobs of the attempt that finished, one JSON object a line. Written
+      # aside and moved only when every page came: a list cut short is never
+      # read as the whole run. If it fails, the advice says it could not name
+      # the jobs, and still answers.
       - name: The run's jobs
+        continue-on-error: true
         env:
           GH_TOKEN: ${{ github.token }}
           RUN_ID: ${{ github.event.workflow_run.id }}
           ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
-        run: gh api --paginate "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID/attempts/$ATTEMPT/jobs?per_page=100" --jq '.jobs[]' > "$RUNNER_TEMP/jobs.ndjson"
+        run: |
+          gh api --paginate "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID/attempts/$ATTEMPT/jobs?per_page=100" --jq '.jobs[]' > "$RUNNER_TEMP/jobs.part"
+          mv "$RUNNER_TEMP/jobs.part" "$RUNNER_TEMP/jobs.ndjson"
+
+      # Whether the run has the marker at all, read apart from its download
+      # below: a download that fails must not read as no marker. "unknown"
+      # when the list cannot be read; the advice then never says safe.
+      - name: Does the run have the marker
+        id: listed
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+        run: |
+          if count=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID/artifacts?name=publish-started" --jq '.total_count'); then
+            echo "count=$count" >> "$GITHUB_OUTPUT"
+          else
+            echo "count=unknown" >> "$GITHUB_OUTPUT"
+          fi
 
       # Staging's marker that a publish began, from that run (any attempt).
       # Absent when no staging began to publish: this step then fails, and the
@@ -67,7 +88,8 @@ jobs:
         env:
           TAG: ${{ github.event.workflow_run.head_branch }}
           RUN_URL: ${{ github.event.workflow_run.html_url }}
+          LISTED: ${{ steps.listed.outputs.count || 'unknown' }}
         run: |
           VERSION="${TAG#v}"
           echo "The Release run: $RUN_URL ($TAG)"
-          node scripts/release-rerun.mjs --version "$VERSION" --marker release-marker --advice --tag-push --jobs "$RUNNER_TEMP/jobs.ndjson"
+          node scripts/release-rerun.mjs --version "$VERSION" --marker release-marker --marker-listed "$LISTED" --advice --tag-push --jobs "$RUNNER_TEMP/jobs.ndjson"

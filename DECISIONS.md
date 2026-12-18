@@ -17,6 +17,11 @@ The owner's prompt of 2026-12-18: after the hand promotion of 0.6.2, on `main`, 
 
 - In the rc.3 and v0.6.2 runs, GitHub cancelled a job it never gave a runner and skipped every later job, the advice too, `always()` or not (ADR 0105). A new workflow, `Release advice`, starts on `workflow_run` when a Release run of a tag completes without success. It lists that attempt's jobs, reads that run's marker and npm, and gives the same advice (`release-rerun.mjs --advice --tag-push --jobs`). It names each job that was cancelled with no runner and no steps, as an error annotation and in its summary. Read-only (`actions: read`). The run's own advice job stays.
 - **Failing tests first:** five, in `release.test.ts`, seen failing. No existing test changed.
+- **From the fresh review, fixed, each test first:**
+  - **Blocking:** a run cancelled by hand leaves its waiting jobs `cancelled` with `runner_id: null`, and they would have been named. The check is now `runner_id === 0`.
+  - A failed download of the marker no longer reads as no marker (`--marker-listed`, from the run's artifact list; unreadable means **No answer**, never "Safe").
+  - The job list is moved into place only when every page came, and the advice runs when it could not be read.
+  - Names in annotations are encoded, and the wording is softer.
 
 ## 0.6.2 — the run of 2026-12-17
 
