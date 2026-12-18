@@ -858,9 +858,11 @@ jobs:
     # always differ), and the gate refuses it. It needs every other job, so a
     # cancel anywhere reaches its condition (ADR 0105: a running leg cancelled
     # on its time limit, and a never-started leg cancelled with the run, each
-    # gave 'cancelled'). In the rc.3 run GitHub skipped it anyway, after a job
-    # no runner picked up: RELEASING.md says what to check by hand when the
-    # run gives no answer.
+    # gave 'cancelled'). In the rc.3 and v0.6.2 runs GitHub skipped it anyway,
+    # after a job no runner picked up: the workflow Release advice
+    # (release-advice.yml, ADR 0110) gives the same answer from outside the
+    # run, and names that job. RELEASING.md says what to check by hand when
+    # neither answers.
     needs:
       [
         version,

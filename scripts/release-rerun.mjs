@@ -1,7 +1,7 @@
 // Whether a release run may start again (ADR 0102).
 //
 //   node scripts/release-rerun.mjs --version <version> [--marker <dir>] [--any-attempt]
-//   node scripts/release-rerun.mjs --version <version> [--marker <dir>] --advice
+//   node scripts/release-rerun.mjs --version <version> [--marker <dir>] --advice [--tag-push] [--jobs <file>]
 //
 // --marker names the folder the artifact publish-started was downloaded to,
 // if it was: staging uploads it before its first npm publish, so it says a
@@ -21,7 +21,12 @@
 // (promotion) go on, since the packages on npm are its own (#159).
 //
 // --advice never fails: it says, for a run that failed, whether a re-run is
-// safe, and writes it to the job summary too.
+// safe, and writes it to the job summary too. The workflow Release advice
+// (ADR 0110) gives it from outside the run, after the run has finished: its
+// own event is workflow_run, so --tag-push says that the run it advises on
+// was a tag push, and --jobs names a file of that run's jobs (one JSON object
+// a line, from the REST API), so that each job GitHub never started (no
+// runner picked it up before it was cancelled) is named.
 //
 // Only a tag push publishes; any other run (a rehearsal, a run by hand) is
 // let through with a note.
@@ -32,8 +37,10 @@ import process from 'node:process';
 import { parseArgs } from 'node:util';
 import { PACKAGES, ReleaseError, VERSION, isPublished, runScript } from './release-registry.mjs';
 
+let toldTagPush = false;
 const isTagPush = () =>
-  process.env.GITHUB_EVENT_NAME === 'push' && process.env.GITHUB_REF_TYPE === 'tag';
+  toldTagPush ||
+  (process.env.GITHUB_EVENT_NAME === 'push' && process.env.GITHUB_REF_TYPE === 'tag');
 
 function attempt() {
   const set = Number.parseInt(process.env.GITHUB_RUN_ATTEMPT ?? '1', 10);
@@ -111,7 +118,67 @@ async function gate(version, { marker, anyAttempt }) {
   );
 }
 
-async function advice(version, { marker }) {
+/**
+ * The jobs GitHub never started: cancelled with no runner and no step (the
+ * v0.6.2 run: "The job was not acquired by Runner of type hosted even after
+ * multiple attempts"). A skipped job has no runner either, but GitHub chose
+ * not to run it; a job cancelled while it ran had a runner. Undefined when
+ * the file cannot be read.
+ */
+function neverStarted(file) {
+  let text;
+  try {
+    text = readFileSync(file, 'utf8');
+  } catch {
+    return undefined;
+  }
+  const names = [];
+  for (const line of text.split(/\r?\n/)) {
+    if (line.trim() === '') continue;
+    let job;
+    try {
+      job = JSON.parse(line);
+    } catch {
+      return undefined;
+    }
+    if (
+      job.conclusion === 'cancelled' &&
+      !job.runner_id &&
+      !job.runner_name &&
+      (job.steps ?? []).length === 0
+    ) {
+      names.push(String(job.name));
+    }
+  }
+  return names;
+}
+
+async function reportJobs(file) {
+  const names = neverStarted(file);
+  if (names === undefined) {
+    const text = `Could not read the list of jobs (${file}), so jobs GitHub never started are not named here: look at the run.`;
+    process.stdout.write(`${text}\n`);
+    await summary(text);
+    return;
+  }
+  if (names.length === 0) {
+    const text = 'Every job of this run that should have run had a runner.';
+    process.stdout.write(`${text}\n`);
+    await summary(text);
+    return;
+  }
+  for (const name of names) {
+    process.stdout.write(
+      `::error title=No runner::GitHub never started the job ${name}: no runner picked it up before it was cancelled.\n`,
+    );
+  }
+  const text = `GitHub never started ${names.length} job${names.length === 1 ? '' : 's'} of this run (no runner picked ${names.length === 1 ? 'it' : 'them'} up): ${names.join(', ')}. GitHub then skips every later job of the run, its own advice too (ADR 0110).`;
+  process.stdout.write(`${text}\n`);
+  await summary(`${text}\n\n${names.map((name) => `- ${name}`).join('\n')}\n`);
+}
+
+async function advice(version, { marker, jobs }) {
+  if (jobs !== undefined) await reportJobs(jobs);
   if (!isTagPush()) {
     const text = 'Not a tag push: nothing was published, so this run is safe to re-run.';
     process.stdout.write(`${text}\n`);
@@ -143,9 +210,17 @@ async function main() {
       advice: { type: 'boolean', default: false },
       marker: { type: 'string' },
       'any-attempt': { type: 'boolean', default: false },
+      'tag-push': { type: 'boolean', default: false },
+      jobs: { type: 'string' },
     },
     strict: true,
   });
+  if (!values.advice && (values['tag-push'] || values.jobs !== undefined)) {
+    throw new ReleaseError(
+      '--tag-push and --jobs go with --advice: they describe a finished run. The gate goes by its own run.',
+    );
+  }
+  toldTagPush = values['tag-push'];
   const version = values.version ?? '';
   if (!VERSION.test(version)) {
     throw new ReleaseError(
@@ -153,7 +228,7 @@ async function main() {
     );
   }
   const marker = values.marker;
-  if (values.advice) await advice(version, { marker });
+  if (values.advice) await advice(version, { marker, jobs: values.jobs });
   else await gate(version, { marker, anyAttempt: values['any-attempt'] });
 }
 

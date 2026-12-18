@@ -1,0 +1,73 @@
+# Whether a failed or cancelled release run may be re-run, given from outside
+# that run (ADR 0110), with each job GitHub never started named.
+#
+# The run's own job `can this run be re-run` (ADR 0102) cannot be relied on:
+# when GitHub cancels a job it never gave a runner ("The job was not acquired
+# by Runner of type hosted even after multiple attempts"), it skips every later
+# job of the run in the same second, always() or not (the v0.6.0-rc.3 and
+# v0.6.2 runs; ADR 0105). This workflow starts when a Release run has finished,
+# whatever happened inside it. It runs the code on the default branch, reads
+# that run's jobs and its marker publish-started, and reads npm. It writes
+# nothing anywhere but its own summary.
+name: Release advice
+
+on:
+  workflow_run:
+    workflows: [Release]
+    types: [completed]
+
+permissions:
+  contents: read
+
+jobs:
+  advice:
+    # Only a tag push publishes. A run started by hand (a build, a rehearsal)
+    # has nothing on npm to worry about.
+    if: >-
+      github.event.workflow_run.event == 'push'
+      && github.event.workflow_run.conclusion != 'success'
+      && startsWith(github.event.workflow_run.head_branch, 'v')
+    name: can this run be re-run
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      # Actions are pinned to commit SHAs. The comment is the tag the SHA belongs to (ADR 0009).
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          # setup-node caches npm's store by itself when npm is the package manager. Off: nothing is restored.
+          package-manager-cache: false
+
+      # The jobs of the attempt that finished, one JSON object a line.
+      - name: The run's jobs
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+          ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
+        run: gh api --paginate "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID/attempts/$ATTEMPT/jobs?per_page=100" --jq '.jobs[]' > "$RUNNER_TEMP/jobs.ndjson"
+
+      # Staging's marker that a publish began, from that run (any attempt).
+      # Absent when no staging began to publish: this step then fails, and the
+      # job goes on.
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        continue-on-error: true
+        with:
+          name: publish-started
+          path: release-marker
+          run-id: ${{ github.event.workflow_run.id }}
+          github-token: ${{ github.token }}
+
+      - name: Say whether a re-run is safe
+        shell: bash
+        env:
+          TAG: ${{ github.event.workflow_run.head_branch }}
+          RUN_URL: ${{ github.event.workflow_run.html_url }}
+        run: |
+          VERSION="${TAG#v}"
+          echo "The Release run: $RUN_URL ($TAG)"
+          node scripts/release-rerun.mjs --version "$VERSION" --marker release-marker --advice --tag-push --jobs "$RUNNER_TEMP/jobs.ndjson"

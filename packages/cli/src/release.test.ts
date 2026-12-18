@@ -979,6 +979,192 @@ describe('scripts/release-rerun.mjs', () => {
   });
 });
 
+describe('scripts/release-rerun.mjs --advice for a finished run (ADR 0110)', () => {
+  let server: Server;
+  let registry = '';
+  let published = new Set<string>();
+  beforeAll(async () => {
+    server = createServer((request, response) => {
+      const url = decodeURIComponent(request.url ?? '');
+      const name = url.slice(1, url.lastIndexOf('/'));
+      response.statusCode = published.has(name) ? 200 : 404;
+      response.end('{"dist":{"integrity":"sha512-x"}}');
+    });
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+    registry = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+  });
+  afterAll(() => new Promise<void>((resolve) => void server.close(() => resolve())));
+  afterEach(() => {
+    published = new Set();
+  });
+
+  // Run from the workflow Release advice: its own event is workflow_run, not the tag push it advises on.
+  const advise = (flags: string[], extra: Record<string, string> = {}) =>
+    node('release-rerun.mjs', ['--version', '0.6.2', '--advice', ...flags], {
+      GITHUB_EVENT_NAME: 'workflow_run',
+      GITHUB_REF_TYPE: 'branch',
+      GITHUB_RUN_ATTEMPT: '1',
+      GITHUB_STEP_SUMMARY: '',
+      FSCALE_NPM_COMMAND: '',
+      FSCALE_FAKE_NPM_STATE: '',
+      FSCALE_NPM_REGISTRY: registry,
+      ...extra,
+    });
+
+  /** Jobs as `gh api --paginate .../attempts/<n>/jobs --jq '.jobs[]'` prints them: one per line. */
+  async function jobs(): Promise<string> {
+    const file = path.join(await scratch(), 'jobs.ndjson');
+    const lines = [
+      // The v0.6.2 run (50000754450): the job GitHub never gave a runner.
+      {
+        name: 'real-repos / xcode / SwiftyJSON/SwiftyJSON',
+        status: 'completed',
+        conclusion: 'cancelled',
+        runner_id: 0,
+        runner_name: '',
+        steps: [],
+      },
+      {
+        name: 'real-repos / dotnet / serilog/serilog',
+        status: 'completed',
+        conclusion: 'success',
+        runner_id: 1000006280,
+        runner_name: 'GitHub Actions 1000006280',
+        steps: [{ name: 'Set up job' }],
+      },
+      // Skipped by GitHub after it: no runner either, but not a job that should have run.
+      {
+        name: 'record latest',
+        status: 'completed',
+        conclusion: 'skipped',
+        runner_id: null,
+        runner_name: null,
+        steps: [],
+      },
+      // Cancelled while it ran: it had a runner.
+      {
+        name: 'build / win32-x64',
+        status: 'completed',
+        conclusion: 'cancelled',
+        runner_id: 42,
+        runner_name: 'GitHub Actions 42',
+        steps: [{ name: 'Set up job' }],
+      },
+    ];
+    await writeFile(file, `${lines.map((line) => JSON.stringify(line)).join('\n')}\n`);
+    return file;
+  }
+
+  it('advises on the tag push it is told of, not its own event', async () => {
+    published = new Set(['firescale']);
+    const result = await advise(['--tag-push']);
+    expect(result.code).toBe(0);
+    expect(result.stdout).toContain(
+      '**Not safe to re-run.** 1 of the 8 packages of 0.6.2 are on npm',
+    );
+    expect(result.stdout).not.toContain('Not a tag push');
+    // Without it, a workflow_run is no tag push: the advice must be told.
+    const bare = await advise([]);
+    expect(bare.stdout).toContain('Not a tag push');
+  });
+
+  it('names each job GitHub never started, and only those, in the summary too', async () => {
+    const summary = path.join(await scratch(), 'summary.md');
+    await writeFile(summary, '');
+    const marker = await scratch();
+    await writeFile(path.join(marker, 'publish-started.txt'), '0.6.2\nattempt 1\n');
+    const result = await advise(['--tag-push', '--marker', marker, '--jobs', await jobs()], {
+      GITHUB_STEP_SUMMARY: summary,
+    });
+    expect(result.code, result.stderr).toBe(0);
+    expect(result.stdout).toContain(
+      '::error title=No runner::GitHub never started the job real-repos / xcode / SwiftyJSON/SwiftyJSON: no runner picked it up before it was cancelled.',
+    );
+    expect(result.stdout).toContain(
+      'GitHub never started 1 job of this run (no runner picked it up): real-repos / xcode / SwiftyJSON/SwiftyJSON.',
+    );
+    for (const name of ['serilog', 'record latest', 'win32-x64']) {
+      expect(result.stdout).not.toMatch(new RegExp(`never started[^\\n]*${name}`));
+    }
+    expect(result.stdout).toContain('**Not safe to re-run.** Staging began to publish 0.6.2');
+    const written = await readFile(summary, 'utf8');
+    expect(written).toContain('- real-repos / xcode / SwiftyJSON/SwiftyJSON');
+    expect(written).toContain('**Not safe to re-run.**');
+  });
+
+  it('says so when every job started, and when the job list cannot be read', async () => {
+    const file = path.join(await scratch(), 'jobs.ndjson');
+    await writeFile(
+      file,
+      `${JSON.stringify({ name: 'audit', conclusion: 'failure', runner_id: 7, runner_name: 'x', steps: [{}] })}\n`,
+    );
+    const started = await advise(['--tag-push', '--jobs', file]);
+    expect(started.stdout).toContain('Every job of this run that should have run had a runner.');
+    expect(started.stdout).toContain('**Safe to re-run.**');
+    const missing = await advise([
+      '--tag-push',
+      '--jobs',
+      path.join(await scratch(), 'none.ndjson'),
+    ]);
+    expect(missing.code).toBe(0);
+    expect(missing.stdout).toContain('Could not read the list of jobs');
+    expect(missing.stdout).toContain('**Safe to re-run.**');
+  });
+
+  it('takes --tag-push and --jobs with --advice only: the gate goes by its own run', async () => {
+    const gate = await node('release-rerun.mjs', ['--version', '0.6.2', '--tag-push'], {
+      FSCALE_NPM_REGISTRY: registry,
+    });
+    expect(gate.code).toBe(1);
+    expect(gate.stderr).toContain('--tag-push and --jobs go with --advice');
+  });
+});
+
+describe('.github/workflows/release-advice.yml (ADR 0110)', () => {
+  const read = () =>
+    readFile(path.join(REPO, '.github', 'workflows', 'release-advice.yml'), 'utf8');
+
+  it('advises after every Release run of a tag that did not succeed, from outside that run', async () => {
+    const text = await read();
+    // GitHub skips every later job of a run, always() or not, once it cancels a job it never
+    // gave a runner (the rc.3 and v0.6.2 runs): only another workflow is sure to run then.
+    expect(text).toMatch(
+      /\non:\n {2}workflow_run:\n {4}workflows: \[Release\]\n {4}types: \[completed\]\n/,
+    );
+    expect(text).toContain("github.event.workflow_run.event == 'push'");
+    expect(text).toContain("github.event.workflow_run.conclusion != 'success'");
+    expect(text).toContain("startsWith(github.event.workflow_run.head_branch, 'v')");
+    expect(text).toContain('name: can this run be re-run');
+    // Reads only: another run's jobs and artifacts, and npm.
+    expect(text).toMatch(/\npermissions:\n {2}contents: read\n/);
+    expect(text).toMatch(/permissions:\n {6}contents: read\n {6}actions: read\n/);
+    expect(text).not.toMatch(/: write/);
+    expect(text).not.toMatch(/secrets\./);
+    // The run's jobs, of the attempt that finished.
+    expect(text).toContain(
+      'gh api --paginate "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID/attempts/$ATTEMPT/jobs?per_page=100" --jq \'.jobs[]\' > "$RUNNER_TEMP/jobs.ndjson"',
+    );
+    expect(text).toContain('RUN_ID: ${{ github.event.workflow_run.id }}');
+    expect(text).toContain('ATTEMPT: ${{ github.event.workflow_run.run_attempt }}');
+    // The marker from that run, not from this one.
+    expect(text).toMatch(
+      /name: publish-started\n {10}path: release-marker\n {10}run-id: \$\{\{ github\.event\.workflow_run\.id \}\}\n {10}github-token: \$\{\{ github\.token \}\}\n/,
+    );
+    expect(text).toContain(
+      'node scripts/release-rerun.mjs --version "$VERSION" --marker release-marker --advice --tag-push --jobs "$RUNNER_TEMP/jobs.ndjson"',
+    );
+    // The version from the tag the run was for.
+    expect(text).toContain('TAG: ${{ github.event.workflow_run.head_branch }}');
+    // Pinned actions, no cache.
+    for (const line of text.split('\n').filter((l) => /uses: /.test(l))) {
+      expect(line).toMatch(/@[0-9a-f]{40} # v/);
+    }
+    expect(text).toContain('package-manager-cache: false');
+    const releasing = await readFile(path.join(REPO, 'RELEASING.md'), 'utf8');
+    expect(releasing).toContain('**Release advice**');
+  });
+});
+
 describe('.github/workflows/release.yml', () => {
   const read = () => readFile(path.join(REPO, '.github', 'workflows', 'release.yml'), 'utf8');
   /** The text of one job: from its key to the next key at the same depth. */
