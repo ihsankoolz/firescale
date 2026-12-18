@@ -94,12 +94,10 @@ After the first release through the workflow has worked, npm recommends closing 
 4. Tag the merged commit on `main` (where step 3 left you) and push the tag, and create the GitHub release for it (title `firescale` plus the version; a pre-release only when the version is one). Creating the release on GitHub with a new tag on that commit does both. The run attaches the SHA-256 sums of the eight packages to the release before it publishes, and stops there, with nothing published, if the release does not exist yet (ADR 0108). The tag is `v` plus the version. A coding agent's session may push the tag and create the GitHub release only when your prompt says so (`AGENTS.md`, Hard rules):
 
    ```bash
-   git tag v0.1.2
+   gh release create v0.1.2 --target <merge commit> --title "firescale 0.1.2" --notes ""
    ```
 
-   ```bash
-   git push origin v0.1.2
-   ```
+   That makes the tag on the commit and the release in one step (add `--prerelease` for a pre-release). With git instead, `git tag v0.1.2` and `git push origin v0.1.2`, then `gh release create v0.1.2 --verify-tag --title "firescale 0.1.2" --notes ""` before the build jobs finish.
 
 5. Watch the **Release** workflow in the repository's Actions tab. It runs these stages:
 
@@ -180,6 +178,8 @@ When both hold, re-run the failed jobs. The attempt that then publishes also pro
 | The run says "Waiting for a pending run" (or stays `Queued`)  | Another run of `release.yml` is still going: a tag, a rehearsal, a build started by hand on any branch, or a **Re-run failed jobs** of an earlier run. One runs at a time, in the order they started (`concurrency: release`, `queue: max`). A run waiting for your approval at `production` holds the queue too. Approve or reject that run (or cancel it), and the waiting run starts on its own. Nothing is cancelled for you.                                                                                                                                                              |
 | "check version" fails: the commit is not on main              | The tag was put on a branch commit. Merge the branch, delete the tag, and tag the commit on `main`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
 | The release itself is bad                                     | Deprecate it and release a fix: `npm deprecate firescale@0.1.2 "use 0.1.3"`, then start again from step 1 with the next version. Do not reuse a version number.                                                                                                                                                                                                                                                                                                                                                                                                                                |
+
+**When a row says to delete the tag**, delete its GitHub release too (`gh release delete v0.1.2 --yes`, then the tag), and make both again as in step 4. A release whose tag is deleted becomes a draft, and the release sums job of the next run needs the release of the tag (ADR 0108).
 
 Do not publish by hand to finish a release that the workflow started, unless the workflow cannot be made to work. If you must, the old manual steps are under "Publishing to npm" in `DECISIONS.md`.
 

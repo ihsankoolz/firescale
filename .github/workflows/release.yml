@@ -343,7 +343,11 @@ jobs:
     permissions:
       contents: write
     steps:
+      # The token that may write stays out of .git/config: gh reads GH_TOKEN
+      # in the one step that needs it.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
@@ -399,7 +403,7 @@ jobs:
           TAG: ${{ github.ref_name }}
         run: |
           if ! gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json tagName > /dev/null; then
-            echo "::error::No GitHub release for $TAG. Create it (title firescale plus the version, not a pre-release unless the version is one), then choose Re-run failed jobs: nothing is published yet."
+            echo "::error::No GitHub release for $TAG, or it could not be read (see gh's message above). Create it (title firescale plus the version, not a pre-release unless the version is one), then choose Re-run failed jobs: nothing is published yet."
             exit 1
           fi
           gh release upload "$TAG" release-sums/SHA256SUMS --clobber --repo "$GITHUB_REPOSITORY"

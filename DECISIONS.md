@@ -11,6 +11,7 @@ The owner's prompt of 2026-12-18: after the hand promotion of 0.6.2, on `main`, 
 - A job `release sums / attach to the GitHub release` between the smoke and staging: one `SHA256SUMS` of the eight published tarballs, attached to the tag's release and read back. Staging needs it, so nothing is published without it. The re-run gate runs first, so the file is replaced only while nothing is published. `contents: write` is on this job only. A missing release stops the run before publishing.
 - **Failing tests first:** three, in `release.test.ts`, seen failing.
 - **Changed tests:** two existing tests pin the workflow's shape: the job list of `restores no cache in any job`, and staging's `needs`. Each was extended by the new job and nothing else (ADR 0108, "Changed tests").
+- **From the fresh review:** nothing blocking. Taken: `persist-credentials: false` on the job's checkout; `RELEASING.md` step 4 shows `gh release create`, and a deleted tag means a deleted release; the error wording. Logged: anyone with write access can replace the file (so `Promote` also checks the uploader, ADR 0109); staging does not compare its planned files with the `release-sums` artifact.
 
 ## 0.6.2 — the run of 2026-12-17
 

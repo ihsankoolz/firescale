@@ -36,7 +36,17 @@ In `release.test.ts`, seen failing before the code (`unknown command "release"`,
 ## What only a real run can show
 
 - That `gh release upload` with the job's token attaches to a release the owner made. GitHub's docs give `contents: write` for release assets; a rehearsal has no release.
+- Whether `gh release view` finds a draft release by its tag with the job's token (the route `RELEASING.md` gives for immutable releases).
 - The first tag pushed after this merges is the test.
+
+## From the fresh review
+
+Nothing blocking. Taken: the checkout of this job keeps the token that may write out of `.git/config` (`persist-credentials: false`); `RELEASING.md` step 4 shows `gh release create`, and says to delete and make again the release with a tag; the error says the release may only be unreadable.
+
+Logged:
+
+- **Anyone with write access can replace `SHA256SUMS` on a release.** The run's own promotion trusts the tarballs it built; a file on a release is weaker. A changed file helps only if bad bytes are already on npm. `Promote` (ADR 0109) therefore also requires the asset's uploader to be `github-actions[bot]`.
+- Staging does not check the planned files against the `release-sums` artifact. Both come from the same artifacts through `plan()`.
 
 ## Consequences
 

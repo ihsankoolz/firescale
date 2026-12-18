@@ -1118,6 +1118,10 @@ describe('.github/workflows/release.yml', () => {
     expect(sums).toMatch(/permissions:\n {6}contents: write\n/);
     expect(sums).not.toContain('id-token');
     expect(text.match(/contents: write/g)).toHaveLength(1);
+    // The token that may write is not left in .git/config for the scripts (fresh review).
+    expect(sums).toMatch(
+      /actions\/checkout@[0-9a-f]{40} # v[\d.]+\n {8}with:\n {10}persist-credentials: false\n/,
+    );
     // The re-run gate first (it downloads the tarballs), then the builds' sums,
     // then the release's, uploaded and read back.
     const order = [
@@ -1145,6 +1149,7 @@ describe('.github/workflows/release.yml', () => {
     const releasing = await readFile(path.join(REPO, 'RELEASING.md'), 'utf8');
     expect(releasing).toContain('| release sums     |');
     expect(releasing).toContain('No GitHub release for');
+    expect(releasing).toContain('gh release create v0.1.2 --target <merge commit>');
   });
 
   it('smokes the tarballs on three OSes with npm, pnpm and yarn before anything is published', async () => {
