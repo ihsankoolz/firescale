@@ -683,6 +683,105 @@ describe('scripts/release-sums.mjs', () => {
     expect((await node('release-sums.mjs', ['write', empty])).stderr).toContain('no .tgz');
     expect((await node('release-sums.mjs', ['frob', empty])).code).toBe(1);
   });
+
+  /** The downloaded artifacts of a whole release: six folders, each with its SHA256SUMS. */
+  async function artifacts(version: string): Promise<string> {
+    const root = await scratch();
+    for (const platform of PLATFORMS) {
+      const dir = path.join(root, `npm-${platform}`);
+      await mkdir(dir, { recursive: true });
+      for (const file of [
+        `firescale-cli-${platform}-${version}.tgz`,
+        `firescale-sdk-${version}.tgz`,
+        `firescale-${version}.tgz`,
+      ]) {
+        // The sdk and firescale differ from build to build, as they may.
+        await writeFile(path.join(dir, file), `bytes of ${platform}/${file}`);
+      }
+      await node('release-sums.mjs', ['write', dir]);
+    }
+    return root;
+  }
+
+  it('writes one SHA256SUMS of the eight published tarballs for the GitHub release (ADR 0108)', async () => {
+    const root = await artifacts('1.2.3');
+    const out = path.join(await scratch(), 'release', 'SHA256SUMS');
+    const result = await node('release-sums.mjs', [
+      'release',
+      root,
+      '--version',
+      '1.2.3',
+      '--out',
+      out,
+    ]);
+    expect(result.stderr).toBe('');
+    expect(result.code).toBe(0);
+    expect(result.stdout).toContain('18 tarballs match SHA256SUMS (6 folders)');
+    expect(result.stdout).toContain('the 8 published tarballs of 1.2.3');
+    const lines = (await readFile(out, 'utf8')).split('\n').filter(Boolean);
+    const { createHash } = await import('node:crypto');
+    const sum = (text: string) => createHash('sha256').update(text).digest('hex');
+    // Sorted by file name; the sdk and firescale are linux-x64's, the copies that are published.
+    expect(lines).toEqual(
+      [
+        ...PLATFORMS.map((p) => ({
+          file: `firescale-cli-${p}-1.2.3.tgz`,
+          from: `npm-${p}`,
+        })),
+        { file: 'firescale-sdk-1.2.3.tgz', from: 'npm-linux-x64' },
+        { file: 'firescale-1.2.3.tgz', from: 'npm-linux-x64' },
+      ]
+        .map(({ file, from }) => `${sum(`bytes of ${from.slice(4)}/${file}`)}  ${file}`)
+        .sort((a, b) => (a.slice(66) < b.slice(66) ? -1 : 1)),
+    );
+  });
+
+  it('writes no release sums when a tarball does not match its build, or one of the eight is missing (ADR 0108)', async () => {
+    const changed = await artifacts('1.2.3');
+    await writeFile(path.join(changed, 'npm-win32-x64', 'firescale-cli-win32-x64-1.2.3.tgz'), 'x');
+    const out = path.join(await scratch(), 'SHA256SUMS');
+    const bad = await node('release-sums.mjs', [
+      'release',
+      changed,
+      '--version',
+      '1.2.3',
+      '--out',
+      out,
+    ]);
+    expect(bad.code).toBe(1);
+    expect(bad.stderr).toContain(
+      'npm-win32-x64/firescale-cli-win32-x64-1.2.3.tgz does not match SHA256SUMS',
+    );
+    await expect(readFile(out, 'utf8')).rejects.toThrow();
+
+    const missing = await artifacts('1.2.3');
+    await rm(path.join(missing, 'npm-darwin-x64'), { recursive: true });
+    const gone = await node('release-sums.mjs', [
+      'release',
+      missing,
+      '--version',
+      '1.2.3',
+      '--out',
+      out,
+    ]);
+    expect(gone.code).toBe(1);
+    expect(gone.stderr).toContain('no tarball firescale-cli-darwin-x64-1.2.3.tgz');
+    await expect(readFile(out, 'utf8')).rejects.toThrow();
+
+    const other = await node('release-sums.mjs', [
+      'release',
+      await artifacts('1.2.3'),
+      '--version',
+      '1.2.4',
+      '--out',
+      out,
+    ]);
+    expect(other.code).toBe(1);
+    expect(other.stderr).toContain('no tarball firescale-cli-darwin-arm64-1.2.4.tgz');
+    const usage = await node('release-sums.mjs', ['release', changed, '--version', 'v1']);
+    expect(usage.code).toBe(1);
+    expect(usage.stderr).toContain('Usage');
+  });
 });
 
 describe('scripts/release-rerun.mjs', () => {
@@ -1006,6 +1105,53 @@ describe('.github/workflows/release.yml', () => {
     );
   });
 
+  it('attaches the sums of the eight published tarballs to the GitHub release before anything is published (ADR 0108)', async () => {
+    const text = await read();
+    const sums = job(text, 'sums');
+    // Before staging, and only where staging runs: a tag push, or a rehearsal.
+    expect(sums).toContain('needs: [version, build, smoke]');
+    expect(sums).toContain(
+      "if: (github.event_name == 'push' && github.ref_type == 'tag') || (github.event_name == 'workflow_dispatch' && inputs.rehearsal)",
+    );
+    expect(job(text, 'staging')).toContain('needs: [version, build, smoke, sums]');
+    // The one job that may write to the repository, and only to its release.
+    expect(sums).toMatch(/permissions:\n {6}contents: write\n/);
+    expect(sums).not.toContain('id-token');
+    expect(text.match(/contents: write/g)).toHaveLength(1);
+    // The token that may write is not left in .git/config for the scripts (fresh review).
+    expect(sums).toMatch(
+      /actions\/checkout@[0-9a-f]{40} # v[\d.]+\n {8}with:\n {10}persist-credentials: false\n/,
+    );
+    // The re-run gate first (it downloads the tarballs), then the builds' sums,
+    // then the release's, uploaded and read back.
+    const order = [
+      'name: publish-started',
+      'node scripts/release-rerun.mjs --version "$VERSION" --marker release-marker',
+      'pattern: npm-*',
+      'node scripts/release-sums.mjs check artifacts',
+      'node scripts/release-sums.mjs release artifacts --version "$VERSION" --out release-sums/SHA256SUMS',
+      'name: release-sums',
+      'gh release view "$TAG"',
+      'gh release upload "$TAG" release-sums/SHA256SUMS --clobber',
+      'gh release download "$TAG" --pattern SHA256SUMS',
+      'cmp release-sums/SHA256SUMS',
+    ];
+    let at = -1;
+    for (const step of order) {
+      const found = sums.indexOf(step);
+      expect(found, step).toBeGreaterThan(at);
+      at = found;
+    }
+    // A rehearsal keeps them as an artifact only: it has no release.
+    expect(sums).toMatch(
+      /- name: Attach the sums to the GitHub release\n {8}if: \$\{\{ !inputs\.rehearsal \}\}\n/,
+    );
+    const releasing = await readFile(path.join(REPO, 'RELEASING.md'), 'utf8');
+    expect(releasing).toContain('| release sums     |');
+    expect(releasing).toContain('No GitHub release for');
+    expect(releasing).toContain('gh release create v0.1.2 --target <merge commit>');
+  });
+
   it('smokes the tarballs on three OSes with npm, pnpm and yarn before anything is published', async () => {
     const text = await read();
     const smoke = job(text, 'smoke');
@@ -1023,7 +1169,7 @@ describe('.github/workflows/release.yml', () => {
     }
     expect(smoke).toMatch(/timeout-minutes: \d+/);
     expect(smoke).not.toContain('id-token');
-    expect(job(text, 'staging')).toContain('needs: [version, build, smoke]');
+    expect(job(text, 'staging')).toContain('needs: [version, build, smoke, sums]');
   });
 
   it('tests what npm serves under next on three OSes, and runs the real repos against it', async () => {
@@ -1294,6 +1440,7 @@ describe('.github/workflows/release.yml', () => {
       'audit',
       'build',
       'smoke',
+      'sums',
       'staging',
       'staging-test',
       'real-repos',
