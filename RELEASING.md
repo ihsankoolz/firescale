@@ -156,7 +156,7 @@ A published version cannot be replaced, only deprecated. Before the production j
 
 When both hold, re-run the failed jobs. The attempt that then publishes also promotes: staging's marker names its attempt, and the gate lets that attempt's own promotion go on (ADR 0102, addendum). Before 0.6.2 the marker named no attempt, and promotion was refused in any attempt after the first (#159, the `v0.6.1` run).
 
-**A job GitHub never started, after publishing.** In the `v0.6.2` run (50000754450), GitHub gave `real-repos / xcode / SwiftyJSON/SwiftyJSON` no runner and cancelled it after 15 minutes, after staging had published all eight under `next`; every later job was skipped, the advice and production too. Every other job that ran had passed. A re-run was not safe (the marker `publish-started` was there), so the owner checked `next` (`node scripts/try-published.mjs next --expect 0.6.2`, and playground scenario 3 nine times) and moved `latest` to 0.6.2 on all eight by hand, then ran `node scripts/try-published.mjs latest --expect 0.6.2`, which passed. No workflow can yet move `latest` for such a run.
+**A job GitHub never started, after publishing.** In the `v0.6.2` run (50000754450), GitHub gave `real-repos / xcode / SwiftyJSON/SwiftyJSON` no runner and cancelled it after 15 minutes, after staging had published all eight under `next`; every later job was skipped, the advice and production too. Every other job that ran had passed. A re-run was not safe (the marker `publish-started` was there), so the owner checked `next` (`node scripts/try-published.mjs next --expect 0.6.2`, and playground scenario 3 nine times) and moved `latest` to 0.6.2 on all eight by hand, then ran `node scripts/try-published.mjs latest --expect 0.6.2`, which passed. Since then, the `Promote` workflow does this (below, ADR 0109).
 
 | What you see                                                  | What to do                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
 | ------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -184,6 +184,45 @@ When both hold, re-run the failed jobs. The attempt that then publishes also pro
 **When a row says to delete the tag**, delete its GitHub release too (`gh release delete v0.1.2 --yes`, then the tag), and make both again as in step 4. A release whose tag is deleted becomes a draft, and the release sums job of the next run needs the release of the tag (ADR 0108).
 
 Do not publish by hand to finish a release that the workflow started, unless the workflow cannot be made to work. If you must, the old manual steps are under "Publishing to npm" in `DECISIONS.md`.
+
+## When a release run cannot finish: Promote
+
+The **Promote** workflow (`.github/workflows/promote.yml`, ADR 0109) does the release run's promotion for a version that run published but could not move to `latest`. Its checks are the release's own: the same byte check, the same approval, the same production smoke and rollback. The release run keeps its own promotion. Use Promote only when all of these hold:
+
+- the run's staging job published all eight under `next`, and its read-back passed;
+- every job of the run that ran passed, and what is missing never ran (a job GitHub never started: **Release advice** names it, ADR 0110), or the run stopped for a reason outside firescale;
+- the run cannot be re-run (it is past publishing, ADR 0102).
+
+If a staging test or a real repo **failed**, do not promote: fix it and ship a new version. Promote does not run the real repos again: read the run's results first.
+
+### Once: a second trusted publisher on each package
+
+npm accepts a dist-tag move from a workflow only when the package names that workflow file as a trusted publisher. A package can have up to 10. For **each of the eight packages**, add one more, as in "Once: set up the trusted publishers" above, with these fields:
+
+| Field                | Value         |
+| -------------------- | ------------- |
+| Organization or user | `ihsankoolz`  |
+| Repository           | `firescale`   |
+| Workflow filename    | `promote.yml` |
+| Environment name     | leave empty   |
+
+Under **Allowed actions**, tick **Allow npm dist-tag**, and not **`npm publish`**: Promote never publishes. npm says a new trusted publisher must be used within 2 days or it expires. So add the eight shortly before you need Promote, and if it fails with `ENEEDAUTH`, delete the entry and add it again.
+
+### Run it
+
+1. Actions tab, **Promote**, **Run workflow**, branch `main`, with the version (such as `0.6.3`). From any other branch it does nothing.
+2. **check npm against the release's sums:**
+   - reads the GitHub release `v<version>` and its `SHA256SUMS`, which only the Release workflow's own upload is trusted for (`github-actions[bot]`, ADR 0108);
+   - downloads the eight tarballs from npm, and checks each against npm's integrity and against those sums;
+   - records the current `latest` of all eight.
+
+   It refuses a version that is already `latest`, a version lower than it, and a pre-release.
+
+3. **staging test**, on Linux, macOS and Windows: `next` is the version, then `init`, `check`, `verify` and `doctor` with `firescale@<version>`.
+4. **production / move latest** waits for your approval: **Review deployments**, tick `production`, **Approve and deploy**. Then it checks npm's bytes once more, checks that each `latest` is still the recorded one, and moves `latest` on all eight, `firescale` last, reading each back.
+5. **production smoke**, on three OSes. If it or the move fails, **rollback** moves `latest` back to the record, and an issue is opened.
+
+A release made before 0.6.3 has no `SHA256SUMS` on its GitHub release, so Promote refuses it.
 
 ## Pre-releases and older lines
 

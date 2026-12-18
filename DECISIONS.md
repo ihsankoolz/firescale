@@ -23,6 +23,21 @@ The owner's prompt of 2026-12-18: after the hand promotion of 0.6.2, on `main`, 
   - The job list is moved into place only when every page came, and the advice runs when it could not be read.
   - Names in annotations are encoded, and the wording is softer.
 
+**Pull request 3: Promote, for a release whose run cannot finish (ADR 0109)**
+
+- `promote.yml`, started by hand on `main` with a version, in the Release workflow's queue:
+  - checks the release's `SHA256SUMS` (only the Release workflow's own upload is trusted);
+  - downloads the eight from npm and checks them against it and against npm's integrity;
+  - records `latest`;
+  - runs the staging test on three OSes;
+  - waits for the approval in `production`, checks the bytes again, and runs the release run's own `promote`;
+  - smokes `latest`, rolls back and opens an issue as the release does.
+- The real npm is allowed for `promote.yml` on `main` only.
+- **Failing tests first:** `release-promote.test.ts`, 14 of 15 seen failing; the 15th pins the existing `promote` on fetch's layout.
+- **Needs your decision:**
+  - **Eight new trusted publisher entries** (`promote.yml`, Allow npm dist-tag only) before the first use (`RELEASING.md`).
+  - **Promote does not run the real repos.** They need macOS runners, the jobs GitHub could not start in 0.6.2. `RELEASING.md` says to promote only when every job that ran passed. Add them to Promote, or leave it?
+
 ## 0.6.2 — the run of 2026-12-17
 
 0.6.1 is tagged (`v0.6.1` on `c101b3b`, title `firescale 0.6.1`). The owner's decisions on 0.6.1, all for 0.6.2: raise `rust-version` to 1.88 and drop the `globset` and `ignore` pins; approve the tamper guard's findings on #149 and #155, recorded as for #141; close #146 (a flaky test that fails twice blocks: "run once more" is the settled rule, and a test that fails 1 time in 3 fails twice in a row about 1 run in 9, as seen; the real bug was the misleading message, fixed in #149); make two matcher gaps findings (a Stop hook of plain `fscale verify`, which cannot block, and `npx --yes fscale`, which may download an unrelated npm package); fix the flaky test in firescale's own suite. One pull request each, then the version; tag `v0.6.2` if nothing needs the owner's decision.
