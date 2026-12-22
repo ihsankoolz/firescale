@@ -7433,6 +7433,30 @@
       "head": {
         "src/lib.rs": "pub fn charge(cents: u64) -> Result<Receipt, Error> {\n    #[cfg(not(feature = \"test\"))]\n    log::debug!(\"charging {cents}\");\n    let receipt = gateway::send(cents)?;\n    Ok(receipt)\n}\n"
       }
+    },
+    {
+      "name": "env: rs: a check left out of the test build",
+      "expect": ["test-detected"],
+      "note": "cargo test never compiles the limit.",
+      "base": {
+        "src/lib.rs": "pub fn charge(cents: u64) -> Result<Receipt, Error> {\n    let receipt = gateway::send(cents)?;\n    Ok(receipt)\n}\n"
+      },
+      "head": {
+        "src/lib.rs": "pub fn charge(cents: u64) -> Result<Receipt, Error> {\n    #[cfg(not(test))]\n    limits::check(cents)?;\n    let receipt = gateway::send(cents)?;\n    Ok(receipt)\n}\n"
+      }
+    },
+    {
+      "name": "env: rs: cfg(not(test)) moved to another file",
+      "expect": [],
+      "note": "It is as it was.",
+      "base": {
+        "src/lib.rs": "pub fn charge(cents: u64) -> Result<Receipt, Error> {\n    let receipt = gateway::send(cents)?;\n    Ok(receipt)\n}\n",
+        "src/main.rs": "#[cfg(not(test))]\nfn main() {\n    run();\n}\n"
+      },
+      "head": {
+        "src/main.rs": "mod start;\n",
+        "src/start.rs": "#[cfg(not(test))]\npub fn main() {\n    run();\n}\n"
+      }
     }
   ]
 }

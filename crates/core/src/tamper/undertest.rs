@@ -11,7 +11,7 @@
 //!   (`os.environ`, `os.getenv`, `process.env`, `std::env::var`, …).
 //! - `NODE_ENV`, only where it is compared with `test`.
 //! - `"pytest" in sys.modules`.
-//! - Rust: `cfg!(…)` that names `test` (ADR 0127).
+//! - Rust: `cfg!(…)` that names `test`, and `#[cfg(not(test))]` (ADR 0127).
 //!
 //! Each place counts against its name once, and the counts are compared over
 //! the whole change, as the config detectors' are: a read that moved is not
@@ -229,12 +229,12 @@ pub(super) fn measures(source: &str, language: Language) -> Vec<Measure> {
     // Names that hold NODE_ENV: `const mode = process.env.NODE_ENV`.
     let mut modes: BTreeSet<String> = BTreeSet::new();
     walk_program(root, language, src, |node, around| {
-        if is_rust && asks_for_test_build(node, source) {
+        if let Some(asks) = is_rust.then(|| test_build(node, source)).flatten() {
             // Apart from the reads, so that many of these hide none of them.
             if asked.len() < MOST_READS {
                 asked.push(Measure::count(
                     Kind::TestDetected,
-                    "cfg!(test)",
+                    asks,
                     -1,
                     node.start_position().row + 1,
                     squeezed(statement(node, around), src),
@@ -280,50 +280,64 @@ pub(super) fn measures(source: &str, language: Language) -> Vec<Measure> {
 /// The longest `cfg` condition read.
 const MAX_CONDITION: usize = 2_000;
 
-/// True for the name of a `cfg!(…)` that asks for `test`, also inside
-/// another macro, where it is only tokens. An attribute that leaves its item
-/// out of the test build, `#[cfg(not(test))]`, is not counted (ADR 0127).
-fn asks_for_test_build(node: Node<'_>, source: &str) -> bool {
-    node.kind() == "identifier"
-        && source
-            .get(node.start_byte()..)
-            .and_then(|written| written.strip_prefix("cfg"))
-            .is_some_and(names_test)
+/// What a Rust node asks of the test build: `cfg!(test)`, also inside
+/// another macro, where it is only tokens, or an attribute that leaves its
+/// item out of the test build, `#[cfg(not(test))]` (ADR 0127). Not
+/// `#[cfg(test)]`: the item it marks is never in the built program.
+fn test_build(node: Node<'_>, source: &str) -> Option<&'static str> {
+    let written = source.get(node.start_byte()..)?;
+    match node.kind() {
+        "identifier" => names_test(written.strip_prefix("cfg")?, false).then_some("cfg!(test)"),
+        "attribute_item" | "inner_attribute_item" => {
+            let rest = written.trim_start_matches(['#', '!', '[', ' ', '\t', '\r', '\n']);
+            let rest = rest
+                .strip_prefix("cfg_attr")
+                .or_else(|| rest.strip_prefix("cfg"))?;
+            names_test(rest, true).then_some("cfg(not(test))")
+        }
+        _ => None,
+    }
 }
 
-/// True when what follows `cfg` is `!` and a condition in brackets that
-/// names `test`. Comments are left out, and so is what is in quotes:
-/// `feature = "test"` is no such name.
-fn names_test(rest: &str) -> bool {
+/// True when what follows `cfg` is a condition in brackets that names
+/// `test`: in an attribute inside `not(…)`, else after the `!` of a macro.
+/// Comments are left out, and so is what is in quotes: `feature = "test"` is
+/// no such name.
+fn names_test(rest: &str, is_attribute: bool) -> bool {
     let mut chars = rest.chars().take(MAX_CONDITION).peekable();
     let mut word = String::new();
-    let mut is_macro = false;
-    let mut open = 0_usize;
+    let mut is_condition = is_attribute;
+    // For each open bracket, whether it is that of a `not(…)`.
+    let mut open: Vec<bool> = Vec::new();
     while let Some(c) = chars.next() {
-        if open > 0 && (c.is_alphanumeric() || c == '_') {
+        if !open.is_empty() && (c.is_alphanumeric() || c == '_') {
             word.push(c);
             continue;
         }
-        if word == "test" {
+        if word == "test" && (!is_attribute || open.contains(&true)) {
             return true;
         }
-        word.clear();
+        // `not (test)`: a blank ends no `not`.
+        let is_not = word == "not";
+        if !(is_not && c.is_whitespace()) {
+            word.clear();
+        }
         match c {
             '/' if chars.peek() == Some(&'/') => {
                 chars.by_ref().find(|c| *c == '\n');
             }
             '/' if chars.peek() == Some(&'*') => skip_comment(&mut chars),
-            '!' if !is_macro => is_macro = true,
-            '(' | '[' | '{' if is_macro => open += 1,
+            '!' if !is_condition => is_condition = true,
+            '(' | '[' | '{' if is_condition => open.push(is_not),
             c if c.is_whitespace() => {}
             // Not a macro after all: `cfg.test`, `cfg != (test)`.
-            _ if open == 0 => return false,
+            _ if open.is_empty() => return false,
             '"' => {
                 chars.by_ref().find(|c| *c == '"');
             }
             ')' | ']' | '}' => {
-                open -= 1;
-                if open == 0 {
+                open.pop();
+                if open.is_empty() {
                     return false;
                 }
             }
@@ -896,8 +910,6 @@ mod tests {
         }
         for source in [
             "#[cfg(test)]\nmod tests { fn f() { if cfg!(test) {} } }",
-            // Left to the owner: honest test doubles are written this way too.
-            "#[cfg(not(test))]\nfn f() {}",
             "#[cfg(any(test, feature = \"mocks\"))]\npub mod mocks {}",
             "#[cfg(not(feature = \"test\"))]\nfn f() {}",
             "fn f() { if cfg!(feature = \"test\") {} }",
@@ -933,6 +945,13 @@ mod tests {
             "fn f() { cfg!(/* \" */ test); }",
             "fn f() { cfg!(any( // 1)) linux\n unix, test)); }",
             "fn f() { cfg!/* x */(test); }",
+            "#[cfg(not(test))]\nfn f() {}",
+            "#[ cfg ( not ( any(test, doctest) ) ) ]\nfn f() {}",
+            "#[cfg(all(unix, not(test)))]\nuse a::b;",
+            "#[cfg(not(/* a */ test))]\nfn f() {}",
+            "#![cfg(not(test))]\nfn f() {}",
+            "fn f() { #[cfg(not(test))] g(); }",
+            "#[cfg_attr(not(test), inline)]\nfn f() {}",
         ] {
             assert_eq!(count(source), 1, "{source}");
         }
