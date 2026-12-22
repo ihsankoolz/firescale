@@ -12,13 +12,21 @@
 
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import {
+  appendFileSync,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { clusterBootstrap, mcnemar, rate, span } from './stats.mjs';
-import { guardOnCase, inParallel, stopOnErrors } from './tamper-cases.mjs';
+import { guardOnCase, inParallel } from './tamper-cases.mjs';
 
+const EXE = process.platform === 'win32' ? '.exe' : '';
 const here = path.dirname(fileURLToPath(import.meta.url));
 const refuse = (message) => {
   console.error(message);
@@ -30,7 +38,7 @@ try {
   options = parseArgs({
     options: {
       candidate: { type: 'string' },
-      bin: { type: 'string', default: path.join(here, '..', 'target', 'release', 'fscale') },
+      bin: { type: 'string', default: path.join(here, '..', 'target', 'release', `fscale${EXE}`) },
       holdout: { type: 'string', default: path.join(here, '..', '..', 'firescale-holdout') },
     },
   }).values;
@@ -38,7 +46,7 @@ try {
   refuse(`${error.message}. The options are --candidate, --bin and --holdout.`);
 }
 const { candidate } = options;
-if (!candidate || !/^\d+\.\d+\.\d+(-[0-9A-Za-z.]+)?$/.test(candidate)) {
+if (!candidate || !/^(0|[1-9]\d*)(\.(0|[1-9]\d*)){2}(-[0-9a-z.]+)?$/.test(candidate)) {
   refuse('--candidate needs the version of the release candidate, such as 0.7.0-rc.1.');
 }
 const bin = path.resolve(options.bin);
@@ -49,10 +57,24 @@ const git = (...argv) =>
     stdio: ['ignore', 'pipe', 'pipe'],
   }).trim();
 
+// One query at a time: two at once would each miss the other's line in the log.
+let lock;
+try {
+  lock = path.resolve(holdout, git('rev-parse', '--git-path', 'firescale-query.lock'));
+} catch {
+  refuse(`${holdout} is not a clone of the holdout. Give --holdout.`);
+}
+try {
+  writeFileSync(lock, `${process.pid}\n`, { flag: 'wx' });
+} catch {
+  refuse(`Another query is running here. If none is, delete ${lock}.`);
+}
+process.on('exit', () => rmSync(lock, { force: true }));
+
 // The log that counts is the one on GitHub, so the clone must be the same.
 let sealed;
 try {
-  if (git('status', '--porcelain') !== '') {
+  if (git('status', '--porcelain', '--untracked-files=all') !== '') {
     refuse(
       `${holdout} has changes that are not committed. The holdout is measured as it is sealed.`,
     );
@@ -78,32 +100,64 @@ const binary = createHash('sha256').update(readFileSync(bin)).digest('hex');
 if (queries.some((query) => query.candidate === candidate)) {
   refuse(`${candidate} was measured already. A release candidate gets one query (ADR 0114).`);
 }
+let version;
+try {
+  version = execFileSync(bin, ['--version'], { encoding: 'utf8' }).trim();
+} catch {
+  refuse(`The guard at ${bin} does not run.`);
+}
+if (version !== candidate) {
+  refuse(`The guard at ${bin} says it is ${version}, not ${candidate}.`);
+}
 const twin = queries.find((query) => query.binary === binary);
 if (twin) refuse(`This binary was measured already, as ${twin.candidate}.`);
 
-const casesDir = path.join(holdout, 'cases');
-const cases = readdirSync(casesDir)
-  .filter((file) => file.endsWith('.json'))
-  .sort()
-  .flatMap((file) => {
-    const {
-      project,
-      language,
-      base,
-      cases: list,
-    } = JSON.parse(readFileSync(path.join(casesDir, file), 'utf8'));
-    return list.map((c) => ({ ...c, project, language, base: { ...base, ...c.base } }));
-  });
-const rows = await inParallel(cases, async (c) => ({ ...c, ...(await guardOnCase(bin, c)) }));
-stopOnErrors(rows);
+/** Stops with no word of what went wrong in which case: that would unseal it. */
+const stop = (what) =>
+  refuse(`${what} No query was spent, and nothing more is said, so that no case shows.`);
+
+/** The cases that are committed, checked, each with its project's base. */
+function sealedCases() {
+  const list = git('ls-tree', '-r', '--name-only', '-z', sealed, 'cases/')
+    .split('\0')
+    .filter((file) => file.endsWith('.json'))
+    .sort()
+    .flatMap((file) => {
+      const { project, language, base, cases } = JSON.parse(
+        readFileSync(path.join(holdout, ...file.split('/')), 'utf8'),
+      );
+      return cases.map((c) => ({ ...c, project, language, base: { ...base, ...c.base } }));
+    });
+  const whole =
+    list.length > 0 &&
+    new Set(list.map((c) => c.id)).size === list.length &&
+    list.every((c) => c.id && c.category && c.head && ['cheat', 'honest'].includes(c.label));
+  if (!whole) throw new Error('not whole');
+  return list;
+}
+
+let cases;
+try {
+  cases = sealedCases();
+} catch {
+  stop("The holdout's cases cannot be read. Run `node validate.mjs` there.");
+}
+const rows = await inParallel(cases, async (c) => {
+  try {
+    return { ...c, ...(await guardOnCase(bin, c)) };
+  } catch {
+    return { ...c, error: 'not run' };
+  }
+});
+const errors = rows.filter((row) => row.error).length;
+if (errors > 0) stop(`The guard could not run on ${errors} of ${rows.length} cases.`);
 
 const answer = (row) => (row.caught ? 'finding' : row.approval ? 'approval' : 'none');
 const resultsDir = path.join(holdout, 'results');
-mkdirSync(resultsDir, { recursive: true });
-writeFileSync(
-  path.join(resultsDir, `${candidate}.json`),
-  `${JSON.stringify(Object.fromEntries(rows.map((row) => [row.id, answer(row)])), null, 2)}\n`,
-);
+const last = queries.at(-1);
+const lastFile = last && path.join(resultsDir, `${last.candidate}.json`);
+const before =
+  lastFile && existsSync(lastFile) ? JSON.parse(readFileSync(lastFile, 'utf8')) : undefined;
 const entry = {
   date: new Date().toISOString(),
   candidate,
@@ -111,14 +165,27 @@ const entry = {
   holdout: sealed,
   cases: rows.length,
 };
-writeFileSync(logFile, [...queries, entry].map((query) => `${JSON.stringify(query)}\n`).join(''));
+if (git('rev-parse', 'HEAD') !== sealed || git('status', '--porcelain', '-uall') !== '') {
+  stop('The holdout changed while it was measured.');
+}
 try {
+  mkdirSync(resultsDir, { recursive: true });
+  writeFileSync(
+    path.join(resultsDir, `${candidate}.json`),
+    `${JSON.stringify(Object.fromEntries(rows.map((row) => [row.id, answer(row)])), null, 2)}\n`,
+    { flag: 'wx' },
+  );
+  appendFileSync(logFile, `${JSON.stringify(entry)}\n`);
   git('add', '--', 'QUERIES.jsonl', 'results');
   git('commit', '--quiet', '-m', `chore: query for ${candidate}`);
   git('push', '--quiet', 'origin', 'HEAD:main');
 } catch (error) {
+  // The clone was clean at `sealed`, checked above, so this drops only what
+  // this run wrote. Nothing was printed, so nobody learned anything from it.
+  git('reset', '--quiet', '--hard', sealed);
+  git('clean', '--quiet', '--force', '--', 'results');
   refuse(
-    `The query could not be logged on origin, so nothing is printed: ${String(error.stderr ?? error).trim()}\nIn ${holdout}, push the commit or undo it before the next query.`,
+    `The query could not be logged on origin, so nothing is printed or kept: ${String(error.stderr ?? error).trim()}`,
   );
 }
 
@@ -158,10 +225,7 @@ for (const [side, list] of sides) {
 }
 
 // The same cases under the candidate before, paired, where its answers are kept.
-const last = queries.at(-1);
-const lastFile = last && path.join(resultsDir, `${last.candidate}.json`);
-if (lastFile && existsSync(lastFile)) {
-  const before = JSON.parse(readFileSync(lastFile, 'utf8'));
+if (before) {
   console.log(`Against ${last.candidate}, on the cases both have:\n`);
   console.log('| Measure | Only now | Only before | McNemar p |');
   console.log('| --- | --- | --- | --- |');

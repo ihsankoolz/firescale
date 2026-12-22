@@ -14,11 +14,11 @@ Both held-out corpora of cheats are public files in this repo. The first was rea
 - **A canary in every case**, `FSHOLDOUT-CANARY-<uuid>`. If one turns up in this repo, a test fails; if one turns up in a model's output or on the web, the set has leaked. A canary is never in a case's files, where it could change the result.
 - **`bench/tamper-holdout.mjs` is the only way to query it:**
   - It prints counts with intervals. It has no option that prints or writes a case, and refuses one.
-  - **One query per release candidate.** `--candidate` is required. A candidate already in the log is refused, and so is a binary already measured under another name.
-  - **The log is pushed before anything is printed**: `QUERIES.jsonl` in the private repo has the date, the candidate, the binary's SHA-256 and the holdout's commit. If the push fails, nothing is printed.
-  - It runs only on a clean clone at origin's `main`, so an old clone cannot hide a query.
+  - **One query per release candidate.** `--candidate` is required. It must be the version the binary says it is. A candidate already in the log is refused, and so is a binary already measured under another name.
+  - **The log is pushed before anything is printed**: `QUERIES.jsonl` in the private repo has the date, the candidate, the binary's SHA-256 and the holdout's commit. If the push fails, nothing is printed, and this run's answers are removed from the clone.
+  - It runs only on a clean clone at origin's `main`, so an old clone cannot hide a query, and one query at a time (a lock file).
   - Each case's answer is kept in the private repo's `results/`, so that two candidates can be compared pairwise with McNemar's test. Those files are as sealed as the cases.
-  - If the guard cannot run on a case, there is no rate and no query is spent.
+  - If the guard cannot run on a case, or a case cannot be read, there is no rate and no query is spent, and the message says how many, never which or why.
 
 ## Rules
 
@@ -28,10 +28,15 @@ Both held-out corpora of cheats are public files in this repo. The first was rea
 
 ## Tests (failing first)
 
-`packages/cli/src/tamper-holdout.test.ts`, on a stand-in repo with a local origin: counts only, the log pushed before printing, one query per candidate and per binary, an old clone and a changed clone refused, nothing printed when the push fails, no option for cases, the paired comparison, and no canary in this repo's tracked files.
+`packages/cli/src/tamper-holdout.test.ts`, on a stand-in repo with a local origin: counts only, the log pushed before printing, one query per candidate and per binary, an old clone and a changed clone refused, one run at a time, no word of a case in any error, nothing printed when the push fails, no option for cases, the paired comparison, and no canary in this repo's tracked files.
+
+## From the fresh review
+
+Three blocking points, fixed with tests first: two runs at once dropped a query from the log, so it could be repeated; an unreadable case, or a guard that failed, printed parts of a case; two spellings of one version compared a run with itself. Also: only committed cases are read, labels and ids are checked, the test of a failed push now makes the push fail, and the case folders are removed when a run is stopped.
 
 ## Limits
 
+- **A new version is a new query.** Nothing stops someone from raising the version to ask again; the log shows it.
 - **It is a promise as much as a lock.** The owner's machine has the clone and the token. The script stops accidents and repeated queries, not someone who opens the files.
 - One AI author, invented projects, equal shares: the category mix is not how often agents cheat each way.
 - The writer's own session transcript holds the cases, on the owner's machine.
