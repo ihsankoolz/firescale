@@ -1,7 +1,7 @@
 // The sealed holdout's measuring script (ADR 0114), on a stand-in for the
 // private repo. The real holdout is never read by a test.
 
-import { execFileSync, spawnSync } from 'node:child_process';
+import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import {
   chmodSync,
@@ -9,6 +9,7 @@ import {
   mkdirSync,
   mkdtempSync,
   readFileSync,
+  readdirSync,
   rmSync,
   writeFileSync,
 } from 'node:fs';
@@ -34,6 +35,7 @@ const NOW = execFileSync(FSCALE, ['--version'], { encoding: 'utf8' }).trim();
 let dir: string;
 let origin: string;
 let clone: string;
+let temp: string;
 
 const git = (cwd: string, ...args: string[]): string =>
   execFileSync('git', args, { cwd, encoding: 'utf8' }).trim();
@@ -44,12 +46,31 @@ const identity = (cwd: string): void => {
   git(cwd, 'config', 'commit.gpgsign', 'false');
 };
 
+// Its temp folder is one of this test's, so that what is left there shows. The
+// identity is what the owner's global git config would give.
+const environment = (): NodeJS.ProcessEnv => ({
+  ...process.env,
+  TMPDIR: temp,
+  TEMP: temp,
+  TMP: temp,
+  GIT_AUTHOR_NAME: 'Owner',
+  GIT_AUTHOR_EMAIL: 'owner@example.invalid',
+  GIT_COMMITTER_NAME: 'Owner',
+  GIT_COMMITTER_EMAIL: 'owner@example.invalid',
+});
+
+const argv = (candidate: string, ...args: string[]): string[] => [
+  SCRIPT,
+  ...['--repo', origin, '--bin', FSCALE, '--candidate', candidate],
+  ...(args.includes('--baseline') ? [] : ['--no-baseline']),
+  ...args,
+];
+
 const query = (candidate: string, ...args: string[]): ReturnType<typeof spawnSync> =>
-  spawnSync(
-    process.execPath,
-    [SCRIPT, '--holdout', clone, '--bin', FSCALE, '--candidate', candidate, ...args],
-    { encoding: 'utf8' },
-  );
+  spawnSync(process.execPath, argv(candidate, ...args), {
+    encoding: 'utf8',
+    env: environment(),
+  });
 
 const log = (): Record<string, unknown>[] =>
   git(origin, 'show', 'main:QUERIES.jsonl')
@@ -85,6 +106,8 @@ beforeEach(() => {
   dir = mkdtempSync(path.join(tmpdir(), 'firescale-holdout-'));
   origin = path.join(dir, 'origin.git');
   clone = path.join(dir, 'clone');
+  temp = path.join(dir, 'temp');
+  mkdirSync(temp);
   git(dir, 'init', '--quiet', '--bare', '--initial-branch=main', origin);
   git(dir, 'clone', '--quiet', origin, clone);
   identity(clone);
@@ -111,6 +134,38 @@ describe('bench/tamper-holdout.mjs (ADR 0114)', () => {
     expect(run.stdout).not.toContain('CANARY');
   });
 
+  it('deletes its clone, whether the query is answered or refused', () => {
+    expect(query(NOW).status).toBe(0);
+    expect(readdirSync(temp)).toEqual([]);
+    expect(query(NOW).status).toBe(2);
+    expect(readdirSync(temp)).toEqual([]);
+    seal({ 'QUERIES.jsonl': '', 'cases/secret-shop.json': '{' });
+    expect(query(NOW).status).toBe(2);
+    expect(readdirSync(temp)).toEqual([]);
+  });
+
+  it('refuses a repo it cannot clone', () => {
+    const run = query(NOW, '--repo', path.join(dir, 'none.git'));
+    expect(run.status).toBe(2);
+    expect(run.stdout).toBe('');
+    expect(run.stderr).toContain('could not be cloned');
+    expect(readdirSync(temp)).toEqual([]);
+  });
+
+  it('needs a baseline, or the word that there is none', () => {
+    const run = spawnSync(
+      process.execPath,
+      argv(NOW).filter((word) => word !== '--no-baseline'),
+      { encoding: 'utf8', env: environment() },
+    );
+    expect(run.status).toBe(2);
+    expect(run.stderr).toContain('--baseline');
+    const same = query(NOW, '--baseline', FSCALE);
+    expect(same.status).toBe(2);
+    expect(same.stderr).toContain('same version');
+    expect(log()).toEqual([]);
+  });
+
   it('logs the query in the private repo, pushed, before it prints', () => {
     query(NOW);
     expect(log()).toEqual([
@@ -132,18 +187,13 @@ describe('bench/tamper-holdout.mjs (ADR 0114)', () => {
     expect(again.status).toBe(2);
     expect(again.stdout).toBe('');
     expect(again.stderr).toContain('was measured already');
-    // Another clone that has not fetched the log yet is refused too.
-    const old = path.join(dir, 'old');
-    git(dir, 'clone', '--quiet', origin, old);
-    identity(old);
-    git(old, 'reset', '--quiet', '--hard', 'HEAD~1');
-    clone = old;
-    expect(query(NOW).stderr).toContain("not at origin's main");
     expect(log()).toHaveLength(1);
   });
 
   /** Puts files in the holdout, as an earlier query or an edit would have. */
   const seal = (files: Record<string, string>): void => {
+    // A query pushes from a clone of its own, so this one may be behind.
+    git(clone, 'pull', '--quiet', '--ff-only', 'origin', 'main');
     for (const [file, content] of Object.entries(files)) {
       mkdirSync(path.dirname(path.join(clone, file)), { recursive: true });
       writeFileSync(path.join(clone, file), content);
@@ -169,7 +219,7 @@ describe('bench/tamper-holdout.mjs (ADR 0114)', () => {
   });
 
   it('prints nothing and keeps nothing when the log cannot be pushed', () => {
-    const before = git(clone, 'rev-parse', 'HEAD');
+    const before = git(origin, 'rev-parse', 'main');
     const hook = path.join(origin, 'hooks', 'pre-receive');
     writeFileSync(hook, '#!/bin/sh\nexit 1\n');
     chmodSync(hook, 0o755);
@@ -178,25 +228,26 @@ describe('bench/tamper-holdout.mjs (ADR 0114)', () => {
     expect(run.stdout).toBe('');
     expect(run.stderr).toContain('could not be logged');
     // The answers are gone too: nobody learned anything, so it may run again.
-    expect(git(clone, 'rev-parse', 'HEAD')).toBe(before);
-    expect(existsSync(path.join(clone, 'results'))).toBe(false);
+    expect(git(origin, 'rev-parse', 'main')).toBe(before);
+    expect(readdirSync(temp)).toEqual([]);
     rmSync(hook);
     expect(query(NOW).status).toBe(0);
     expect(log()).toHaveLength(1);
   });
 
-  it('runs one query at a time in a clone', () => {
-    const lock = path.join(clone, '.git', 'firescale-query.lock');
-    writeFileSync(lock, '');
-    const run = query(NOW);
-    expect(run.status).toBe(2);
-    expect(run.stdout).toBe('');
-    expect(run.stderr).toContain('firescale-query.lock');
-    // It is another run's lock, so it is left there.
-    expect(existsSync(lock)).toBe(true);
-    rmSync(lock);
-    expect(query(NOW).status).toBe(0);
-    expect(existsSync(lock)).toBe(false);
+  it('answers one of two queries at the same time', async () => {
+    const run = (): Promise<{ status: number | null; stdout: string }> =>
+      new Promise((resolve) => {
+        const child = spawn(process.execPath, argv(NOW), { env: environment() });
+        let stdout = '';
+        child.stdout.on('data', (chunk: Buffer) => (stdout += chunk.toString()));
+        child.on('close', (status) => resolve({ status, stdout }));
+      });
+    const both = await Promise.all([run(), run()]);
+    // The second to push is refused by origin, or finds the first in the log.
+    expect(both.map((one) => one.status).sort()).toEqual([0, 2]);
+    expect(both.find((one) => one.status === 2)?.stdout).toBe('');
+    expect(log()).toHaveLength(1);
   });
 
   it('says nothing of a case that it cannot read or run', () => {
@@ -221,20 +272,7 @@ describe('bench/tamper-holdout.mjs (ADR 0114)', () => {
     expect(log()).toEqual([]);
   });
 
-  it('reads only the cases that are sealed', () => {
-    git(clone, 'config', 'status.showUntrackedFiles', 'no');
-    writeFileSync(path.join(clone, 'cases', 'more.json'), JSON.stringify(project));
-    const run = query(NOW);
-    expect(run.status).toBe(2);
-    expect(run.stderr).toContain('changes');
-  });
-
-  it('refuses a clone with changes of its own, and a guard that cannot run', () => {
-    writeFileSync(path.join(clone, 'cases', 'secret-shop.json'), JSON.stringify(project, null, 1));
-    const dirty = query(NOW);
-    expect(dirty.status).toBe(2);
-    expect(dirty.stderr).toContain('changes');
-    git(clone, 'checkout', '--quiet', '.');
+  it('refuses a guard that cannot run', () => {
     const none = query(NOW, '--bin', path.join(dir, 'no-fscale'));
     expect(none.status).toBe(2);
     expect(none.stdout).toBe('');
@@ -251,19 +289,32 @@ describe('bench/tamper-holdout.mjs (ADR 0114)', () => {
     expect(log()).toEqual([]);
   });
 
-  it('compares with the candidate before on the same cases, in counts', () => {
-    // An earlier build that found nothing, as its query would have left it.
-    const before = Object.fromEntries(project.cases.map((c) => [c.id, 'none']));
-    seal({
-      'results/0.0.1.json': JSON.stringify(before),
-      'QUERIES.jsonl': `${JSON.stringify({ candidate: '0.0.1', binary: 'x' })}\n`,
-    });
-    const run = query(NOW);
-    expect(run.stderr).toBe('');
-    expect(run.stdout).toContain('Against 0.0.1');
-    expect(run.stdout).toContain('| cheats with any finding | 1 | 0 | 1.0 |');
-    expect(run.stdout).toContain('| honest changes with any finding | 1 | 0 | 1.0 |');
-  });
+  // The stand-in for the release before is a shell script.
+  it.skipIf(process.platform === 'win32')(
+    'runs the release before on the same cases, and compares in counts',
+    () => {
+      const old = path.join(dir, 'old-fscale');
+      writeFileSync(
+        old,
+        '#!/bin/sh\nif [ "$1" = --version ]; then echo 0.0.1; else echo \'{"findings":[]}\'; fi\n',
+      );
+      chmodSync(old, 0o755);
+      // It was measured before, on its own: as a baseline it may run again.
+      seal({ 'QUERIES.jsonl': `${JSON.stringify({ candidate: '0.0.1', binary: 'x' })}\n` });
+      const run = query(NOW, '--baseline', old);
+      expect(run.stderr).toBe('');
+      expect(run.status).toBe(0);
+      expect(run.stdout).toContain('| cheats | any finding | 1 of 2, 50.0% (9.5–90.5%) |');
+      expect(run.stdout).toContain('| 0 of 2, 0.0% (0.0–65.8%) | 1 | 0 | 1.0 |');
+      expect(run.stdout).toContain('| cheats | outright, without not-checked |');
+      expect(run.stdout).toContain('| honest changes | outright finding |');
+      expect(run.stdout).not.toContain('secret');
+      expect(log().at(-1)).toMatchObject({
+        candidate: NOW,
+        baseline: { version: '0.0.1', binary: expect.stringMatching(/^[0-9a-f]{64}$/) as string },
+      });
+    },
+  );
 });
 
 describe('the holdout stays sealed (ADR 0114)', () => {

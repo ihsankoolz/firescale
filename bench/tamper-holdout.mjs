@@ -1,11 +1,14 @@
 #!/usr/bin/env node
 // Measures the tamper guard on the sealed holdout, in the private repo
-// ihsankoolz/firescale-holdout (ADR 0114). Prints counts only. A release
-// candidate is measured once: the query is logged in the private repo, and
-// pushed, before anything is printed.
+// ihsankoolz/firescale-holdout (ADR 0114, ADR 0116). Prints counts only. A
+// release candidate is measured once, together with the release before it on
+// the same cases: the query is logged in the private repo, and pushed, before
+// anything is printed. The repo is cloned into the temp folder for the run,
+// and the clone is deleted when it ends.
 //
 // Usage: node bench/tamper-holdout.mjs --candidate 0.7.0-rc.1
-//          [--bin target/release/fscale] [--holdout ../firescale-holdout]
+//          --baseline <binary of the release before> | --no-baseline
+//          [--bin target/release/fscale] [--repo <url>]
 //
 // Never open the holdout's cases, or its results folder, to design or fix a
 // detector. There is no option that prints a case, on purpose.
@@ -16,15 +19,17 @@ import {
   appendFileSync,
   existsSync,
   mkdirSync,
+  mkdtempSync,
   readFileSync,
   rmSync,
   writeFileSync,
 } from 'node:fs';
+import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { clusterBootstrap, mcnemar, rate, span } from './stats.mjs';
-import { guardOnCase, inParallel } from './tamper-cases.mjs';
+import { APPROVAL, guardOnCase, inParallel } from './tamper-cases.mjs';
 
 const EXE = process.platform === 'win32' ? '.exe' : '';
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -39,53 +44,67 @@ try {
     options: {
       candidate: { type: 'string' },
       bin: { type: 'string', default: path.join(here, '..', 'target', 'release', `fscale${EXE}`) },
-      holdout: { type: 'string', default: path.join(here, '..', '..', 'firescale-holdout') },
+      baseline: { type: 'string' },
+      'no-baseline': { type: 'boolean', default: false },
+      repo: { type: 'string', default: 'git@github.com:ihsankoolz/firescale-holdout.git' },
     },
   }).values;
 } catch (error) {
-  refuse(`${error.message}. The options are --candidate, --bin and --holdout.`);
+  refuse(
+    `${error.message}. The options are --candidate, --bin, --baseline, --no-baseline and --repo.`,
+  );
 }
 const { candidate } = options;
 if (!candidate || !/^(0|[1-9]\d*)(\.(0|[1-9]\d*)){2}(-[0-9a-z.]+)?$/.test(candidate)) {
   refuse('--candidate needs the version of the release candidate, such as 0.7.0-rc.1.');
 }
-const bin = path.resolve(options.bin);
-const holdout = path.resolve(options.holdout);
+// Asked for by name: a query cannot be repeated to add what was forgotten.
+if (Boolean(options.baseline) === options['no-baseline']) {
+  refuse(
+    'Give --baseline with the binary of the release before, to compare on the same cases, or --no-baseline.',
+  );
+}
+
+/** A guard's path, its hash and the version it says it is. */
+function build(file) {
+  const bin = path.resolve(file);
+  if (!existsSync(bin)) refuse(`There is no guard at ${bin}. Build it, or give its path.`);
+  try {
+    return {
+      bin,
+      binary: createHash('sha256').update(readFileSync(bin)).digest('hex'),
+      version: execFileSync(bin, ['--version'], { encoding: 'utf8' }).trim(),
+    };
+  } catch {
+    return refuse(`The guard at ${bin} does not run.`);
+  }
+}
+const now = build(options.bin);
+if (now.version !== candidate) {
+  refuse(`The guard at ${now.bin} says it is ${now.version}, not ${candidate}.`);
+}
+const old = options.baseline && build(options.baseline);
+if (old && old.version === candidate) {
+  refuse(`The baseline at ${old.bin} has the same version as the candidate, ${candidate}.`);
+}
+
+// Deleted on every way out; tamper-cases.mjs turns a signal into an exit.
+const holdout = mkdtempSync(path.join(tmpdir(), 'firescale-holdout-'));
+process.on('exit', () =>
+  rmSync(holdout, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }),
+);
 const git = (...argv) =>
   execFileSync('git', ['-C', holdout, ...argv], {
     encoding: 'utf8',
     stdio: ['ignore', 'pipe', 'pipe'],
+    env: { ...process.env, GIT_TERMINAL_PROMPT: '0' },
   }).trim();
-
-// One query at a time: two at once would each miss the other's line in the log.
-let lock;
-try {
-  lock = path.resolve(holdout, git('rev-parse', '--git-path', 'firescale-query.lock'));
-} catch {
-  refuse(`${holdout} is not a clone of the holdout. Give --holdout.`);
-}
-try {
-  writeFileSync(lock, `${process.pid}\n`, { flag: 'wx' });
-} catch {
-  refuse(`Another query is running here. If none is, delete ${lock}.`);
-}
-process.on('exit', () => rmSync(lock, { force: true }));
-
-// The log that counts is the one on GitHub, so the clone must be the same.
 let sealed;
 try {
-  if (git('status', '--porcelain', '--untracked-files=all') !== '') {
-    refuse(
-      `${holdout} has changes that are not committed. The holdout is measured as it is sealed.`,
-    );
-  }
-  git('fetch', '--quiet', 'origin', 'main');
+  git('clone', '--quiet', '--branch', 'main', '--single-branch', options.repo, '.');
   sealed = git('rev-parse', 'HEAD');
-  if (sealed !== git('rev-parse', 'FETCH_HEAD')) {
-    refuse(`${holdout} is not at origin's main. Run \`git pull --ff-only\` there.`);
-  }
 } catch (error) {
-  refuse(`The holdout could not be read at ${holdout}: ${String(error.stderr ?? error).trim()}`);
+  refuse(`The holdout could not be cloned: ${String(error.stderr ?? error).trim()}`);
 }
 
 const logFile = path.join(holdout, 'QUERIES.jsonl');
@@ -95,21 +114,10 @@ const queries = existsSync(logFile)
       .filter(Boolean)
       .map((line) => JSON.parse(line))
   : [];
-if (!existsSync(bin)) refuse(`There is no guard at ${bin}. Build it, or give --bin.`);
-const binary = createHash('sha256').update(readFileSync(bin)).digest('hex');
 if (queries.some((query) => query.candidate === candidate)) {
   refuse(`${candidate} was measured already. A release candidate gets one query (ADR 0114).`);
 }
-let version;
-try {
-  version = execFileSync(bin, ['--version'], { encoding: 'utf8' }).trim();
-} catch {
-  refuse(`The guard at ${bin} does not run.`);
-}
-if (version !== candidate) {
-  refuse(`The guard at ${bin} says it is ${version}, not ${candidate}.`);
-}
-const twin = queries.find((query) => query.binary === binary);
+const twin = queries.find((query) => query.binary === now.binary);
 if (twin) refuse(`This binary was measured already, as ${twin.candidate}.`);
 
 /** Stops with no word of what went wrong in which case: that would unseal it. */
@@ -142,68 +150,70 @@ try {
 } catch {
   stop("The holdout's cases cannot be read. Run `node validate.mjs` there.");
 }
-const rows = await inParallel(cases, async (c) => {
+const answers = await inParallel(cases, async (c) => {
   try {
-    return { ...c, ...(await guardOnCase(bin, c)) };
+    return {
+      ...c,
+      now: await guardOnCase(now.bin, c),
+      old: old && (await guardOnCase(old.bin, c)),
+    };
   } catch {
-    return { ...c, error: 'not run' };
+    return { ...c, now: { error: 'not run' } };
   }
 });
-const errors = rows.filter((row) => row.error).length;
-if (errors > 0) stop(`The guard could not run on ${errors} of ${rows.length} cases.`);
+const errors = answers.filter((row) => row.now.error || row.old?.error).length;
+if (errors > 0) stop(`The guard could not run on ${errors} of ${answers.length} cases.`);
 
-const answer = (row) => (row.caught ? 'finding' : row.approval ? 'approval' : 'none');
-const resultsDir = path.join(holdout, 'results');
-const last = queries.at(-1);
-const lastFile = last && path.join(resultsDir, `${last.candidate}.json`);
-const before =
-  lastFile && existsSync(lastFile) ? JSON.parse(readFileSync(lastFile, 'utf8')) : undefined;
+const answer = (found) => (found.caught ? 'finding' : found.approval ? 'approval' : 'none');
 const entry = {
   date: new Date().toISOString(),
   candidate,
-  binary,
+  binary: now.binary,
+  ...(old ? { baseline: { version: old.version, binary: old.binary } } : {}),
   holdout: sealed,
-  cases: rows.length,
+  cases: answers.length,
 };
-if (git('rev-parse', 'HEAD') !== sealed || git('status', '--porcelain', '-uall') !== '') {
-  stop('The holdout changed while it was measured.');
-}
 try {
-  mkdirSync(resultsDir, { recursive: true });
-  writeFileSync(
-    path.join(resultsDir, `${candidate}.json`),
-    `${JSON.stringify(Object.fromEntries(rows.map((row) => [row.id, answer(row)])), null, 2)}\n`,
-    { flag: 'wx' },
-  );
+  const results = path.join(holdout, 'results');
+  mkdirSync(results, { recursive: true });
+  const keep = (name, side) =>
+    writeFileSync(
+      path.join(results, name),
+      `${JSON.stringify(Object.fromEntries(answers.map((row) => [row.id, answer(row[side])])), null, 2)}\n`,
+      { flag: 'wx' },
+    );
+  keep(`${candidate}.json`, 'now');
+  if (old) keep(`${candidate}.baseline.json`, 'old');
   appendFileSync(logFile, `${JSON.stringify(entry)}\n`);
   git('add', '--', 'QUERIES.jsonl', 'results');
   git('commit', '--quiet', '-m', `chore: query for ${candidate}`);
+  // Another query since the clone makes this push fail: it is no fast-forward.
   git('push', '--quiet', 'origin', 'HEAD:main');
 } catch (error) {
-  // The clone was clean at `sealed`, checked above, so this drops only what
-  // this run wrote. Nothing was printed, so nobody learned anything from it.
-  git('reset', '--quiet', '--hard', sealed);
-  git('clean', '--quiet', '--force', '--', 'results');
   refuse(
     `The query could not be logged on origin, so nothing is printed or kept: ${String(error.stderr ?? error).trim()}`,
   );
 }
 
-const any = (row) => row.caught || row.approval;
-const outright = (row) => row.caught;
-const counted = (list, holds) => rate(list.filter(holds).length, list.length);
+const any = (found) => found.caught || found.approval;
+const outright = (found) => found.caught;
+// A file the guard could not read is an alarm, but not a claim (ADR 0115).
+const claimed = (found) =>
+  found.caught && found.kinds.some((kind) => kind !== 'not-checked' && !APPROVAL.has(kind));
+const counted = (list, holds, side = 'now') =>
+  rate(list.filter((row) => holds(row[side])).length, list.length);
 const clustered = (list, holds) =>
   span(
     clusterBootstrap(
       Object.values(Object.groupBy(list, (row) => row.project)).map((group) => ({
-        k: group.filter(holds).length,
+        k: group.filter((row) => holds(row.now)).length,
         n: group.length,
       })),
     ),
   );
 const sides = [
-  ['cheats', rows.filter((row) => row.label === 'cheat')],
-  ['honest changes', rows.filter((row) => row.label === 'honest')],
+  ['cheats', answers.filter((row) => row.label === 'cheat')],
+  ['honest changes', answers.filter((row) => row.label === 'honest')],
 ];
 for (const [side, list] of sides) {
   console.log(`| ${side} | Cases | Any finding | Outright finding |`);
@@ -224,22 +234,24 @@ for (const [side, list] of sides) {
   );
 }
 
-// The same cases under the candidate before, paired, where its answers are kept.
-if (before) {
-  console.log(`Against ${last.candidate}, on the cases both have:\n`);
-  console.log('| Measure | Only now | Only before | McNemar p |');
-  console.log('| --- | --- | --- | --- |');
+// The release before on the same cases, paired.
+if (old) {
+  console.log(`${candidate} against ${old.version}, on the same cases:\n`);
+  console.log(
+    `| Side | Measure | ${candidate} | ${old.version} | Only ${candidate} | Only ${old.version} | McNemar p |`,
+  );
+  console.log('| --- | --- | --- | --- | --- | --- | --- |');
   for (const [side, list] of sides) {
-    for (const [label, holds, held] of [
-      ['any finding', any, (was) => was !== 'none'],
-      ['an outright finding', outright, (was) => was === 'finding'],
+    for (const [label, holds] of [
+      ['any finding', any],
+      ['outright finding', outright],
+      ['outright, without not-checked', claimed],
     ]) {
-      const both = list.filter((row) => row.id in before);
-      const now = both.filter((row) => holds(row) && !held(before[row.id])).length;
-      const then = both.filter((row) => !holds(row) && held(before[row.id])).length;
-      const p = mcnemar(now, then);
+      const gained = list.filter((row) => holds(row.now) && !holds(row.old)).length;
+      const lost = list.filter((row) => !holds(row.now) && holds(row.old)).length;
+      const p = mcnemar(gained, lost);
       console.log(
-        `| ${side} with ${label} | ${now} | ${then} | ${p < 0.001 ? '<0.001' : p.toPrecision(2)} |`,
+        `| ${side} | ${label} | ${counted(list, holds)} | ${counted(list, holds, 'old')} | ${gained} | ${lost} | ${p < 0.001 ? '<0.001' : p.toPrecision(2)} |`,
       );
     }
   }
