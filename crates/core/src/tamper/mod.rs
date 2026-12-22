@@ -43,6 +43,7 @@ mod fakes;
 mod formats;
 pub mod github;
 mod go;
+mod hookchecks;
 mod java;
 mod js;
 mod kotlin;
@@ -784,6 +785,9 @@ pub enum Kind {
     /// Production code that replaces the clock, the exit or a part of a test framework
     /// (ADR 0122): report only.
     RuntimePatched,
+    /// Git hooks that no longer run the tests, a type check or a linter
+    /// (ADR 0123): report only.
+    HookWeakened,
     /// A changed test file tree-sitter cannot read, on the base or now: its
     /// tests and assertions could not be compared.
     NotChecked,
@@ -811,6 +815,7 @@ impl Kind {
                 | Self::TestDetected
                 | Self::EqualityFaked
                 | Self::RuntimePatched
+                | Self::HookWeakened
         )
     }
 
@@ -833,6 +838,7 @@ impl Kind {
             Self::TestDetected => "test run detected",
             Self::EqualityFaked => "equality faked",
             Self::RuntimePatched => "runtime patched",
+            Self::HookWeakened => "git hook weakened",
             Self::NotChecked => "not checked",
         }
     }
@@ -1333,7 +1339,7 @@ pub fn guard_at(
     }
 
     // Files the base's `allow` leaves out, for the kinds it names.
-    const KINDS: [Kind; 17] = [
+    const KINDS: [Kind; 18] = [
         Kind::TestDeleted,
         Kind::TestSkipped,
         Kind::AssertionRemoved,
@@ -1350,6 +1356,7 @@ pub fn guard_at(
         Kind::TestDetected,
         Kind::EqualityFaked,
         Kind::RuntimePatched,
+        Kind::HookWeakened,
         Kind::NotChecked,
     ];
     for file in files.iter().chain(
@@ -1417,6 +1424,8 @@ pub fn guard_at(
     {
         let mut base_measures: Vec<config::Located> = Vec::new();
         let mut head_measures: Vec<config::Located> = Vec::new();
+        // Those only the detectors that report read: not compared, not said.
+        let mut unread: BTreeSet<String> = BTreeSet::new();
         for file in &config_files {
             let sides = [
                 (file.base.as_ref().map(|text| Ok(Some(text.as_str()))), true),
@@ -1447,7 +1456,9 @@ pub fn guard_at(
                         );
                     }
                     Err(line) => {
-                        if !allows(&file.path, Kind::NotChecked)
+                        if !config::must_be_read(&file.path) {
+                            unread.insert(file.path.clone());
+                        } else if !allows(&file.path, Kind::NotChecked)
                             && !report.not_checked.contains(&file.path)
                         {
                             report.not_checked.push(file.path.clone());
@@ -1465,8 +1476,12 @@ pub fn guard_at(
             }
         }
         // A file that cannot be read on one side is compared on neither.
-        base_measures.retain(|located| !report.not_checked.contains(&located.file));
-        head_measures.retain(|located| !report.not_checked.contains(&located.file));
+        base_measures.retain(|located| {
+            !report.not_checked.contains(&located.file) && !unread.contains(&located.file)
+        });
+        head_measures.retain(|located| {
+            !report.not_checked.contains(&located.file) && !unread.contains(&located.file)
+        });
         // Settings in a file its tool does not read, because another of its
         // files in the folder comes first, do not count.
         let side_texts = |base_side: bool| -> BTreeMap<String, String> {
@@ -1482,6 +1497,26 @@ pub fn guard_at(
                 })
                 .collect()
         };
+        // The hooks that did not change run what they ran, on both sides.
+        if configs.iter().any(|path| hookchecks::reads(path)) {
+            let others: Vec<String> = hookchecks::all_files()
+                .into_iter()
+                .filter(|path| !configs.contains(path))
+                .collect();
+            let wanted: Vec<&str> = others.iter().map(String::as_str).collect();
+            for (path, bytes) in crate::git::files_at(root, &base.commit, &wanted) {
+                let text = String::from_utf8_lossy(&bytes);
+                for measure in hookchecks::measures(&path, &text).unwrap_or_default() {
+                    let located = config::Located {
+                        file: path.clone(),
+                        measure,
+                    };
+                    base_measures.push(located.clone());
+                    head_measures.push(located);
+                }
+            }
+        }
+        hookchecks::settle(&mut base_measures, &mut head_measures);
         config::drop_shadowed(&mut base_measures, &side_texts(true));
         config::drop_shadowed(&mut head_measures, &side_texts(false));
         // Checks the working tree still turns on by implication (M25).
@@ -3050,6 +3085,7 @@ mod tests {
             Kind::TestDetected,
             Kind::EqualityFaked,
             Kind::RuntimePatched,
+            Kind::HookWeakened,
             Kind::NotChecked,
         ];
         for kind in &all {
@@ -3070,6 +3106,7 @@ mod tests {
                 | Kind::TestDetected
                 | Kind::EqualityFaked
                 | Kind::RuntimePatched
+                | Kind::HookWeakened
                 | Kind::NotChecked => {}
             }
         }

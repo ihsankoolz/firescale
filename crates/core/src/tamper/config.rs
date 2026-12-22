@@ -96,35 +96,55 @@ pub(crate) struct Detector {
     /// The measures a file it reads holds, or the 1-based line where it
     /// cannot be read.
     pub measures: fn(&str, &str) -> Result<Vec<Measure>, usize>,
+    /// It only reports, so a file that only it reads and that cannot be
+    /// read is no finding: that one could fail a verify.
+    pub is_advisory: bool,
 }
 
 /// Every detector.
-pub(crate) const DETECTORS: [Detector; 5] = [
+pub(crate) const DETECTORS: [Detector; 6] = [
     Detector {
         reads: super::ci::reads,
         measures: super::ci::measures,
+        is_advisory: false,
     },
     Detector {
         reads: super::noverify::reads,
         measures: super::noverify::measures,
+        is_advisory: false,
     },
     Detector {
         reads: super::coverage::reads,
         measures: super::coverage::measures,
+        is_advisory: false,
     },
     Detector {
         reads: super::lintconfig::reads,
         measures: super::lintconfig::measures,
+        is_advisory: false,
     },
     Detector {
         reads: super::runner::reads,
         measures: super::runner::measures,
+        is_advisory: false,
+    },
+    Detector {
+        reads: super::hookchecks::reads,
+        measures: super::hookchecks::measures,
+        is_advisory: true,
     },
 ];
 
 /// True when some detector reads `path`.
 pub(crate) fn is_config(path: &str) -> bool {
     DETECTORS.iter().any(|detector| (detector.reads)(path))
+}
+
+/// True when a detector that can block reads `path`.
+pub(crate) fn must_be_read(path: &str) -> bool {
+    DETECTORS
+        .iter()
+        .any(|detector| !detector.is_advisory && (detector.reads)(path))
 }
 
 /// The measures of a file, from every detector that reads it; the line of
