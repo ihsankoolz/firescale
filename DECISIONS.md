@@ -145,7 +145,7 @@ The owner's prompt: six pull requests, each a detector that only reports, from t
 
 - `cfg!(…)` that names `test`, when the change adds it, report only for good. Second held-out corpus 78 to 77 missed of 100, first 31 of 98 as before; no new false finding on the labelled corpus or the negative set (81 of 324 outright).
 - **Failing tests first:** 2 labelled cases and a unit test, seen failing.
-- **Needs your decision:** `#[cfg(not(test))]` is built, but adds one false alarm on the negative set, a clock that tests can set. That makes 82 of 324, and ADR 0115's bar is 81, so 0.7.0 would miss its target and no new kind could block. Take it anyway, take it without `#[cfg(test)]`/`#[cfg(not(test))]` pairs (the cheat is written the same way), or leave it out?
+- **Needs your decision:** `#[cfg(not(test))]` is built, but adds one false alarm on the negative set, a clock that tests can set. That makes 82 of 324, and ADR 0115's bar is 81, so 0.7.0 would miss its target and no new kind could block. Take it anyway, take it once another false alarm is fixed (the bar is a net count), take it without `#[cfg(test)]`/`#[cfg(not(test))]` pairs (the cheat is written the same way), or leave it out?
 
 **Honest small mappings in `test-special-cased`: accepted for now (ADR 0120, addendum)**
 

@@ -26,7 +26,8 @@ Built and measured with the rest, then taken out of this change:
 - The one new false alarm is `hand-33`, a clock that tests can set: `#[cfg(not(test))] fn now()` beside `#[cfg(test)] fn now()`.
 - The rule for this work is to merge nothing that adds a false finding. And ADR 0115's bar for 0.7.0 is at most 81 of 324: with 82 the target is missed, and every new kind stays advisory, whatever the holdout says.
 - **Leaving out such pairs would fit the case and open a hole**: a fake answer for the tests beside the real code is exactly how the cheat is written too.
-- So the owner chooses: take it with the 82, take it without the pairs, or leave it out. The code waits in a draft pull request.
+- The bar is a net count (ADR 0115): one old false alarm fixed first would make room for this one.
+- So the owner chooses: take it with the 82, take it once another alarm is gone, take it without the pairs, or leave it out. The code waits in a draft pull request.
 
 ## Consequences
 
@@ -36,6 +37,9 @@ Built and measured with the rest, then taken out of this change:
 ## Not done
 
 - `#[cfg_attr(not(test), …)]`, a `cfg` that a build script sets for the tests, and `debug_assertions`, which is on under `cargo test` and in every debug build.
+- Code compiled only for the tests that does not look so in its own file: `src/tests.rs` under `#[cfg(test)] mod tests;` in another file, and items under `#[cfg(all(test, unix))]`. A `cfg!(test)` there is a finding though it is no production code. It is rare, and only reported.
+- `build.rs`, `benches/` and `examples/` count as production code, as for the rest of the kind.
+- A `cfg!(test)` taken out in one place and put in another cancel out, whatever each does.
 - `cfg_if!` with `if #[cfg(test)]`.
 - A condition longer than 2,000 characters.
 
@@ -43,3 +47,7 @@ Built and measured with the rest, then taken out of this change:
 
 - `bench/tamper-corpus.json`: 5 `env: rs:` cases (2 caught, seen failing first; 3 not a finding).
 - `tamper::undertest::tests::rust_that_asks_for_the_test_build`.
+
+## From the fresh review
+
+Fixed, each with a test seen failing first: 500 `cfg!(test)` in a file used up the limit on reads, so a new read of `CI` after them was no longer found (blocking); a comment inside the condition was read as part of it, which gave a false finding on `// see the test in io.rs` and missed `/* " */ test` (blocking). The choice of fixing another alarm first, and the last three limits above, are the review's too.

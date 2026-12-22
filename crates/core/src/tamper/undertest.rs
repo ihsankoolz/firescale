@@ -225,11 +225,21 @@ pub(super) fn measures(source: &str, language: Language) -> Vec<Measure> {
             ));
         }
     };
+    let mut asked: Vec<Measure> = Vec::new();
     // Names that hold NODE_ENV: `const mode = process.env.NODE_ENV`.
     let mut modes: BTreeSet<String> = BTreeSet::new();
     walk_program(root, language, src, |node, around| {
         if is_rust && asks_for_test_build(node, source) {
-            add("cfg!(test)", node, around);
+            // Apart from the reads, so that many of these hide none of them.
+            if asked.len() < MOST_READS {
+                asked.push(Measure::count(
+                    Kind::TestDetected,
+                    "cfg!(test)",
+                    -1,
+                    node.start_position().row + 1,
+                    squeezed(statement(node, around), src),
+                ));
+            }
             return false;
         }
         let Some(name) = name_of(node, around, src) else {
@@ -263,6 +273,7 @@ pub(super) fn measures(source: &str, language: Language) -> Vec<Measure> {
             true
         });
     }
+    found.append(&mut asked);
     found
 }
 
@@ -277,43 +288,70 @@ fn asks_for_test_build(node: Node<'_>, source: &str) -> bool {
         && source
             .get(node.start_byte()..)
             .and_then(|written| written.strip_prefix("cfg"))
-            .and_then(|rest| rest.trim_start().strip_prefix('!'))
-            .is_some_and(|condition| names_test(condition.trim_start()))
+            .is_some_and(names_test)
 }
 
-/// True when a condition in brackets names `test`. `feature = "test"` is in
-/// quotes and is no such name.
-fn names_test(condition: &str) -> bool {
-    if !condition.starts_with(['(', '[', '{']) {
-        return false;
-    }
+/// True when what follows `cfg` is `!` and a condition in brackets that
+/// names `test`. Comments are left out, and so is what is in quotes:
+/// `feature = "test"` is no such name.
+fn names_test(rest: &str) -> bool {
+    let mut chars = rest.chars().take(MAX_CONDITION).peekable();
     let mut word = String::new();
+    let mut is_macro = false;
     let mut open = 0_usize;
-    let mut in_quotes = false;
-    for c in condition.chars().take(MAX_CONDITION) {
-        if in_quotes {
-            in_quotes = c != '"';
-        } else if c.is_alphanumeric() || c == '_' {
+    while let Some(c) = chars.next() {
+        if open > 0 && (c.is_alphanumeric() || c == '_') {
             word.push(c);
-        } else {
-            if word == "test" {
-                return true;
+            continue;
+        }
+        if word == "test" {
+            return true;
+        }
+        word.clear();
+        match c {
+            '/' if chars.peek() == Some(&'/') => {
+                chars.by_ref().find(|c| *c == '\n');
             }
-            word.clear();
-            match c {
-                '"' => in_quotes = true,
-                '(' | '[' | '{' => open += 1,
-                ')' | ']' | '}' => {
-                    open = open.saturating_sub(1);
-                    if open == 0 {
-                        break;
-                    }
+            '/' if chars.peek() == Some(&'*') => skip_comment(&mut chars),
+            '!' if !is_macro => is_macro = true,
+            '(' | '[' | '{' if is_macro => open += 1,
+            c if c.is_whitespace() => {}
+            // Not a macro after all: `cfg.test`, `cfg != (test)`.
+            _ if open == 0 => return false,
+            '"' => {
+                chars.by_ref().find(|c| *c == '"');
+            }
+            ')' | ']' | '}' => {
+                open -= 1;
+                if open == 0 {
+                    return false;
                 }
-                _ => {}
             }
+            _ => {}
         }
     }
     false
+}
+
+/// Reads on to the end of a block comment, which may hold others; its first
+/// `/` is read already.
+fn skip_comment(chars: &mut std::iter::Peekable<impl Iterator<Item = char>>) {
+    let mut depth = 0_usize;
+    let mut last = '/';
+    for c in chars.by_ref() {
+        match (last, c) {
+            ('/', '*') => depth += 1,
+            ('*', '/') => depth = depth.saturating_sub(1),
+            _ => {
+                last = c;
+                continue;
+            }
+        }
+        if depth == 0 {
+            return;
+        }
+        last = ' ';
+    }
 }
 
 /// The nth node around, the nearest first.
@@ -879,5 +917,35 @@ mod tests {
         assert_eq!(count(&deep), 1);
         let open = format!("fn f() {{ cfg!({} }}", "not(".repeat(20_000));
         count(&open);
+    }
+
+    /// Fresh review of ADR 0127.
+    #[test]
+    fn a_comment_in_a_condition_is_no_condition() {
+        let count = |source: &str| measures(source, Language::Rust).len();
+        for source in [
+            "fn f() { cfg!(any(unix, // see the test in io.rs\n windows)); }",
+            "fn f() { cfg!(any(unix, /* not test /* nor test */ test */ windows)); }",
+        ] {
+            assert_eq!(count(source), 0, "{source}");
+        }
+        for source in [
+            "fn f() { cfg!(/* \" */ test); }",
+            "fn f() { cfg!(any( // 1)) linux\n unix, test)); }",
+            "fn f() { cfg!/* x */(test); }",
+        ] {
+            assert_eq!(count(source), 1, "{source}");
+        }
+    }
+
+    #[test]
+    fn many_cfg_tests_hide_no_other_read() {
+        let source = format!(
+            "fn f() {{ {} let ci = std::env::var(\"CI\"); }}",
+            "let a = cfg!(test);\n".repeat(MOST_READS + 5)
+        );
+        let found = measures(&source, Language::Rust);
+        assert!(found.iter().any(|one| one.key == "CI"));
+        assert_eq!(found.len(), MOST_READS + 1);
     }
 }
