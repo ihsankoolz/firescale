@@ -24,7 +24,10 @@ Status: accepted (2026-12-22), the owner's decision. Uses ADR 0111 (tests), ADR 
 - **The first query decides.** A later release candidate gets its own query (ADR 0114) and its numbers are written down, but it does not turn a failed target into a passed one. Otherwise asking often enough would pass in the end. The owner confirmed this on 2026-12-22.
 - **One exception: a broken measurement.** If the measurement itself breaks, by a bug in the script or the setup and not by what a detector did, one re-query is allowed. One in all, not one per bug.
   - The reason is written under "Re-query" below, and merged, before the re-query runs: what broke, how that is known without looking at a case, and what the first query printed.
-  - It measures the same binary of the same candidate. A changed detector is a new candidate, and that does not count.
+  - The bug is reproduced without the holdout, and shown to be able to change the target's result, whichever way. This holds after a pass as after a miss. The owner decides.
+  - It measures the same commit of the same candidate, and the same binary unless the bug was that the wrong one was measured. A changed detector is a new candidate, and that does not count.
+  - Its result then replaces the first, whatever it says. Both are published.
+  - A run that stops with "No query was spent" is no query, and does not use up the exception.
   - Numbers that disappoint are not a bug. If it is not clear which it was, the first query stands.
   - The script refuses a second query of a candidate, on purpose. The re-query needs a pull request that lets this one through, so it cannot happen quietly.
 - Everything else (any finding, categories, languages, false alarms on the holdout, both older corpora) is reported and decides nothing.

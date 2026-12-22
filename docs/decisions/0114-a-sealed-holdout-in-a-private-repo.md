@@ -1,6 +1,6 @@
 # 0114 — A sealed holdout in a private repo
 
-Status: accepted (2026-12-22). Part of the 0.7.0 measurement track (Track M). Adds to ADR 0082. Changed by ADR 0116: no clone is kept, and the release before runs in the same query. ADR 0117: a quarter is replaced at each minor release.
+Status: accepted (2026-12-22). Part of the 0.7.0 measurement track (Track M). Adds to ADR 0082. Changed by ADR 0116: no clone is kept, and the release before runs in the same query. ADR 0117: a quarter is replaced at each minor release. ADR 0115 has the one exception to one query per candidate, for 0.7.0.
 
 ## Context
 
@@ -39,6 +39,6 @@ Three blocking points, fixed with tests first: two runs at once dropped a query 
 - **A new version is a new query.** Nothing stops someone from raising the version to ask again; the log shows it.
 - **It is a promise as much as a lock.** The owner's machine has the clone and the token. The script stops accidents and repeated queries, not someone who opens the files.
 - One AI author, invented projects, equal shares: the category mix is not how often agents cheat each way.
-- The writer's own session transcript holds the cases, on the owner's machine.
+- The writer's own session transcript holds the cases, on the owner's machine. `RELEASING.md` (the rotation, step 8) now has such transcripts deleted right after.
 - 150 cheats give about ±8 points at a 50% catch rate. Zero alarms on 150 honest changes would still allow 2.5%.
 - Counts per category, for small categories, say a little about single cases. That is accepted at one query per candidate.

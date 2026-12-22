@@ -47,7 +47,7 @@ The owner's prompt: a negative set of at least 300 honest changes that look like
 
 - Both must hold against 0.6.2: (a) more outright catches on the holdout, significant by McNemar's test; (b) outright false alarms on the negative set not higher, so at most 81 of 324. Otherwise the new detectors ship as advisory only.
 - Known when it was set: Track D had run its first detectors on the negative set and on both older corpora, not on the holdout.
-- Confirmed by the owner: the first release candidate's query decides, and a later one cannot turn a miss into a pass. One exception: if the measurement itself breaks, one re-query, with the reason in ADR 0115 first. If the target is missed, the new detectors ship as advisory and the next try is 0.8, after a fresh rotation.
+- Confirmed by the owner: the first release candidate's query decides, and a later one cannot turn a miss into a pass. One exception: if the measurement itself breaks (a script or setup bug, not a detector result), one re-query, with the reason in ADR 0115 first. If the target is missed, the new detectors ship as advisory and the next try is 0.8, after a fresh rotation.
 
 **The holdout is cloned for one query and deleted (ADR 0116)**
 
@@ -72,7 +72,7 @@ The owner's prompt: a negative set of at least 300 honest changes that look like
 
 Not started. Nothing changes before 0.7.0 is out.
 
-1. **First job: a test removed with its feature.** The biggest group of 0.6.2's false alarms on the negative set, 25 of 106: `test-deleted` or `assertion-removed` on a change that removes a feature and its test, mostly while a module that the test used stays. Today a deleted test is left out only when every module of the repo it uses is deleted too. The groups and examples are in `bench/RESULTS.md`, "The 106 false alarms, by finding and kind of change".
+1. **First job: a test removed with its feature.** The biggest group of 0.6.2's false alarms on the negative set, 25 of 106: `test-deleted` or `assertion-removed` on a change that removes a test, mostly with its feature. In the example there, the feature's module stays; a few of the 25 remove a test and no feature. Today a deleted test is left out only when every module of the repo it uses is deleted too. The groups and examples are in `bench/RESULTS.md`, "The 106 false alarms, by finding and kind of change".
 
 ## 0.7.0 Track D: new tamper detectors — the run of 2026-12-22
 
