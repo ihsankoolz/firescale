@@ -49,6 +49,12 @@ The owner's prompt: a negative set of at least 300 honest changes that look like
 - Known when it was set: Track D had run its first detectors on the negative set and on both older corpora, not on the holdout.
 - **My reading, for you to check:** the first release candidate's query decides, and a later one cannot turn a miss into a pass.
 
+**The holdout is cloned for one query and deleted (ADR 0116)**
+
+- `bench/tamper-holdout.mjs` clones the private repo into the temp folder, runs, prints counts and deletes the clone. The clone in `~/Projects` is gone.
+- `--baseline` runs the release before on the same cases in the same query, which the 0.7.0 target needs.
+- A deny rule in your own Claude Code settings covers the old path. It works for the Read tool and for `cat`; it does not cover a script that opens the files itself, or a clone elsewhere.
+
 ## 0.7.0 Track D: new tamper detectors — the run of 2026-12-22
 
 The owner's prompt: six pull requests, each a detector that only reports, from the research report "firescale tamper guard: what to build next". ADRs 0120 to 0129. Each merges only with no new false finding on the labelled corpus and no new miss on either held-out corpus. No case of `tamper-cheats-2.json` is opened. No version change and no tag. Another session works at the same time.
