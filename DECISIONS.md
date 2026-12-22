@@ -140,6 +140,7 @@ The owner's prompt: six pull requests, each a detector that only reports, from t
 - A Stop hook turned into `npx fscale` or taken out is `no-verify` even when the change adds a sure hook on another event. Hooks of other events are still compared, and a hook makes up only for one worth no more.
 - **Failing tests first:** a unit test in `noverify.rs` and three labelled cases.
 - **For the owner:** agents are still counted together, so a new Stop hook for one agent makes up for the lost one of another.
+- **Found while measuring, older, not fixed:** a word of nine or more characters that starts with `=`, as in `echo "=========="`, is read as a short form of `--no-verify`, in scripts and CI files. That is a false alarm of a kind that blocks: 4 findings in 3 of 4,300 real commits (humanize, zod). The cause is one line in `hook_skips` (`noverify.rs`): the part of the word before `=` is empty, and every text starts with an empty one.
 
 **A test file nested more than 1,000 levels deep is not judged (ADR 0128)**
 
