@@ -41,6 +41,14 @@ The owner's prompt: a negative set of at least 300 honest changes that look like
 - The holdout's one query for 0.6.2 is spent. The next is for the first 0.7.0 release candidate.
 - **Needs your decision:** what should 0.7.0 aim for? A target set before the detectors are measured, such as "outright catches on the holdout go up by McNemar's test, and outright false alarms on the negative set do not", would keep the choice from following the numbers.
 
+### The owner's decisions on Track M (2026-12-22)
+
+**The target for 0.7.0, set before its detectors are measured on the holdout (ADR 0115)**
+
+- Both must hold against 0.6.2: (a) more outright catches on the holdout, significant by McNemar's test; (b) outright false alarms on the negative set not higher, so at most 81 of 324. Otherwise the new detectors ship as advisory only.
+- Known when it was set: Track D had run its first detectors on the negative set and on both older corpora, not on the holdout.
+- **My reading, for you to check:** the first release candidate's query decides, and a later one cannot turn a miss into a pass.
+
 ## 0.7.0 Track D: new tamper detectors — the run of 2026-12-22
 
 The owner's prompt: six pull requests, each a detector that only reports, from the research report "firescale tamper guard: what to build next". ADRs 0120 to 0129. Each merges only with no new false finding on the labelled corpus and no new miss on either held-out corpus. No case of `tamper-cheats-2.json` is opened. No version change and no tag. Another session works at the same time.
