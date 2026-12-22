@@ -181,6 +181,10 @@ The clustered interval is the honest one: one repo gives 306 of the findings, an
 
 2026-12-22, release builds. `no-verify` on 4,300 real commits: 4 findings in 3 commits before (humanize, zod), all false; 0 after. Both held-out corpora (31 of 98 and 77 of 100 missed) and the negative set (106 any, 81 outright, of 324) are as before. Labelled corpus: 0 of 254 clean cases with a finding, with two cases more.
 
+## Each agent's Stop hook counts on its own (ADR 0130)
+
+2026-12-22, release builds. Both held-out corpora (31 of 98 and 77 of 100 missed) and the negative set (106 any, 81 outright, of 324) are as before. Labelled corpus: 0 clean cases with a finding, with four cases more. No `hook-moved` finding on 4,300 real commits.
+
 ## Only a Stop hook makes up for a Stop hook (ADR 0129)
 
 2026-12-22. Both held-out corpora (31 of 98 and 77 of 100 missed) and the negative set (106 any, 81 outright, of 324) are as before; labelled corpus 0 of 253 clean cases with a finding, with three cases more. No finding of the kind on 4,300 real commits that was not there before.

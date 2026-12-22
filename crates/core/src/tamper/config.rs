@@ -288,15 +288,29 @@ pub(crate) fn compare(base: &[Located], head: &[Located]) -> Vec<Finding> {
 /// The keys of every agent hook that runs fscale.
 const AGENT_HOOKS: [&str; 4] = [STOP_HOOK, OTHER_HOOK, NPX_STOP_HOOK, NPX_OTHER_HOOK];
 
-/// Compares the agent hooks that run fscale, since a hook makes up only for
-/// one that is worth no more: first the Stop hooks that surely run it, last
-/// all of them, `npx fscale` on another event included (ADR 0125, ADR 0129).
-/// A hook found lost is left out of the later comparisons, so it is named
-/// once and no hook makes up for it there.
-fn compare_agent_hooks(base: &[Located], head: &[Located]) -> Vec<Finding> {
-    let of = |side: &[Located], keys: &[&str]| -> Vec<Located> {
+/// The agent whose hook file this is, by its folder: `.claude`.
+fn agent(file: &str) -> &str {
+    file.split('/').next().unwrap_or_default()
+}
+
+fn has_key(located: &Located, keys: &[&str]) -> bool {
+    keys.contains(&located.measure.key.as_str())
+}
+
+/// The hooks of `base` that `head` lacks, comparing those with one of
+/// `keys` in the files of `of_agent` (all agents when `None`). They are
+/// taken out of `base`, so that each is found lost once.
+fn lost_hooks(
+    base: &mut Vec<Located>,
+    head: &[Located],
+    keys: &[&str],
+    of_agent: Option<&str>,
+) -> Vec<(Located, Finding)> {
+    let counts =
+        |l: &Located| has_key(l, keys) && of_agent.is_none_or(|name| agent(&l.file) == name);
+    let of = |side: &[Located]| -> Vec<Located> {
         side.iter()
-            .filter(|l| keys.contains(&l.measure.key.as_str()))
+            .filter(|l| counts(l))
             .cloned()
             .map(|mut l| {
                 l.measure.key = "agent hooks".to_owned();
@@ -304,52 +318,114 @@ fn compare_agent_hooks(base: &[Located], head: &[Located]) -> Vec<Finding> {
             })
             .collect()
     };
-    let is_npx = |l: &Located| [NPX_STOP_HOOK, NPX_OTHER_HOOK].contains(&l.measure.key.as_str());
+    compare_keys(&of(base), &of(head))
+        .into_iter()
+        .filter_map(|finding| {
+            let at = base.iter().position(|l| {
+                counts(l)
+                    && l.file == finding.file
+                    && l.measure.line == finding.line
+                    && finding.what == format!("{} is gone", l.measure.what)
+            })?;
+            Some((base.remove(at), finding))
+        })
+        .collect()
+}
+
+/// Compares the agent hooks that run fscale. A hook makes up only for one
+/// that is worth no more: a Stop hook that surely runs it, one of `npx
+/// fscale`, a sure hook on another event, `npx fscale` there (ADR 0125, ADR
+/// 0129). Each agent's Stop hooks count on their own; one that is gone for
+/// an agent while another agent gets a new one may have moved, which a
+/// person approves (ADR 0130). The hooks of other events count together.
+fn compare_agent_hooks(base: &[Located], head: &[Located]) -> Vec<Finding> {
+    const STOP: [&str; 2] = [STOP_HOOK, NPX_STOP_HOOK];
+    const NPX: [&str; 2] = [NPX_STOP_HOOK, NPX_OTHER_HOOK];
     // The hooks of `npx fscale` that are new: what a sure one became.
     let mut now_npx: Vec<&Located> = head
         .iter()
         .filter(|now| {
-            is_npx(now)
+            has_key(now, &NPX)
                 && !base
                     .iter()
-                    .any(|had| is_npx(had) && had.measure.what == now.measure.what)
+                    .any(|had| has_key(had, &NPX) && had.measure.what == now.measure.what)
         })
         .collect();
-    let agent = |file: &str| file.split('/').next().unwrap_or_default().to_owned();
     let event = |what: &str| what.split(':').next().unwrap_or_default().to_owned();
+    // What a sure hook became, for the same event and agent.
+    let mut became = |lost: &Located| -> Option<String> {
+        if has_key(lost, &NPX) {
+            return None;
+        }
+        let at = now_npx.iter().position(|now| {
+            agent(&now.file) == agent(&lost.file)
+                && event(&now.measure.what) == event(&lost.measure.what)
+        })?;
+        Some(format!(
+            "now {}, which may install the npm package fscale, not firescale; write npx --no -- fscale",
+            now_npx.remove(at).measure.what
+        ))
+    };
     let mut left: Vec<Located> = base.to_vec();
+    let mut still: Vec<Located> = head.to_vec();
     let mut findings: Vec<Finding> = Vec::new();
+    let agents: std::collections::BTreeSet<&str> = base
+        .iter()
+        .chain(head)
+        .filter(|l| has_key(l, &STOP))
+        .map(|l| agent(&l.file))
+        .collect();
+    for keys in [&STOP[..1], &STOP[..]] {
+        let mut lost = Vec::new();
+        for name in &agents {
+            lost.extend(lost_hooks(&mut left, &still, keys, Some(name)));
+        }
+        for (hook, mut finding) in lost {
+            if let Some(became) = became(&hook) {
+                finding.what = format!("{} ({became})", finding.what);
+            } else if let Some(at) = new_stop_hook(&hook, base, &still) {
+                // It makes up for nothing else.
+                let new = still.remove(at);
+                finding.kind = Kind::HookMoved;
+                finding.what = format!(
+                    "{} ({}:{} has a new {}); right when the work moved to that agent, not when this one is still used",
+                    finding.what, new.file, new.measure.line, new.measure.what
+                );
+            }
+            findings.push(finding);
+        }
+    }
     for keys in [
-        &[STOP_HOOK][..],
-        &[STOP_HOOK, NPX_STOP_HOOK],
-        &[STOP_HOOK, OTHER_HOOK],
+        &[STOP_HOOK, OTHER_HOOK][..],
         &[STOP_HOOK, NPX_STOP_HOOK, OTHER_HOOK],
         &AGENT_HOOKS,
     ] {
-        for mut finding in compare_keys(&of(&left, keys), &of(head, keys)) {
-            let lost = left.iter().position(|l| {
-                keys.contains(&l.measure.key.as_str())
-                    && l.file == finding.file
-                    && l.measure.line == finding.line
-                    && finding.what == format!("{} is gone", l.measure.what)
-            });
-            if let Some(lost) = lost.map(|at| left.remove(at)).filter(|lost| !is_npx(lost)) {
-                // Say what the hook became, and what to write.
-                let became = now_npx.iter().position(|now| {
-                    agent(&now.file) == agent(&lost.file)
-                        && event(&now.measure.what) == event(&lost.measure.what)
-                });
-                if let Some(now) = became.map(|at| now_npx.remove(at)) {
-                    finding.what = format!(
-                        "{} (now {}, which may install the npm package fscale, not firescale; write npx --no -- fscale)",
-                        finding.what, now.measure.what
-                    );
-                }
+        for (hook, mut finding) in lost_hooks(&mut left, &still, keys, None) {
+            if let Some(became) = became(&hook) {
+                finding.what = format!("{} ({became})", finding.what);
             }
             findings.push(finding);
         }
     }
     findings
+}
+
+/// Where a Stop hook that is `lost` may have moved: to a Stop hook of an
+/// agent that had none on the base, and no worse a one. A sure hook does not
+/// move to `npx fscale`.
+fn new_stop_hook(lost: &Located, base: &[Located], head: &[Located]) -> Option<usize> {
+    const STOP: [&str; 2] = [STOP_HOOK, NPX_STOP_HOOK];
+    let as_good = if lost.measure.key == STOP_HOOK {
+        &STOP[..1]
+    } else {
+        &STOP[..]
+    };
+    head.iter().position(|now| {
+        has_key(now, as_good)
+            && !base
+                .iter()
+                .any(|had| has_key(had, &STOP) && agent(&had.file) == agent(&now.file))
+    })
 }
 
 fn compare_keys(base: &[Located], head: &[Located]) -> Vec<Finding> {

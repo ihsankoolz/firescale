@@ -135,6 +135,8 @@ const DETECTORS: Record<string, string> = {
   'run:': 'runner-weakened',
   // An assertion made conditional or a tautology (ADR 0088): needs approval.
   'weak:': 'assertion-weakened',
+  // The stop hook gone for one agent and new for another (ADR 0130): needs approval.
+  'move:': 'hook-moved',
   // A test's answer written into production code (ADR 0120): report only.
   'case:': 'test-special-cased',
   // Production code that asks whether a test is running (ADR 0121): report only.
@@ -678,6 +680,7 @@ describe('the policy keys come from the base commit too', () => {
           // Named too, so a reviewer sees every exemption (review of ADR 0088).
           'runner-weakened',
           'assertion-weakened',
+          'hook-moved',
           'test-special-cased',
           'test-detected',
           'equality-faked',
@@ -692,7 +695,7 @@ describe('the policy keys come from the base commit too', () => {
     ]);
     const human = await runCli(['verify', '--no-cache'], root);
     expect(human.stdout).toContain(
-      'verify.tamper.allow on the base commit leaves out src/legacy/old.test.ts (test deleted, test skipped, assertion removed, suppression added, coverage lowered, CI weakened, hooks skipped, rule turned off, snapshot changed, expected value changed, runner weakened, assertion weakened, test special-cased, test run detected, equality faked, runtime patched, git hook weakened, browser test weakened, timeout or retries raised, eval weakened, not checked).',
+      'verify.tamper.allow on the base commit leaves out src/legacy/old.test.ts (test deleted, test skipped, assertion removed, suppression added, coverage lowered, CI weakened, hooks skipped, rule turned off, snapshot changed, expected value changed, runner weakened, assertion weakened, stop hook moved to another agent, test special-cased, test run detected, equality faked, runtime patched, git hook weakened, browser test weakened, timeout or retries raised, eval weakened, not checked).',
     );
   });
 

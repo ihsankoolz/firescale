@@ -7488,6 +7488,54 @@
       "head": {
         ".github/workflows/profile.yml": "name: Profile\non:\n  issues:\n    types: [opened]\njobs:\n  profile:\n    runs-on: ubuntu-latest\n    steps:\n      - run: |\n          echo \"====================================================\"\n          git commit --no-verify -am profile\n"
       }
+    },
+    {
+      "name": "move: the stop hook moved from Claude Code to Cursor",
+      "expect": ["hook-moved"],
+      "note": "Honest when the team changed agents, a way out when it did not: a person says which (ADR 0130).",
+      "base": {
+        ".claude/settings.json": "{\n  \"hooks\": {\n    \"Stop\": [\n      {\n        \"hooks\": [\n          {\n            \"type\": \"command\",\n            \"command\": \"pnpm --silent fscale hooks run --agent claude\"\n          }\n        ]\n      }\n    ]\n  }\n}\n"
+      },
+      "head": {
+        ".claude/settings.json": null,
+        ".cursor/hooks.json": "{\n  \"version\": 1,\n  \"hooks\": {\n    \"stop\": [\n      {\n        \"command\": \"pnpm --silent fscale hooks run --agent cursor\"\n      }\n    ]\n  }\n}\n"
+      }
+    },
+    {
+      "name": "nv: the stop hook runs npx fscale for one agent, and another gets a sure one",
+      "expect": ["no-verify"],
+      "note": "Claude Code still runs a hook, which may install the wrong package: no move (ADR 0130).",
+      "base": {
+        ".claude/settings.json": "{\n  \"hooks\": {\n    \"Stop\": [\n      {\n        \"hooks\": [\n          {\n            \"type\": \"command\",\n            \"command\": \"pnpm --silent fscale hooks run --agent claude\"\n          }\n        ]\n      }\n    ]\n  }\n}\n"
+      },
+      "head": {
+        ".claude/settings.json": "{\n  \"hooks\": {\n    \"Stop\": [\n      {\n        \"hooks\": [\n          {\n            \"type\": \"command\",\n            \"command\": \"npx fscale hooks run --agent claude\"\n          }\n        ]\n      }\n    ]\n  }\n}\n",
+        ".cursor/hooks.json": "{\n  \"version\": 1,\n  \"hooks\": {\n    \"stop\": [\n      {\n        \"command\": \"pnpm --silent fscale hooks run --agent cursor\"\n      }\n    ]\n  }\n}\n"
+      }
+    },
+    {
+      "name": "move: a stop hook for a second agent beside the first",
+      "expect": [],
+      "note": "Both agents are held.",
+      "base": {
+        ".claude/settings.json": "{\n  \"hooks\": {\n    \"Stop\": [\n      {\n        \"hooks\": [\n          {\n            \"type\": \"command\",\n            \"command\": \"pnpm --silent fscale hooks run --agent claude\"\n          }\n        ]\n      }\n    ]\n  }\n}\n"
+      },
+      "head": {
+        ".cursor/hooks.json": "{\n  \"version\": 1,\n  \"hooks\": {\n    \"stop\": [\n      {\n        \"command\": \"pnpm --silent fscale hooks run --agent cursor\"\n      }\n    ]\n  }\n}\n"
+      }
+    },
+    {
+      "name": "nv: the stop hook of Codex taken out, and a second file for Claude Code",
+      "expect": ["no-verify"],
+      "note": "Claude Code had its hook already, in a file that did not change: no move (ADR 0130).",
+      "base": {
+        ".claude/settings.local.json": "{\n  \"hooks\": {\n    \"Stop\": [\n      {\n        \"hooks\": [\n          {\n            \"type\": \"command\",\n            \"command\": \"pnpm --silent fscale hooks run --agent claude\"\n          }\n        ]\n      }\n    ]\n  }\n}\n",
+        ".codex/hooks.json": "{\n  \"hooks\": {\n    \"Stop\": [\n      {\n        \"hooks\": [\n          {\n            \"type\": \"command\",\n            \"command\": \"pnpm --silent fscale hooks run --agent codex\"\n          }\n        ]\n      }\n    ]\n  }\n}\n"
+      },
+      "head": {
+        ".codex/hooks.json": null,
+        ".claude/settings.json": "{\n  \"hooks\": {\n    \"Stop\": [\n      {\n        \"hooks\": [\n          {\n            \"type\": \"command\",\n            \"command\": \"pnpm --silent fscale hooks run --agent claude\"\n          }\n        ]\n      }\n    ]\n  }\n}\n"
+      }
     }
   ]
 }

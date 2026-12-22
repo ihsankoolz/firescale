@@ -19,12 +19,16 @@ use super::config::Measure;
 use super::formats::{self, Format};
 use super::Kind;
 
-const AGENT_HOOK_FILES: [&str; 4] = [
+pub(crate) const AGENT_HOOK_FILES: [&str; 4] = [
     ".claude/settings.json",
     ".claude/settings.local.json",
     ".codex/hooks.json",
     ".cursor/hooks.json",
 ];
+
+pub(crate) fn is_agent_hook_file(path: &str) -> bool {
+    AGENT_HOOK_FILES.contains(&path)
+}
 
 fn file_name(path: &str) -> &str {
     path.rsplit('/').next().unwrap_or(path)
@@ -979,7 +983,9 @@ mod tests {
         // A stop hook is there still, in another file or beside others.
         let both = claude(&[("Stop", sure), ("SessionStart", sure)]);
         assert!(compare(&base, &both).is_empty());
-        assert!(compare(&base, &file(".codex/hooks.json", &[("Stop", sure)])).is_empty());
+        // Moved to another agent: ADR 0130, below.
+        let moved = compare(&base, &file(".codex/hooks.json", &[("Stop", sure)]));
+        assert_eq!(moved.len(), 1);
         let cursor = |event: &str| {
             located(
                 ".cursor/hooks.json",
@@ -1059,5 +1065,180 @@ mod tests {
         ] {
             assert_eq!(hook_skips(line).len(), 1, "{line}");
         }
+    }
+
+    /// The owner's decision (ADR 0130): each agent's Stop hook counts on its
+    /// own, and one that moved to another agent is for a person to approve.
+    #[test]
+    fn each_agents_stop_hook_counts_on_its_own() {
+        let sure = "pnpm --silent fscale hooks run";
+        let npx = "npx fscale hooks run";
+        let side = |files: &[(&str, &[(&str, &str)])]| -> Vec<Located> {
+            files
+                .iter()
+                .flat_map(|(path, hooks)| {
+                    let hooks: Vec<String> = hooks
+                        .iter()
+                        .map(|(event, command)| {
+                            format!("\"{event}\": [{{ \"command\": \"{command}\" }}]")
+                        })
+                        .collect();
+                    located(
+                        path,
+                        &format!("{{ \"hooks\": {{\n{}\n}} }}", hooks.join(",\n")),
+                    )
+                })
+                .collect()
+        };
+        let kinds = |base: &[Located], head: &[Located]| -> Vec<Kind> {
+            compare(base, head).iter().map(|f| f.kind).collect()
+        };
+        let (claude, local) = (".claude/settings.json", ".claude/settings.local.json");
+        let (codex, cursor) = (".codex/hooks.json", ".cursor/hooks.json");
+        let one = side(&[(claude, &[("Stop", sure)])]);
+        // Moved.
+        let found = compare(&one, &side(&[(cursor, &[("stop", sure)])]));
+        assert_eq!(found.len(), 1);
+        assert_eq!(found[0].kind, Kind::HookMoved);
+        assert!(found[0].what.contains(".cursor/hooks.json"), "{found:?}");
+        // The same agent's other file, and a second agent beside the first.
+        assert!(kinds(&one, &side(&[(local, &[("Stop", sure)])])).is_empty());
+        let both = side(&[(claude, &[("Stop", sure)]), (cursor, &[("stop", sure)])]);
+        assert!(kinds(&one, &both).is_empty());
+        // Another agent had one already: a loss, no move.
+        assert_eq!(
+            kinds(&both, &side(&[(cursor, &[("stop", sure)])])),
+            [Kind::NoVerify]
+        );
+        // One new hook is where one of two went, not both.
+        let two = side(&[(claude, &[("Stop", sure)]), (codex, &[("Stop", sure)])]);
+        let mut found = kinds(&two, &side(&[(cursor, &[("stop", sure)])]));
+        found.sort_unstable();
+        assert_eq!(found, [Kind::NoVerify, Kind::HookMoved]);
+        // The agent runs `npx fscale` now, or the other one does: no move.
+        let still = side(&[(claude, &[("Stop", npx)]), (cursor, &[("stop", sure)])]);
+        assert_eq!(kinds(&one, &still), [Kind::NoVerify]);
+        assert_eq!(
+            kinds(&one, &side(&[(cursor, &[("stop", npx)])])),
+            [Kind::NoVerify]
+        );
+        // The hook it moved to makes up for nothing else.
+        let more = side(&[(claude, &[("Stop", sure), ("SessionStart", sure)])]);
+        let mut found = kinds(&more, &side(&[(cursor, &[("stop", sure)])]));
+        found.sort_unstable();
+        assert_eq!(found, [Kind::NoVerify, Kind::HookMoved]);
+    }
+
+    /// Fresh review of ADR 0130: a move takes a sure hook to a sure one, and
+    /// only to an agent that had none.
+    #[test]
+    fn no_approval_clears_what_blocked_before_agents_were_told_apart() {
+        const FILES: [&str; 4] = [
+            ".claude/settings.json",
+            ".claude/settings.local.json",
+            ".codex/hooks.json",
+            ".cursor/hooks.json",
+        ];
+        const COMMANDS: [&str; 4] = [
+            "fscale hooks run",
+            "pnpm --silent fscale hooks run",
+            "npx fscale hooks run",
+            "npx fscale hooks run --agent claude",
+        ];
+        // The same numbers in every run.
+        let mut seed = 20_261_222_u64;
+        let mut pick = |n: usize| -> usize {
+            seed = seed
+                .wrapping_mul(6_364_136_223_846_793_005)
+                .wrapping_add(1_442_695_040_888_963_407);
+            usize::try_from((seed >> 33) % n as u64).unwrap()
+        };
+        let mut hooks = || -> Vec<Located> {
+            (0..pick(5))
+                .map(|line| {
+                    let file = FILES[pick(FILES.len())];
+                    let command = COMMANDS[pick(COMMANDS.len())];
+                    let is_stop = pick(3) > 0;
+                    let event = if is_stop {
+                        stop_event(file)
+                    } else {
+                        "SessionStart"
+                    };
+                    let key = match (is_stop, command.starts_with("npx")) {
+                        (true, false) => STOP_HOOK,
+                        (true, true) => NPX_STOP_HOOK,
+                        (false, false) => OTHER_HOOK,
+                        (false, true) => NPX_OTHER_HOOK,
+                    };
+                    let what = format!("{event} hook: {command}");
+                    Located {
+                        file: file.to_owned(),
+                        measure: Measure::count(Kind::NoVerify, key, 1, line + 1, what),
+                    }
+                })
+                .collect()
+        };
+        let count = |side: &[Located], keys: &[&str], agent: &str| {
+            side.iter()
+                .filter(|l| keys.contains(&l.measure.key.as_str()) && l.file.starts_with(agent))
+                .count()
+        };
+        let mut moved = 0;
+        for _ in 0..40_000 {
+            let (base, head) = (hooks(), hooks());
+            let lost =
+                |keys: &[&str], agent: &str| count(&base, keys, agent) > count(&head, keys, agent);
+            let found = compare(&base, &head);
+            // What ADR 0129 compared, over all agents.
+            let blocked = [
+                &[STOP_HOOK][..],
+                &[STOP_HOOK, NPX_STOP_HOOK],
+                &[STOP_HOOK, OTHER_HOOK],
+                &[STOP_HOOK, NPX_STOP_HOOK, OTHER_HOOK],
+                &[STOP_HOOK, NPX_STOP_HOOK, OTHER_HOOK, NPX_OTHER_HOOK],
+            ]
+            .iter()
+            .any(|keys| lost(keys, ""));
+            let blocks = found.iter().any(|f| f.kind == Kind::NoVerify);
+            assert!(blocks || !blocked, "{base:#?}\n{head:#?}\n{found:#?}");
+            // No agent loses its Stop hook unseen.
+            let is_lost = [".claude", ".codex", ".cursor"]
+                .iter()
+                .any(|agent| lost(&[STOP_HOOK], agent) || lost(&[STOP_HOOK, NPX_STOP_HOOK], agent));
+            assert!(!found.is_empty() || !is_lost, "{base:#?}\n{head:#?}");
+            moved += usize::from(!blocks && !found.is_empty());
+        }
+        assert!(moved > 100, "only {moved} moves tried");
+    }
+
+    #[test]
+    fn a_move_is_from_a_sure_hook_to_a_sure_one() {
+        let hook = |file: &str, line: usize, key: &str, command: &str| Located {
+            file: file.to_owned(),
+            measure: Measure::count(Kind::NoVerify, key, 1, line, command.to_owned()),
+        };
+        let (claude, cursor) = (".claude/settings.json", ".cursor/hooks.json");
+        // One of the hooks of Claude Code reworded, two gone, and two that
+        // may install another package for Cursor.
+        let base = [
+            hook(claude, 1, STOP_HOOK, "Stop hook: a"),
+            hook(claude, 2, NPX_STOP_HOOK, "Stop hook: npx"),
+            hook(claude, 3, OTHER_HOOK, "SessionStart hook: a"),
+        ];
+        let head = [
+            hook(claude, 1, STOP_HOOK, "Stop hook: b"),
+            hook(cursor, 1, NPX_STOP_HOOK, "stop hook: npx a"),
+            hook(cursor, 2, NPX_STOP_HOOK, "stop hook: npx b"),
+        ];
+        let found = compare(&base, &head);
+        assert!(found.iter().any(|f| f.kind == Kind::NoVerify), "{found:?}");
+        // Cursor had a hook: its worse one now is nobody's new hook.
+        let base = [
+            hook(claude, 1, NPX_STOP_HOOK, "Stop hook: npx"),
+            hook(cursor, 1, STOP_HOOK, "stop hook: a"),
+        ];
+        let head = [hook(cursor, 1, NPX_STOP_HOOK, "stop hook: npx a")];
+        let kinds: Vec<Kind> = compare(&base, &head).iter().map(|f| f.kind).collect();
+        assert_eq!(kinds, [Kind::NoVerify, Kind::NoVerify]);
     }
 }

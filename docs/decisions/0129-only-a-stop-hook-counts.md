@@ -17,7 +17,7 @@ The owner's words: the `npx fscale` finding must not be offset by a proper fscal
 
 ## Not done
 
-- **Agents are counted together, as before.** A new Stop hook for one agent makes up for the lost Stop hook of another. Moving a repo from one agent to another is honest and looks the same. For the owner: count each agent on its own, or leave it.
+- Agents were still counted together here. **Changed by ADR 0130**: each agent's Stop hook counts on its own.
 - A Stop hook with a condition or a `matcher` around it counts as a Stop hook.
 
 ## Consequences

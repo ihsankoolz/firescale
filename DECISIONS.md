@@ -142,11 +142,16 @@ The owner's prompt: six pull requests, each a detector that only reports, from t
 - `--no-verify`, `--no-veri` and `--no-verify=true` are found as before. `npx --no=...` was the same false alarm and is gone too.
 - **Failing test first:** a unit test, and two labelled cases, one of them a skipped hook beside such a line.
 
+**Each agent's Stop hook counts on its own (ADR 0130)**
+
+- A Stop hook gone for one agent and new for another was no finding. Now it is `hook-moved`, which needs a person's approval: it fails CI under `"enforced"` until someone approves. A Stop hook taken out while the other agent had its own already stays `no-verify`.
+- **Failing tests first:** unit tests, one of them over 40,000 generated changes, an approval test and four labelled cases. One older assertion changed with your decision (Claude Code to Codex was no finding).
+- **Decided on your behalf:** a new kind, because `no-verify` cannot be approved; hooks of events other than Stop still count together over the agents.
+
 **Only a Stop hook makes up for a Stop hook (ADR 0129)**
 
 - A Stop hook turned into `npx fscale` or taken out is `no-verify` even when the change adds a sure hook on another event. Hooks of other events are still compared, and a hook makes up only for one worth no more.
 - **Failing tests first:** a unit test in `noverify.rs` and three labelled cases.
-- **For the owner:** agents are still counted together, so a new Stop hook for one agent makes up for the lost one of another.
 
 **A test file nested more than 1,000 levels deep is not judged (ADR 0128)**
 
