@@ -2249,7 +2249,10 @@ fn production_changes(files: &[Changed], policy: &TamperPolicy) -> Vec<Finding> 
             );
         }
     }
-    config::compare(&on_base, &now)
+    let mut found = config::compare(&on_base, &now);
+    let mut seen: BTreeSet<(Kind, String, usize)> = BTreeSet::new();
+    found.retain(|one| seen.insert((one.kind, one.file.clone(), one.line)));
+    found
 }
 
 /// The most test files of the base read for [`special_cases`], and at once.
