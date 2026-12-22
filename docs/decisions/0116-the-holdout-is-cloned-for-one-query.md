@@ -26,6 +26,18 @@ It is a guard rail for that one path, not a lock:
 
 ## Tests (failing first)
 
-`packages/cli/src/tamper-holdout.test.ts`: the temp folder is empty after a query that was answered and after two kinds of refusal, a repo that cannot be cloned, a baseline that is missing or has the candidate's version, two queries at once (one answers, one line in the log), and the paired table against a stand-in for an old release (not on Windows, where the stand-in, a shell script, does not run).
+`packages/cli/src/tamper-holdout.test.ts`: the temp folder is empty after a query that was answered and after two kinds of refusal, a repo that cannot be cloned, a baseline that is missing or has the candidate's version, two queries at once (one answers, one line in the log), another query that lands while one runs, a push that fails after origin took it, a clone that cannot be checked out, SIGINT, SIGTERM and SIGHUP, a case folder that cannot be deleted, and the paired table against a stand-in for an old release (those with a stand-in program, a shell script, do not run on Windows).
 
 Tests of what no longer exists are replaced: the lock file by two queries at once; a clone with changes, files that are not committed, or behind origin by the clone being new each time; the comparison with kept answers by the one with a baseline.
+
+## From the fresh review
+
+Three blocking points, each reproduced, then fixed with a failing test first:
+
+- A push that fails after origin took it lost the query: spent, and nothing printed. The report is now made before the push, and a failed push asks origin whether it has the query. If that cannot be known, the message says where to look.
+- The clone stayed when the folder of a case could not be deleted, and when the terminal was closed.
+- An error of the checkout named a case file, and so its project.
+
+Also: a version that was a baseline cannot be a candidate later, p has four decimals, so that 0.0498 and 0.0501 differ, a log that is not JSON is refused, and `--repo` takes a relative path.
+
+Found by the test of two queries at once, after those fixes: both could answer. Queries of the same millisecond made the same commit, so git took the second push as already done. Each log line now has a random `id`. With a very fast stand-in guard, both had answered in 65 of 90 tries; with the id, in none of 90.

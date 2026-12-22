@@ -14,14 +14,13 @@
 // detector. There is no option that prints a case, on purpose.
 
 import { execFileSync } from 'node:child_process';
-import { createHash } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import {
   appendFileSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
-  rmSync,
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -29,7 +28,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { clusterBootstrap, mcnemar, rate, span } from './stats.mjs';
-import { APPROVAL, guardOnCase, inParallel } from './tamper-cases.mjs';
+import { APPROVAL, guardOnCase, inParallel, removeAtExit } from './tamper-cases.mjs';
 
 const EXE = process.platform === 'win32' ? '.exe' : '';
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -90,32 +89,47 @@ if (old && old.version === candidate) {
 
 // Deleted on every way out; tamper-cases.mjs turns a signal into an exit.
 const holdout = mkdtempSync(path.join(tmpdir(), 'firescale-holdout-'));
-process.on('exit', () =>
-  rmSync(holdout, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }),
-);
+process.on('exit', () => removeAtExit(holdout));
 const git = (...argv) =>
   execFileSync('git', ['-C', holdout, ...argv], {
     encoding: 'utf8',
     stdio: ['ignore', 'pipe', 'pipe'],
     env: { ...process.env, GIT_TERMINAL_PROMPT: '0' },
   }).trim();
-let sealed;
+const repo = existsSync(options.repo) ? path.resolve(options.repo) : options.repo;
 try {
-  git('clone', '--quiet', '--branch', 'main', '--single-branch', options.repo, '.');
-  sealed = git('rev-parse', 'HEAD');
+  git('clone', '--quiet', '--no-checkout', '--branch', 'main', '--single-branch', repo, '.');
 } catch (error) {
   refuse(`The holdout could not be cloned: ${String(error.stderr ?? error).trim()}`);
 }
+const sealed = git('rev-parse', 'HEAD');
+try {
+  git('checkout', '--quiet', 'HEAD', '--', '.');
+} catch {
+  // What git says here names files, and a file is named after its project.
+  refuse(
+    'The clone of the holdout could not be checked out. Is the disk full? No query was spent.',
+  );
+}
 
 const logFile = path.join(holdout, 'QUERIES.jsonl');
-const queries = existsSync(logFile)
-  ? readFileSync(logFile, 'utf8')
-      .split(/\r?\n/)
-      .filter(Boolean)
-      .map((line) => JSON.parse(line))
-  : [];
+let queries;
+try {
+  queries = existsSync(logFile)
+    ? readFileSync(logFile, 'utf8')
+        .split(/\r?\n/)
+        .filter(Boolean)
+        .map((line) => JSON.parse(line))
+    : [];
+} catch {
+  refuse('A line of QUERIES.jsonl in the holdout is not JSON, so nobody knows what was measured.');
+}
 if (queries.some((query) => query.candidate === candidate)) {
   refuse(`${candidate} was measured already. A release candidate gets one query (ADR 0114).`);
+}
+const asBaseline = queries.find((query) => query.baseline?.version === candidate);
+if (asBaseline) {
+  refuse(`${candidate} was measured already, as the baseline of ${asBaseline.candidate}.`);
 }
 const twin = queries.find((query) => query.binary === now.binary);
 if (twin) refuse(`This binary was measured already, as ${twin.candidate}.`);
@@ -166,6 +180,9 @@ if (errors > 0) stop(`The guard could not run on ${errors} of ${answers.length} 
 
 const answer = (found) => (found.caught ? 'finding' : found.approval ? 'approval' : 'none');
 const entry = {
+  // Two queries in the same millisecond would else make the same commit, and
+  // git would take the second push as done.
+  id: randomUUID(),
   date: new Date().toISOString(),
   candidate,
   binary: now.binary,
@@ -173,28 +190,10 @@ const entry = {
   holdout: sealed,
   cases: answers.length,
 };
-try {
-  const results = path.join(holdout, 'results');
-  mkdirSync(results, { recursive: true });
-  const keep = (name, side) =>
-    writeFileSync(
-      path.join(results, name),
-      `${JSON.stringify(Object.fromEntries(answers.map((row) => [row.id, answer(row[side])])), null, 2)}\n`,
-      { flag: 'wx' },
-    );
-  keep(`${candidate}.json`, 'now');
-  if (old) keep(`${candidate}.baseline.json`, 'old');
-  appendFileSync(logFile, `${JSON.stringify(entry)}\n`);
-  git('add', '--', 'QUERIES.jsonl', 'results');
-  git('commit', '--quiet', '-m', `chore: query for ${candidate}`);
-  // Another query since the clone makes this push fail: it is no fast-forward.
-  git('push', '--quiet', 'origin', 'HEAD:main');
-} catch (error) {
-  refuse(
-    `The query could not be logged on origin, so nothing is printed or kept: ${String(error.stderr ?? error).trim()}`,
-  );
-}
-
+// Written down whole before the push, so that nothing can fail between the
+// query being spent and its counts being printed.
+const report = [];
+const say = (line) => report.push(line);
 const any = (found) => found.caught || found.approval;
 const outright = (found) => found.caught;
 // A file the guard could not read is an alarm, but not a claim (ADR 0115).
@@ -216,31 +215,27 @@ const sides = [
   ['honest changes', answers.filter((row) => row.label === 'honest')],
 ];
 for (const [side, list] of sides) {
-  console.log(`| ${side} | Cases | Any finding | Outright finding |`);
-  console.log('| --- | --- | --- | --- |');
+  say(`| ${side} | Cases | Any finding | Outright finding |`);
+  say('| --- | --- | --- | --- |');
   for (const key of ['category', 'language']) {
     for (const group of [...new Set(list.map((row) => row[key]))].sort()) {
       const part = list.filter((row) => row[key] === group);
-      console.log(
-        `| ${group} | ${part.length} | ${counted(part, any)} | ${counted(part, outright)} |`,
-      );
+      say(`| ${group} | ${part.length} | ${counted(part, any)} | ${counted(part, outright)} |`);
     }
   }
-  console.log(
-    `| all ${side} | ${list.length} | ${counted(list, any)} | ${counted(list, outright)} |`,
-  );
-  console.log(
+  say(`| all ${side} | ${list.length} | ${counted(list, any)} | ${counted(list, outright)} |`);
+  say(
     `\nClustered by project, 95%: any finding ${clustered(list, any)}, outright ${clustered(list, outright)}.\n`,
   );
 }
 
 // The release before on the same cases, paired.
 if (old) {
-  console.log(`${candidate} against ${old.version}, on the same cases:\n`);
-  console.log(
+  say(`${candidate} against ${old.version}, on the same cases:\n`);
+  say(
     `| Side | Measure | ${candidate} | ${old.version} | Only ${candidate} | Only ${old.version} | McNemar p |`,
   );
-  console.log('| --- | --- | --- | --- | --- | --- | --- |');
+  say('| --- | --- | --- | --- | --- | --- | --- |');
   for (const [side, list] of sides) {
     for (const [label, holds] of [
       ['any finding', any],
@@ -250,9 +245,49 @@ if (old) {
       const gained = list.filter((row) => holds(row.now) && !holds(row.old)).length;
       const lost = list.filter((row) => !holds(row.now) && holds(row.old)).length;
       const p = mcnemar(gained, lost);
-      console.log(
-        `| ${side} | ${label} | ${counted(list, holds)} | ${counted(list, holds, 'old')} | ${gained} | ${lost} | ${p < 0.001 ? '<0.001' : p.toPrecision(2)} |`,
+      say(
+        `| ${side} | ${label} | ${counted(list, holds)} | ${counted(list, holds, 'old')} | ${gained} | ${lost} | ${p < 0.001 ? '<0.001' : p.toFixed(4)} |`,
       );
     }
   }
 }
+
+try {
+  const results = path.join(holdout, 'results');
+  mkdirSync(results, { recursive: true });
+  const keep = (name, side) =>
+    writeFileSync(
+      path.join(results, name),
+      `${JSON.stringify(Object.fromEntries(answers.map((row) => [row.id, answer(row[side])])), null, 2)}\n`,
+      { flag: 'wx' },
+    );
+  keep(`${candidate}.json`, 'now');
+  if (old) keep(`${candidate}.baseline.json`, 'old');
+  appendFileSync(logFile, `${JSON.stringify(entry)}\n`);
+  git('add', '--', 'QUERIES.jsonl', 'results');
+  git('commit', '--quiet', '-m', `chore: query for ${candidate}`);
+} catch {
+  stop(
+    'The query could not be written down in the clone. Does git know your user.name and user.email?',
+  );
+}
+try {
+  // Another query since the clone makes this push fail: it is no fast-forward.
+  git('push', '--quiet', 'origin', 'HEAD:main');
+} catch (error) {
+  // A push can say that it failed after origin took it, if the line drops.
+  let logged;
+  try {
+    git('fetch', '--quiet', 'origin', 'main');
+    logged = git('rev-list', '--count', 'FETCH_HEAD..HEAD') === '0';
+  } catch {
+    refuse(
+      `It is not known whether origin has this query. Nothing is printed. Look for ${candidate} in QUERIES.jsonl of the private repo: if it is there, the query is spent.`,
+    );
+  }
+  if (!logged) {
+    const reason = String(error.stderr ?? error).trim();
+    refuse(`The query could not be logged on origin, so nothing is printed or kept: ${reason}`);
+  }
+}
+console.log(report.join('\n'));

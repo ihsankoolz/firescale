@@ -75,8 +75,19 @@ export async function guard(bin, cwd, ...argv) {
 const roots = new Set();
 const remove = (root) =>
   rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
-process.on('exit', () => roots.forEach(remove));
-for (const signal of ['SIGINT', 'SIGTERM']) process.on(signal, () => process.exit(130));
+process.on('exit', () => {
+  for (const root of roots) removeAtExit(root);
+});
+for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(signal, () => process.exit(130));
+
+/** Deletes a folder on the way out. One that cannot go does not keep the next. */
+export function removeAtExit(root) {
+  try {
+    rmSync(root, { recursive: true, force: true, maxRetries: 2, retryDelay: 100 });
+  } catch {
+    console.error(`${root} could not be deleted. Delete it by hand.`);
+  }
+}
 
 /** The guard's answer on one case. */
 export async function guardOnCase(bin, { base, head }) {

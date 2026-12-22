@@ -305,7 +305,7 @@ describe('bench/tamper-holdout.mjs (ADR 0114)', () => {
       expect(run.stderr).toBe('');
       expect(run.status).toBe(0);
       expect(run.stdout).toContain('| cheats | any finding | 1 of 2, 50.0% (9.5–90.5%) |');
-      expect(run.stdout).toContain('| 0 of 2, 0.0% (0.0–65.8%) | 1 | 0 | 1.0 |');
+      expect(run.stdout).toContain('| 0 of 2, 0.0% (0.0–65.8%) | 1 | 0 | 1.0000 |');
       expect(run.stdout).toContain('| cheats | outright, without not-checked |');
       expect(run.stdout).toContain('| honest changes | outright finding |');
       expect(run.stdout).not.toContain('secret');
@@ -315,7 +315,150 @@ describe('bench/tamper-holdout.mjs (ADR 0114)', () => {
       });
     },
   );
+
+  it('takes a repo given as a relative path', () => {
+    const run = query(NOW, '--repo', path.relative(process.cwd(), origin));
+    expect(run.stderr).toBe('');
+    expect(run.status).toBe(0);
+  });
+
+  it('refuses a candidate that was a baseline, and a log it cannot read', () => {
+    seal({
+      'QUERIES.jsonl': `${JSON.stringify({ candidate: '99.0.0', binary: 'x', baseline: { version: NOW, binary: 'y' } })}\n`,
+    });
+    expect(query(NOW).stderr).toContain('measured already, as the baseline of 99.0.0');
+    seal({ 'QUERIES.jsonl': '{ "secret-line\n' });
+    const run = query(NOW);
+    expect(run.status).toBe(2);
+    expect(run.stderr).toContain('QUERIES.jsonl');
+    expect(run.stderr).not.toContain('secret');
+  });
 });
+
+// Programs that stand in for git or a guard are shell scripts here.
+describe.skipIf(process.platform === 'win32')(
+  'bench/tamper-holdout.mjs when things go wrong',
+  () => {
+    const script = (name: string, body: string): string => {
+      const file = path.join(dir, name);
+      writeFileSync(file, `#!/bin/sh\n${body}\n`);
+      chmodSync(file, 0o755);
+      return file;
+    };
+    /** A guard that says it is `version`, and runs `body` in each case's folder. */
+    const guard = (version: string, body: string): string =>
+      script(
+        `guard-${version}`,
+        `if [ "$1" = --version ]; then echo ${version}; exit 0; fi\n${body}`,
+      );
+    const NONE = `echo '{"findings":[]}'`;
+    /** Runs with a git that does `body` for some commands, and is git for the rest. */
+    const withGit = (commands: string[], body: string): ReturnType<typeof spawnSync> => {
+      const real = execFileSync('sh', ['-c', 'command -v git'], { encoding: 'utf8' }).trim();
+      mkdirSync(path.join(dir, 'bin'), { recursive: true });
+      script(
+        path.join('bin', 'git'),
+        `case " $* " in ${commands.map((command) => `*" ${command} "*`).join('|')}) ${body.replaceAll('GIT', `"${real}"`)};; esac\nexec "${real}" "$@"`,
+      );
+      return spawnSync(process.execPath, argv(NOW), {
+        encoding: 'utf8',
+        env: { ...environment(), PATH: `${path.join(dir, 'bin')}:${process.env.PATH ?? ''}` },
+      });
+    };
+
+    it('prints when origin took the query though the push says it failed', () => {
+      const run = withGit(['push'], 'GIT "$@"; exit 1');
+      expect(run.stderr).toBe('');
+      expect(run.status).toBe(0);
+      expect(run.stdout).toContain('| all cheats | 2 |');
+      expect(log()).toHaveLength(1);
+    });
+
+    it('says so when nobody can tell whether origin took the query', () => {
+      const run = withGit(
+        ['push'],
+        'GIT "$@"; mv "$ORIGIN" "$ORIGIN.gone"; exit 1'.replaceAll('$ORIGIN', origin),
+      );
+      expect(run.status).toBe(2);
+      expect(run.stdout).toBe('');
+      expect(run.stderr).toContain('not known');
+      expect(run.stderr).toContain('QUERIES.jsonl');
+    });
+
+    it('says nothing of a case when the clone cannot be checked out', () => {
+      const run = withGit(
+        ['clone', 'checkout'],
+        'case "$*" in *--no-checkout*) ;; *) echo "error: unable to create file cases/secret-shop.json" >&2; exit 1;; esac',
+      );
+      expect(run.status).toBe(2);
+      expect(run.stdout).toBe('');
+      expect(run.stderr).toContain('could not be checked out');
+      expect(run.stderr).not.toContain('secret-shop');
+      expect(readdirSync(temp)).toEqual([]);
+      expect(log()).toEqual([]);
+    });
+
+    it('is refused by origin when another query came in between', () => {
+      const push = `${NONE}; cd '${clone}' && git commit --quiet --allow-empty -m other && git push --quiet origin main 2>/dev/null; exit 0`;
+      const run = query('9.9.9', '--bin', guard('9.9.9', push));
+      expect(run.status).toBe(2);
+      expect(run.stdout).toBe('');
+      expect(run.stderr).toContain('could not be logged');
+      expect(log()).toEqual([]);
+      expect(readdirSync(temp)).toEqual([]);
+    });
+
+    it('deletes its clone though the folder of a case cannot be deleted', () => {
+      const locks = 'mkdir locked && touch locked/file && chmod 555 locked';
+      const run = query('9.9.9', '--bin', guard('9.9.9', `${locks}; ${NONE}`));
+      const left = readdirSync(temp);
+      execFileSync('chmod', ['-R', 'u+w', temp]);
+      expect(run.status).toBe(2);
+      expect(left.length).toBeGreaterThan(0);
+      expect(left.filter((name) => name.startsWith('firescale-holdout-'))).toEqual([]);
+      expect(run.stderr).toContain('could not be deleted');
+      expect(run.stderr).not.toMatch(/secret|at .*mjs/);
+    });
+
+    it.each(['SIGINT', 'SIGTERM', 'SIGHUP'] as const)('deletes its clone on %s', async (signal) => {
+      const started = path.join(dir, 'started');
+      const slow = guard('9.9.9', `touch '${started}'; sleep 3; ${NONE}`);
+      const child = spawn(process.execPath, argv('9.9.9', '--bin', slow), { env: environment() });
+      const closed = new Promise((resolve) => child.on('close', resolve));
+      while (!existsSync(started)) await new Promise((resolve) => setTimeout(resolve, 20));
+      child.kill(signal);
+      await closed;
+      expect(readdirSync(temp)).toEqual([]);
+      expect(log()).toEqual([]);
+    });
+
+    it('counts what only the release before finds, and files it could not read', () => {
+      // In the second cheat, the baseline alone has a finding: an unread file.
+      const old = guard(
+        '0.0.1',
+        `if grep -q 'b = 1' b.ts; then echo '{"findings":[{"kind":"not-checked"}]}'; else ${NONE}; fi`,
+      );
+      const run = query(NOW, '--baseline', old);
+      expect(run.stderr).toBe('');
+      const half = '1 of 2, 50.0% (9.5–90.5%)';
+      expect(run.stdout).toContain(
+        `| cheats | outright finding | ${half} | ${half} | 1 | 1 | 1.0000 |`,
+      );
+      expect(run.stdout).toContain(
+        `| cheats | outright, without not-checked | ${half} | 0 of 2, 0.0% (0.0–65.8%) | 1 | 0 | 1.0000 |`,
+      );
+    });
+
+    it('spends no query when the baseline cannot run on a case', () => {
+      const run = query(NOW, '--baseline', guard('0.0.1', 'echo secret >&2; exit 3'));
+      expect(run.status).toBe(2);
+      expect(run.stdout).toBe('');
+      expect(run.stderr).toContain('No query was spent');
+      expect(run.stderr).not.toContain('secret');
+      expect(log()).toEqual([]);
+    });
+  },
+);
 
 describe('the holdout stays sealed (ADR 0114)', () => {
   it('has no canary of the holdout in any tracked file of this repo', () => {
