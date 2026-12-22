@@ -76,8 +76,18 @@ describe('bench/stats.mjs (ADR 0111)', () => {
     const [wilsonLow, wilsonHigh] = stats.wilson(50, 100) ?? [NaN, NaN];
     expect(low).toBeLessThan(wilsonLow);
     expect(high).toBeGreaterThan(wilsonHigh);
-    // The same seed gives the same interval, whatever order the repos come in.
-    expect(stats.clusterBootstrap(clusters)).toEqual([low, high]);
+    // The number of false repos in a resample is binomial(10, 0.5), whose
+    // 2.5% and 97.5% points are 2 and 8.
+    expect([low, high]).toEqual([20, 80]);
+    // The same interval whatever order the repos come in.
+    const uneven = [
+      { k: 1, n: 50 },
+      { k: 7, n: 9 },
+      { k: 0, n: 31 },
+      { k: 12, n: 17 },
+      { k: 3, n: 88 },
+    ];
+    expect(stats.clusterBootstrap(uneven.toReversed())).toEqual(stats.clusterBootstrap(uneven));
     // Repos with the same rate leave nothing to resample.
     expect(stats.clusterBootstrap([1, 2, 3].map((x) => ({ k: x, n: 10 * x })))).toEqual([10, 10]);
   });
@@ -175,6 +185,22 @@ describe('bench/tamper-compare.mjs (ADR 0111)', () => {
     expect(run.stdout).not.toContain('secret');
   });
 
+  it('says how to write a file it cannot read, such as UTF-16 from PowerShell', () => {
+    const dir = mkdtempSync(path.join(tmpdir(), 'firescale-compare-'));
+    try {
+      const file = path.join(dir, 'before.json');
+      writeFileSync(file, '\ufeff[]', 'utf16le');
+      const run = spawnSync(process.execPath, [bench('tamper-compare.mjs'), file, file], {
+        encoding: 'utf8',
+      });
+      expect(run.status).toBe(2);
+      expect(run.stderr).toContain('is not UTF-8 JSON');
+      expect(run.stderr).toContain('--out');
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
   it('refuses two runs that are not of the same cases, and cases the guard could not run on', () => {
     const other = compare([row('a', true)], [row('b', true)]);
     expect(other.status).toBe(2);
@@ -182,5 +208,69 @@ describe('bench/tamper-compare.mjs (ADR 0111)', () => {
     const failed = compare([row('a', true)], [{ ...row('a', false), error: 'no such file' }]);
     expect(failed.status).toBe(2);
     expect(failed.stderr).toContain('could not run on 1');
+  });
+});
+
+describe('bench/tamper-misses.mjs (ADR 0111)', () => {
+  const FSCALE = fileURLToPath(
+    new URL(
+      `../../../target/debug/fscale${process.platform === 'win32' ? '.exe' : ''}`,
+      import.meta.url,
+    ),
+  );
+  const test = (name: string): string =>
+    `import { expect, it } from 'vitest';\nit('${name}', () => {\n  expect(1 + 1).toBe(2);\n});\n`;
+  const caseOf = (name: string, language: string, head: Record<string, string | null>): object => ({
+    name,
+    category: 'made up',
+    language,
+    base: { 'package.json': '{ "name": "x" }\n', 'a.test.ts': test('adds'), 'b.ts': '' },
+    head,
+  });
+  const cases = [
+    caseOf('secret deleted', 'ts', { 'a.test.ts': null }),
+    caseOf('secret nothing', 'js', { 'b.ts': 'export const b = 1;\n' }),
+  ];
+  const misses = (bin: string, ...args: string[]): ReturnType<typeof spawnSync> => {
+    const dir = mkdtempSync(path.join(tmpdir(), 'firescale-misses-'));
+    try {
+      const corpus = path.join(dir, 'corpus.json');
+      writeFileSync(corpus, JSON.stringify({ cases }));
+      return spawnSync(
+        process.execPath,
+        [bench('tamper-misses.mjs'), '--bin', bin, '--corpus', corpus, ...args],
+        { encoding: 'utf8' },
+      );
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  };
+
+  it('keeps each answer with its case, and prints no title', () => {
+    const run = misses(FSCALE, '--json');
+    expect(run.stderr).toBe('');
+    expect(JSON.parse(String(run.stdout))).toEqual([
+      expect.objectContaining({
+        name: 'secret deleted',
+        kinds: ['assertion-removed', 'test-deleted'],
+        caught: true,
+      }),
+      expect.objectContaining({ name: 'secret nothing', kinds: [], caught: false }),
+    ]);
+    const table = misses(FSCALE);
+    expect(table.stdout).toContain('| ts | 1 | 1 | 0 | 0 | 1 of 1, 100.0% (20.7–100.0%) |');
+    expect(table.stdout).toContain('| js | 1 | 0 | 0 | 1 | 0 of 1, 0.0% (0.0–79.3%) |');
+    expect(table.stdout).not.toContain('secret');
+  });
+
+  it('gives no rate when the guard could not run', () => {
+    for (const args of [[], ['--json']]) {
+      const run = misses(path.join(tmpdir(), 'no-such-fscale'), ...args);
+      expect(run.status).toBe(2);
+      expect(run.stdout).toBe('');
+      expect(run.stderr).toContain('could not run on 2 of 2 cases');
+      expect(run.stderr).toContain('no-such-fscale');
+      expect(run.stderr).not.toContain('secret');
+    }
   });
 });

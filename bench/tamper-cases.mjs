@@ -83,8 +83,21 @@ export async function guardOnCase(bin, { base, head }) {
     put(root, head);
     return await guard(bin, root, '--base', 'main');
   } finally {
-    rmSync(root, { recursive: true, force: true });
+    rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
   }
+}
+
+/**
+ * Stops with exit status 2 when the guard could not run on a case: such a
+ * case is not a miss, and a rate that counts it would be wrong.
+ */
+export function stopOnErrors(rows) {
+  const errors = rows.filter((row) => row.error);
+  if (errors.length === 0) return;
+  console.error(
+    `The guard could not run on ${errors.length} of ${rows.length} cases, so there is no rate. The first error: ${errors[0].error.slice(0, 300)}`,
+  );
+  process.exit(2);
 }
 
 /** Maps `work` over `items`, a few at a time, keeping their order. */

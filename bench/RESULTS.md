@@ -28,7 +28,7 @@ From here on, every rate of the tamper guard has its count and a 95% Wilson inte
 | All three together                     | First  | 6          | 0           | 0.031     |
 | All three together                     | Second | 1          | 0           | 1.0       |
 
-No single change is distinguishable from no change on these corpora. Together they are on the first one only, which the detectors' author had read about (ADR 0082); on the second there is no evidence of a gain. Eight tests were made, with no correction for that.
+**These say little either way.** The exact test needs at least 6 cases that all change in one direction to go below 0.05, and no single change moved more than 3, so none could have: this is not evidence that they did nothing. The three together moved 6 of the first corpus (p = 0.031), but that is one of eight tests with no correction, on a corpus the detectors' author had read about (ADR 0082). On the second corpus, the blind one, one case of 100 changed.
 
 **False findings on real commits, by repo** (`bench/tamper-history-0.5.2.json`, 16 public repos, AI labels; not measured again for later versions).
 

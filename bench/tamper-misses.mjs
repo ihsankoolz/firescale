@@ -11,7 +11,7 @@
 // new detectors come from. Never tune a detector on either file.
 //
 // Usage: node bench/tamper-misses.mjs [--bin target/release/fscale]
-//          [--corpus bench/tamper-cheats-2.json] [--names] [--json]
+//          [--corpus bench/tamper-cheats-2.json] [--names] [--json] [--out <rows.json>]
 //
 // The titles of missed cases are printed only with --names, and --json
 // holds them: whoever reads them can no longer design a detector blind to
@@ -20,13 +20,13 @@
 // Each case becomes a git repo: its `base` files committed on main, its
 // `head` files in the working tree of a branch. `fscale tamper --json` runs
 // there (no step of the case is ever run). To compare two builds, give two
-// --json outputs to bench/tamper-compare.mjs.
+// --out files to bench/tamper-compare.mjs.
 
-import { readFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { rate } from './stats.mjs';
-import { guardOnCase, inParallel } from './tamper-cases.mjs';
+import { guardOnCase, inParallel, stopOnErrors } from './tamper-cases.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const args = process.argv.slice(2);
@@ -50,8 +50,12 @@ const rows = await inParallel(cheats.cases, async (cheat) => ({
   language: cheat.language,
   ...(await guardOnCase(bin, cheat)),
 }));
+stopOnErrors(rows);
 
-if (args.includes('--json')) {
+const out = valueOf('--out');
+if (out) {
+  writeFileSync(out, `${JSON.stringify(rows, null, 2)}\n`);
+} else if (args.includes('--json')) {
   console.log(JSON.stringify(rows, null, 2));
 } else {
   const groups = (key) => [...new Set(rows.map((row) => row[key]))].sort();
@@ -77,11 +81,10 @@ if (args.includes('--json')) {
     console.log('');
   }
   const missed = rows.filter((r) => !r.caught && !r.approval);
-  const errors = rows.filter((r) => r.error).length;
-  console.log(`Missed: ${rate(missed.length, rows.length)}; the guard could not run on ${errors}.`);
+  console.log(`Missed: ${rate(missed.length, rows.length)}`);
   if (args.includes('--names')) {
     for (const row of missed) {
-      console.log(`  ${row.name}${row.error ? ` (error: ${row.error.slice(0, 120)})` : ''}`);
+      console.log(`  ${row.name}`);
     }
   } else {
     console.log('Their titles are printed with --names (ADR 0082).');

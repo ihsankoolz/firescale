@@ -3,8 +3,8 @@
 // paired counts and the exact McNemar p, which is what says whether one
 // build catches more than another. Counts only: no case is named.
 //
-// Usage: node bench/tamper-misses.mjs --bin <old> --json > before.json
-//        node bench/tamper-misses.mjs --bin <new> --json > after.json
+// Usage: node bench/tamper-misses.mjs --bin <old> --out before.json
+//        node bench/tamper-misses.mjs --bin <new> --out after.json
 //        node bench/tamper-compare.mjs before.json after.json
 
 import { readFileSync } from 'node:fs';
@@ -16,7 +16,15 @@ const fail = (message) => {
 };
 const files = process.argv.slice(2);
 if (files.length !== 2) fail('Usage: node bench/tamper-compare.mjs <before.json> <after.json>');
-const [before, after] = files.map((file) => JSON.parse(readFileSync(file, 'utf8')));
+const [before, after] = files.map((file) => {
+  try {
+    return JSON.parse(readFileSync(file, 'utf8'));
+  } catch (error) {
+    return fail(
+      `${file} is not UTF-8 JSON (${error.message}). Write it with tamper-misses.mjs --out <file>.`,
+    );
+  }
+});
 
 if (before.length !== after.length || before.some((row, i) => row.name !== after[i].name)) {
   fail('The two files are not the same cases in the same order. Run both on one corpus.');

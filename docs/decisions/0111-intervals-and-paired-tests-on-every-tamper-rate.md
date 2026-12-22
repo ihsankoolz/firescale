@@ -14,8 +14,9 @@ Status: accepted (2026-12-22). First of the 0.7.0 measurement track (Track M). E
   - a **percentile bootstrap clustered by repo**, 10,000 resamples, with a fixed seed so that a report prints the same twice;
   - raw agreement, **Cohen's kappa and PABAK**, for two labellers.
 - A rate is written with its count and its interval, never alone. With findings from several repos, the clustered interval is given too.
-- **`bench/tamper-compare.mjs`** compares two `--json` outputs of `tamper-misses.mjs`. It prints counts only, and refuses files that are not the same cases in the same order, and runs where the guard could not run on a case: those would otherwise read as misses.
+- **`bench/tamper-compare.mjs`** compares two `--out` files of `tamper-misses.mjs`. It prints counts only, and refuses files that are not the same cases in the same order, and runs where the guard could not run on a case: those would otherwise read as misses.
 - **`bench/tamper-cases.mjs`** runs the guard on the cases, up to eight at a time. `tamper-misses.mjs` uses it, and its `--json` output on both corpora is byte for byte what the old script gave.
+- When the guard cannot run on a case, `tamper-misses.mjs` gives no rate and exits 2.
 - Old tables in `bench/RESULTS.md` stay as printed. A new section gives the intervals and tests they lacked.
 
 ## Tests (failing first)
@@ -25,4 +26,5 @@ Status: accepted (2026-12-22). First of the 0.7.0 measurement track (Track M). E
 ## Limits
 
 - The bootstrap is too narrow with few repos, and gives 0–0 when nothing was found. The Wilson interval is always printed beside it.
+- McNemar's exact test needs at least 6 cases that change in one direction to go below 0.05. A corpus of 100 cannot show a small gain; that a change is "not significant" there does not say it did nothing.
 - No correction for testing many changes. A p-value here says whether one comparison could be chance.

@@ -9,7 +9,8 @@ The owner's prompt: a negative set of at least 300 honest changes that look like
 **Pull request 1: intervals and paired tests (ADR 0111)**
 
 - `bench/stats.mjs` (Wilson, exact McNemar, bootstrap clustered by repo, kappa and PABAK), `bench/tamper-compare.mjs`, and a shared case runner that runs several cases at a time. The miss counts are unchanged, byte for byte.
-- What it shows about the past: no single detector change since 0.5.4 is distinguishable from no change on either corpus of cheats. The rate of false findings on real commits is 12.4%, with 6.9–22.4% once repos are resampled, not 10.4–14.8%.
+- What it shows about the past: no detector change since 0.5.4 moved more than 3 cases of either corpus, too few for any test to tell from chance (at least 6 are needed). The rate of false findings on real commits, last measured on 0.5.2 with AI labels, was 12.4%, with an interval of 6.9–22.4% once repos are resampled, not 10.4–14.8%.
+- **From the fresh review, fixed, tests first:** a guard that could not run was printed as 100% missed (blocking); the bootstrap's test passed with wrong cutoffs; the case runner had no tests; the paired tests' lack of power was not said; `--out`, since PowerShell redirects write UTF-16.
 
 ## Promotion when a release run cannot finish — the run of 2026-12-18
 
