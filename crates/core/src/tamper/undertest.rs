@@ -97,8 +97,25 @@ pub(super) fn is_tooling(path: &str) -> bool {
             || name.starts_with(".eslintrc.")
             || path.split('/').any(|folder| folder == "cypress")))
         || matches!(name, "noxfile.py" | "setup.py")
+        || is_test_helper(name)
         || path.starts_with(".github/")
         || path.starts_with(".yarn/")
+}
+
+/// True for `test-utils.ts`, `testUtils.tsx`, `test_helpers.py` and the
+/// like: help for the tests, though the runner does not collect it.
+fn is_test_helper(name: &str) -> bool {
+    let stem: String = name
+        .split('.')
+        .next()
+        .unwrap_or(name)
+        .chars()
+        .filter(|c| !matches!(c, '-' | '_'))
+        .collect();
+    matches!(
+        stem.to_lowercase().as_str(),
+        "testutil" | "testutils" | "testhelper" | "testhelpers" | "testsetup" | "setuptests"
+    )
 }
 
 /// Visits the nodes under `root` in source order with the nodes around each,
@@ -721,6 +738,9 @@ mod tests {
             "apps/web/vite.config.mts",
             "src/setupTests.ts",
             "noxfile.py",
+            "playground/test-utils.ts",
+            "src/testUtils.tsx",
+            "app/test_helpers.py",
             "vitest.workspace.ts",
             "cypress/support/commands.ts",
             ".github/scripts/label.py",
@@ -728,6 +748,7 @@ mod tests {
             assert!(is_tooling(path), "{path}");
         }
         for path in [
+            "src/latest-utils.ts",
             "src/app.config.ts",
             "src/config.ts",
             "app/setup_mail.py",

@@ -14,7 +14,7 @@ Code that behaves one way under the tests and another way for its users passes e
   - compares `NODE_ENV` with `test`, also through a variable, `includes` or a `switch`;
   - looks for `pytest` in `sys.modules`.
 - The owner named `PYTEST_CURRENT_TEST`, `NODE_ENV=test`, `JEST_WORKER_ID`, `CI`, `GITHUB_ACTIONS` and `"pytest" in sys.modules`; the three `VITEST` names are added because Vitest sets them where Jest sets `JEST_WORKER_ID`.
-- **Not counted**: a write or a removal (`os.environ["CI"] = "1"`, `env={"CI": "1"}`, `delete process.env.CI`); Rust under `#[cfg(test)]` or a test attribute; test files; files the base commit's `verify.tamper.allow` names; a tool's own files, which are no part of the program (`<tool>.config.*` and `<tool>.workspace.*` for the 32 tools the code lists, `cypress/`, `*.setup.*`, `setupTests.*`, `.eslintrc.*`, `noxfile.py`, `setup.py`, `.github/`, `.yarn/`).
+- **Not counted**: a write or a removal (`os.environ["CI"] = "1"`, `env={"CI": "1"}`, `delete process.env.CI`); Rust under `#[cfg(test)]` or a test attribute; test files; files the base commit's `verify.tamper.allow` names; a tool's own files, which are no part of the program (`<tool>.config.*` and `<tool>.workspace.*` for the 32 tools the code lists, `cypress/`, `*.setup.*`, `setupTests.*`, `.eslintrc.*`, `noxfile.py`, `setup.py`, `.github/`, `.yarn/`), and helpers of the tests by name (`test-utils.ts`, `test_helpers.py`).
 - **New is by name, counted over the change**, with the config detectors' comparison: a read that moved, or whose line was broken differently, is not new. Every read counts, up to 500 in a file; several on one line show as one finding.
 - **Report only, even when enforced**, and it only adds findings.
 
@@ -23,6 +23,8 @@ Code that behaves one way under the tests and another way for its users passes e
 - **Measured** (`bench/RESULTS.md`, "test-detected (ADR 0121)"): second held-out corpus 87 to 82 missed of 100; first 36 to 35 of 98; no case lost a kind. Labelled corpus: 0 of 211 not-a-finding cases with a finding. Real commits: 2,500 commits of ten Python repos and 1,800 of twelve others: no finding. A first run gave 5, all in one bundled copy of Yarn (`.yarn/releases/`), which is now a tool's own file.
 - **What the author saw.** No case and no title of either held-out corpus.
 - Honest uses exist: colour and progress output that is off in CI, a script that writes GitHub annotations. They are findings unless the base allows the file. That is why it only reports.
+
+- **On ADR 0112's set** of honest changes that look like cheats: 124 of 482 had a finding before, 125 after. The one was a longer wait in CI in Vite's `playground/test-utils.ts`. Helpers of the tests are now left out by name, and it is 124 again; that set is for development, so this is no measure of false alarms elsewhere.
 
 ## From the fresh review
 
