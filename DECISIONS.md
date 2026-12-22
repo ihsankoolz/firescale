@@ -18,6 +18,12 @@ The owner's prompt: a negative set of at least 300 honest changes that look like
 - `bench/tamper-negatives.mjs` measures false alarms on them. The rate comes with the labels (pull request 3): until then, "honest" is only what the mining rule guessed.
 - **From the fresh review, fixed:** the mining's date limit and the repos' heads are recorded; a duplicate backport and two weak hand-made cases are out; files the guard cannot read are counted apart; the miner has a test. Its other main point, that many picks do not look like cheats, is what the labels are for.
 
+**Pull request 3: two labels for every case (ADR 0113)**
+
+- Two subagents on different models labelled each of the 482 cases from written definitions, blind to each other, to the category and to the guard. Verdict: raw agreement 97.9% (96.2–98.9%), kappa 0.78, PABAK 0.97. Both called all 46 cheats planted among the cases.
+- 324 cases are honest changes that look like cheats, and only these count for the false alarm rate. Ten verdicts differed: they became "unclear", and are kept as the hard subset.
+- **Needs your decision:** no person has checked a label. Reading a sample of about 50, and the ten hard ones, would show how far the two models are wrong together.
+
 ## Promotion when a release run cannot finish — the run of 2026-12-18
 
 The owner's prompt of 2026-12-18: after the hand promotion of 0.6.2, on `main`, as an ADR and one pull request each: the release run attaches its SHA-256 sums to the GitHub release; a separate `Promote` workflow, started by hand with a version, checks npm's bytes for all eight against those sums, waits for approval in `production`, moves `latest`, runs the production smoke and rolls back on failure; a job GitHub never started is reported by name, and the re-run advice runs in that case too. Promotion must not become easier: the same byte check, approval, smoke and rollback. No release.
