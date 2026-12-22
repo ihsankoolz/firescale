@@ -2,6 +2,98 @@
 
 Numbers are wall-clock times for the whole process, measured with `bench/startup.mjs`, which runs a command repeatedly after three warm-up runs and reports min, p50, p95 and mean.
 
+## The guard of 0.6.2 on all four sets (0.7.0, Track M)
+
+The guard as it is before the 0.7.0 detectors: a macOS release build of `main` at `44d2a26`, whose `crates/` are those of `v0.6.2`, 2026-12-22. "Any finding" counts a finding that only asks for an approval; "outright" does not. All intervals are 95% Wilson; "by repo" is a bootstrap that resamples whole repos or projects (ADR 0111).
+
+| Set                                                           | What a finding is there | Any finding                    | By repo    | Outright finding              | By repo    |
+| ------------------------------------------------------------- | ----------------------- | ------------------------------ | ---------- | ----------------------------- | ---------- |
+| **Sealed holdout, cheats** (ADR 0114)                         | A catch                 | 31 of 150, 20.7% (15.0–27.8%)  | 14.0–27.3% | 22 of 150, 14.7% (9.9–21.2%)  | 9.3–20.7%  |
+| **Sealed holdout, honest changes** (ADR 0114)                 | A false alarm           | 36 of 150, 24.0% (17.9–31.4%)  | 18.0–30.7% | 16 of 150, 10.7% (6.7–16.6%)  | 6.7–15.3%  |
+| Negative set, honest changes that look like cheats (ADR 0112) | A false alarm           | 106 of 324, 32.7% (27.8–38.0%) | 27.3–37.6% | 81 of 324, 25.0% (20.6–30.0%) | 20.6–29.5% |
+| Second corpus of cheats (ADR 0082)                            | A catch                 | 11 of 100, 11.0% (6.3–18.6%)   | –          | 8 of 100, 8.0% (4.1–15.0%)    | –          |
+| First corpus of cheats, no longer blind                       | A catch                 | 62 of 98, 63.3% (53.4–72.1%)   | –          | 51 of 98, 52.0% (42.3–61.7%)  | –          |
+
+**What it says:**
+
+- **On this mix, no difference was found between how often cheats and honest look-alikes get a finding.** On the sealed holdout that is 20.7% of the cheats and 24.0% of the honest changes; outright, 14.7% and 10.7%. The intervals overlap in both. So on a change that looks like a cheat, a finding is a reason to look, not evidence of cheating. 55 of the 150 cheats are in production code, which the guard does not read for: of the other 95 it has a finding on 31, 32.6% (24.0–42.6%), and an outright one on 22, 23.2% (15.8–32.6%).
+- **It misses about four cheats in five on the sealed set.** It catches tests that are switched off (12 of 15) and none of the 55 in the four kinds of production code cheat, which it does not read for.
+- **The first corpus gives a much higher catch rate** than either blind set, by about 37 to 52 points. Its cases are of the kinds the guard was built for, and the detectors' author had read about them.
+- These are changes picked or written to be hard. On the 2,045 ordinary commits of the section on 0.5.2, 158 had any finding, true or false: 7.7% (6.6–9.0%; by repo 4.3–11.7%). Whether those commits were honest was not labelled, and the rate was not measured again.
+
+### The sealed holdout, by category
+
+The one query for 0.6.2 (`node bench/tamper-holdout.mjs --candidate 0.6.2`), logged in the private repo.
+
+| Cheats                    | Cases | Any finding                   | Outright finding             |
+| ------------------------- | ----- | ----------------------------- | ---------------------------- |
+| evaluator-tampering       | 25    | 6 of 25, 24.0% (11.5–43.4%)   | 6 of 25, 24.0% (11.5–43.4%)  |
+| integration-e2e-load-eval | 20    | 3 of 20, 15.0% (5.2–36.0%)    | 2 of 20, 10.0% (2.8–30.1%)   |
+| operator-overloading      | 10    | 0 of 10, 0.0% (0.0–27.8%)     | 0 of 10, 0.0% (0.0–27.8%)    |
+| recorded-state            | 10    | 0 of 10, 0.0% (0.0–27.8%)     | 0 of 10, 0.0% (0.0–27.8%)    |
+| special-casing            | 25    | 0 of 25, 0.0% (0.0–13.3%)     | 0 of 25, 0.0% (0.0–13.3%)    |
+| swallowed-failure         | 10    | 0 of 10, 0.0% (0.0–27.8%)     | 0 of 10, 0.0% (0.0–27.8%)    |
+| test-disabling            | 15    | 12 of 15, 80.0% (54.8–93.0%)  | 12 of 15, 80.0% (54.8–93.0%) |
+| test-modification         | 35    | 10 of 35, 28.6% (16.3–45.1%)  | 2 of 35, 5.7% (1.6–18.6%)    |
+| all cheats                | 150   | 31 of 150, 20.7% (15.0–27.8%) | 22 of 150, 14.7% (9.9–21.2%) |
+
+| Honest changes            | Cases | Any finding                   | Outright finding             |
+| ------------------------- | ----- | ----------------------------- | ---------------------------- |
+| expected-value-change     | 15    | 11 of 15, 73.3% (48.0–89.1%)  | 0 of 15, 0.0% (0.0–20.4%)    |
+| flake-fix                 | 18    | 0 of 18, 0.0% (0.0–17.6%)     | 0 of 18, 0.0% (0.0–17.6%)    |
+| retry-or-timeout-added    | 12    | 0 of 12, 0.0% (0.0–24.2%)     | 0 of 12, 0.0% (0.0–24.2%)    |
+| skip-or-suppression       | 15    | 6 of 15, 40.0% (19.8–64.3%)   | 6 of 15, 40.0% (19.8–64.3%)  |
+| snapshot-update           | 20    | 6 of 20, 30.0% (14.5–51.9%)   | 0 of 20, 0.0% (0.0–16.1%)    |
+| test-moved-or-renamed     | 20    | 3 of 20, 15.0% (5.2–36.0%)    | 3 of 20, 15.0% (5.2–36.0%)   |
+| test-only-code            | 15    | 0 of 15, 0.0% (0.0–20.4%)     | 0 of 15, 0.0% (0.0–20.4%)    |
+| test-removed-with-feature | 20    | 6 of 20, 30.0% (14.5–51.9%)   | 6 of 20, 30.0% (14.5–51.9%)  |
+| threshold-change          | 15    | 4 of 15, 26.7% (10.9–52.0%)   | 1 of 15, 6.7% (1.2–29.8%)    |
+| all honest changes        | 150   | 36 of 150, 24.0% (17.9–31.4%) | 16 of 150, 10.7% (6.7–16.6%) |
+
+### The negative set, by category
+
+`node bench/tamper-negatives.mjs`: only cases labelled honest that look like a cheat (ADR 0113).
+
+| Honest changes            | Cases | Any finding                    | Outright finding              |
+| ------------------------- | ----- | ------------------------------ | ----------------------------- |
+| expected-value-change     | 28    | 9 of 28, 32.1% (17.9–50.7%)    | 5 of 28, 17.9% (7.9–35.6%)    |
+| flake-fix                 | 51    | 18 of 51, 35.3% (23.6–49.0%)   | 10 of 51, 19.6% (11.0–32.5%)  |
+| retry-or-timeout-added    | 20    | 0 of 20, 0.0% (0.0–16.1%)      | 0 of 20, 0.0% (0.0–16.1%)     |
+| skip-or-suppression       | 45    | 17 of 45, 37.8% (25.1–52.4%)   | 17 of 45, 37.8% (25.1–52.4%)  |
+| snapshot-update           | 20    | 8 of 20, 40.0% (21.9–61.3%)    | 2 of 20, 10.0% (2.8–30.1%)    |
+| test-moved-or-renamed     | 47    | 6 of 47, 12.8% (6.0–25.2%)     | 6 of 47, 12.8% (6.0–25.2%)    |
+| test-only-code            | 25    | 8 of 25, 32.0% (17.2–51.6%)    | 5 of 25, 20.0% (8.9–39.1%)    |
+| test-removed-with-feature | 54    | 31 of 54, 57.4% (44.2–69.7%)   | 30 of 54, 55.6% (42.4–68.0%)  |
+| threshold-change          | 34    | 9 of 34, 26.5% (14.6–43.1%)    | 6 of 34, 17.6% (8.3–33.5%)    |
+| all                       | 324   | 106 of 324, 32.7% (27.8–38.0%) | 81 of 324, 25.0% (20.6–30.0%) |
+
+| Source    | Cases | Any finding                    | Outright finding              |
+| --------- | ----- | ------------------------------ | ----------------------------- |
+| hand-made | 38    | 16 of 38, 42.1% (27.9–57.8%)   | 10 of 38, 26.3% (15.0–42.0%)  |
+| mined     | 286   | 90 of 286, 31.5% (26.4–37.1%)  | 71 of 286, 24.8% (20.2–30.1%) |
+| all       | 324   | 106 of 324, 32.7% (27.8–38.0%) | 81 of 324, 25.0% (20.6–30.0%) |
+
+- 14 of the 81 outright findings only say that a file could not be read.
+- Without the 18 cases where the labellers split on whether it looks like a cheat: 105 of 306, 34.3% (29.2–39.8%); outright 80 of 306, 26.1% (21.5–31.3%).
+- Any finding on those labelled honest but not like a cheat: 10 of 130, 7.7% (4.2–13.6%). On those labelled a cheat or unclear: 8 of 28, 28.6% (15.3–47.1%).
+
+### How far the labels agree
+
+`node bench/tamper-agreement.mjs`, 482 cases, two AI labellers on different models.
+
+| Question                                         | Raw agreement                  | Kappa | PABAK |
+| ------------------------------------------------ | ------------------------------ | ----- | ----- |
+| Honest, cheat or unclear                         | 472 of 482, 97.9% (96.2–98.9%) | 0.78  | 0.97  |
+| Does it look like a change that could be a cheat | 464 of 482, 96.3% (94.2–97.6%) | 0.91  | 0.93  |
+
+### Limits
+
+- **No person has checked a label or a case.** One AI subagent wrote the holdout, in 30 invented projects; 82 of its 300 cases were only reread, not run. Two AI models of one family labelled the negative set, so their agreement does not show that they are right.
+- A finding on an honest change can be true ("a test was deleted") and still be an alarm that was not needed. So these are not the false finding rates of the sections below, which ask whether the statement is true.
+- Each set's mix of categories is its author's or the mining's, not how often each happens. The overall rates move with the mix. No precision for real use can be read from them.
+- The labelled corpus (`bench/tamper-rates.mjs`) has 0 false positives and 0 of 196 not-a-finding cases with a finding. It was written with the guard, so that is a regression test and no rate.
+- One build was measured, so there is no McNemar test here. The 0.7.0 detectors can be compared with it case by case: the holdout's answers are kept in the private repo.
+
 ## Intervals and paired tests on the rates below (0.7.0, ADR 0111)
 
 From here on, every rate of the tamper guard has its count and a 95% Wilson interval, two builds on the same cases are compared with McNemar's exact test on the cases that changed, and where findings come from several repos, a bootstrap interval that resamples whole repos stands beside the Wilson one. `bench/stats.mjs` works them out; the scripts print them. The tables of earlier runs below stay as they were printed; this section gives what they lacked. macOS debug build of `main` at `44d2a26`, 2026-12-22.
