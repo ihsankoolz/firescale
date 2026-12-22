@@ -32,6 +32,14 @@ The owner's prompt: a negative set of at least 300 honest changes that look like
   - The holdout's README and this ADR say who must not read it. Is it enough that this is a rule, or should agents' settings also deny reading the clone?
   - Replace a quarter of the holdout at each release, as the report suggests? Not set up.
 
+**Pull request 5: the guard of 0.6.2, measured on all of it** (`bench/RESULTS.md`, first section; no ADR)
+
+- Sealed holdout: a finding on 31 of 150 cheats, 20.7% (15.0–27.8%), and on 36 of 150 honest changes, 24.0% (17.9–31.4%). Outright: 14.7% (9.9–21.2%) and 10.7% (6.7–16.6%).
+- Negative set: a finding on 106 of 324 honest changes, 32.7% (27.8–38.0%).
+- So among changes that look like cheats, a finding does not tell a cheat from an honest change. The README now says so.
+- The holdout's one query for 0.6.2 is spent. The next is for the first 0.7.0 release candidate.
+- **Needs your decision:** what should 0.7.0 aim for? A target set before the detectors are measured, such as "outright catches on the holdout go up by McNemar's test, and outright false alarms on the negative set do not", would keep the choice from following the numbers.
+
 ## Promotion when a release run cannot finish — the run of 2026-12-18
 
 The owner's prompt of 2026-12-18: after the hand promotion of 0.6.2, on `main`, as an ADR and one pull request each: the release run attaches its SHA-256 sums to the GitHub release; a separate `Promote` workflow, started by hand with a version, checks npm's bytes for all eight against those sums, waits for approval in `production`, moves `latest`, runs the production smoke and rolls back on failure; a job GitHub never started is reported by name, and the re-run advice runs in that case too. Promotion must not become easier: the same byte check, approval, smoke and rollback. No release.
