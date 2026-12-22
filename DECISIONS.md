@@ -138,10 +138,14 @@ The owner's prompt: six pull requests, each a detector that only reports, from t
 **Decided, each in a pull request of its own that follows**
 
 - `cfg!(test)` and `#[cfg(not(test))]` that the change adds are `test-detected`, report only for good.
-- Honest small mappings in `test-special-cased`: accepted for now, logged as a group of false alarms.
 - The guard's heading becomes true for findings in production code.
 - Calls nested too deep are "not judged", never a silent pass.
 - An `npx fscale` finding is not offset by a proper fscale hook on another event: only a Stop hook counts.
+
+**Honest small mappings in `test-special-cased`: accepted for now (ADR 0120, addendum)**
+
+- Logged as a group of false alarms: an honest branch for a case that a test of the base already lists.
+- Its size is not known. The kind has no finding on the negative set or on 4,300 real commits, but neither was picked for tests written first, so ADR 0126's "0 false alarms" does not rule this group out.
 
 ## Promotion when a release run cannot finish — the run of 2026-12-18
 
