@@ -17,7 +17,7 @@ The owner's words: count each agent's Stop hook on its own. An honest move betwe
 
 ## Notes
 
-- ADR 0126 says that no new kind blocks yet. That is about the eight detectors of Track D. This finding was asked for as one to approve, so it can fail CI from the start.
+- **`hook-moved` may fail CI in 0.7.0.** ADR 0126 says that no new kind blocks yet. That covers the eight detectors of Track D only, not this kind: the owner's reading, 2026-12-22.
 - `bench/tamper-cases.mjs` counts it as outright, since ADR 0115 adds no new kind to the three that count as approvals.
 
 ## Not done

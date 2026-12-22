@@ -74,6 +74,7 @@ Not started. Nothing changes before 0.7.0 is out.
 
 1. **First job: a test removed with its feature.** The biggest group of 0.6.2's false alarms on the negative set, 25 of 106: `test-deleted` or `assertion-removed` on a change that removes a test, mostly with its feature. In the example there, the feature's module stays; a few of the 25 remove a test and no feature. Today a deleted test is left out only when every module of the repo it uses is deleted too. The groups and examples are in `bench/RESULTS.md`, "The 106 false alarms, by finding and kind of change".
 2. **Parked from 0.7.0: `#[cfg(not(test))]` in Rust production code as `test-detected`** (ADR 0127). Closed pull request #190 has the code, the tests and the numbers: one cheat more in each held-out corpus, and one false alarm more, an honest test clock.
+3. **Text that only mentions `--no-verify`** is an outright `no-verify` finding, though it skips no hook: `echo "use --no-verify to skip"`, `grep -- --no-verify file`. Older than 0.7.0; found by the review of #191. Your decision: nothing changes now.
 
 ## 0.7.0 Track D: new tamper detectors — the run of 2026-12-22
 
@@ -146,6 +147,7 @@ The owner's prompt: six pull requests, each a detector that only reports, from t
 
 - A Stop hook gone for one agent and new for another was no finding. Now it is `hook-moved`, which needs a person's approval: it fails CI under `"enforced"` until someone approves. A Stop hook taken out while the other agent had its own already stays `no-verify`.
 - **Failing tests first:** unit tests, one of them over 40,000 generated changes, an approval test and four labelled cases. One older assertion changed with your decision (Claude Code to Codex was no finding).
+- **Your decision:** `hook-moved` may fail CI in 0.7.0. ADR 0126's "no new kind blocks yet" covers the Track D detectors only.
 - **Decided on your behalf:** a new kind, because `no-verify` cannot be approved; hooks of events other than Stop still count together over the agents.
 
 **Only a Stop hook makes up for a Stop hook (ADR 0129)**
