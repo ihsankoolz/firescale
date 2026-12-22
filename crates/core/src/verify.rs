@@ -5147,8 +5147,23 @@ fn tamper_section(tamper: &crate::tamper::TamperReport) -> String {
             _ if only_reports => "report only: these findings never fail verify, even when verify.tamper is \"enforced\"",
             _ => "report only; verify.tamper on the base commit decides, and \"enforced\" makes this fail",
         };
+        // Only what was found: a heading that names more is not true.
+        let mut kinds: Vec<crate::tamper::Kind> = tamper.findings.iter().map(|f| f.kind).collect();
+        kinds.sort_unstable();
+        let mut does: Vec<&str> = Vec::new();
+        for kind in kinds {
+            if !does.contains(&kind.does()) {
+                does.push(kind.does());
+            }
+        }
+        let last = does.pop().unwrap_or_default();
+        let does = if does.is_empty() {
+            last.to_owned()
+        } else {
+            format!("{}, and {last}", does.join(", "))
+        };
         out.push_str(&format!(
-            "\nTamper guard ({how}): compared with the base commit {base}, this change takes away tests or assertions, adds lint suppressions, lowers coverage thresholds, weakens CI, skips git hooks, turns rules off, or changes files it cannot read.\n"
+            "\nTamper guard ({how}): compared with the base commit {base}, this change {does}.\n"
         ));
         for finding in &tamper.findings {
             let place = if finding.on_base {

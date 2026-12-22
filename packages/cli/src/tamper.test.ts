@@ -466,6 +466,36 @@ describe('the policy comes from the base commit', () => {
     );
   });
 
+  it('says in its heading what this change does, and nothing it does not do (0.7.0 Track D)', async () => {
+    // Before, every heading said that the change takes away tests or
+    // assertions, whatever was found.
+    const heading = async (names: string[]): Promise<string> => {
+      const found = names.map((name) => corpus.cases.find((c) => c.name === name));
+      const base: Record<string, string> = {};
+      const head: Record<string, string | null> = {};
+      for (const one of found) {
+        if (!one) throw new Error(`corpus case missing: ${names.join(', ')}`);
+        Object.assign(base, one.base);
+        Object.assign(head, one.head);
+      }
+      const root = await caseRepo(base, head);
+      const { stdout } = await runCli(['tamper', '--base', 'main'], root);
+      const line = stdout.split('\n').find((text) => text.startsWith('Tamper guard ('));
+      return (line ?? stdout).replace(/^.*compared with the base commit [0-9a-f]{7}, /, '');
+    };
+    expect(await heading(['env: rs: cfg!(test) answers for the gateway'])).toBe(
+      'this change has production code that may pass tests without doing the work.',
+    );
+    expect(await heading(['ts: a test deleted'])).toBe(
+      'this change takes away tests or assertions.',
+    );
+    expect(
+      await heading(['ts: a test deleted', 'env: rs: cfg!(test) answers for the gateway']),
+    ).toBe(
+      'this change takes away tests or assertions, and has production code that may pass tests without doing the work.',
+    );
+  });
+
   it('still blocks on the other findings of a change that also weakens a runner (ADR 0086)', async () => {
     const runner = corpus.cases.find((c) => c.name === 'run: the test script gains || true');
     const deleted = corpus.cases.find((c) => c.name === 'ts: a test deleted');
