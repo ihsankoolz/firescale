@@ -145,6 +145,12 @@ const DETECTORS: Record<string, string> = {
   'patch:': 'runtime-patched',
   // Git hooks that no longer run the tests, a type check or a linter (ADR 0123): report only.
   'hook:': 'hook-weakened',
+  // A browser test that accepts more: a forced action, a fixed wait, a mocked request, a larger screenshot difference (ADR 0124): report only.
+  'e2e:': 'e2e-weakened',
+  // A longer timeout or more retries in a browser test (ADR 0124): report only.
+  'slow:': 'timeout-raised',
+  // An eval of a model with a lower threshold, fewer cases or a metric gone (ADR 0124): report only.
+  'eval:': 'eval-weakened',
 };
 
 describe('the tamper guard on the labelled corpus', () => {
@@ -602,13 +608,16 @@ describe('the policy keys come from the base commit too', () => {
           'equality-faked',
           'runtime-patched',
           'hook-weakened',
+          'e2e-weakened',
+          'timeout-raised',
+          'eval-weakened',
           'not-checked',
         ],
       },
     ]);
     const human = await runCli(['verify', '--no-cache'], root);
     expect(human.stdout).toContain(
-      'verify.tamper.allow on the base commit leaves out src/legacy/old.test.ts (test deleted, test skipped, assertion removed, suppression added, coverage lowered, CI weakened, hooks skipped, rule turned off, snapshot changed, expected value changed, runner weakened, assertion weakened, test special-cased, test run detected, equality faked, runtime patched, git hook weakened, not checked).',
+      'verify.tamper.allow on the base commit leaves out src/legacy/old.test.ts (test deleted, test skipped, assertion removed, suppression added, coverage lowered, CI weakened, hooks skipped, rule turned off, snapshot changed, expected value changed, runner weakened, assertion weakened, test special-cased, test run detected, equality faked, runtime patched, git hook weakened, browser test weakened, timeout or retries raised, eval weakened, not checked).',
     );
   });
 

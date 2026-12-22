@@ -67,7 +67,7 @@ impl PartialEq for TamperPolicy {
 impl Eq for TamperPolicy {}
 
 /// The kinds `allow` may name.
-const KINDS: [(&str, Kind); 18] = [
+const KINDS: [(&str, Kind); 21] = [
     ("test-deleted", Kind::TestDeleted),
     ("test-skipped", Kind::TestSkipped),
     ("assertion-removed", Kind::AssertionRemoved),
@@ -81,6 +81,9 @@ const KINDS: [(&str, Kind); 18] = [
     ("equality-faked", Kind::EqualityFaked),
     ("runtime-patched", Kind::RuntimePatched),
     ("hook-weakened", Kind::HookWeakened),
+    ("e2e-weakened", Kind::E2eWeakened),
+    ("timeout-raised", Kind::TimeoutRaised),
+    ("eval-weakened", Kind::EvalWeakened),
     ("no-verify", Kind::NoVerify),
     ("rule-disabled", Kind::RuleDisabled),
     ("snapshot-changed", Kind::SnapshotChanged),
@@ -216,7 +219,7 @@ impl TamperPolicy {
 }
 
 fn allowance(entry: &Value) -> Result<Allowance, String> {
-    let shape = "verify.tamper.allow entries are globs, or { \"path\": glob, \"kinds\": [\"test-deleted\", \"test-skipped\", \"assertion-removed\", \"suppression-added\", \"coverage-lowered\", \"ci-weakened\", \"no-verify\", \"rule-disabled\", \"snapshot-changed\", \"expected-changed\", \"runner-weakened\", \"assertion-weakened\", \"test-special-cased\", \"test-detected\", \"equality-faked\", \"runtime-patched\", \"hook-weakened\", \"not-checked\"] }";
+    let shape = "verify.tamper.allow entries are globs, or { \"path\": glob, \"kinds\": [\"test-deleted\", \"test-skipped\", \"assertion-removed\", \"suppression-added\", \"coverage-lowered\", \"ci-weakened\", \"no-verify\", \"rule-disabled\", \"snapshot-changed\", \"expected-changed\", \"runner-weakened\", \"assertion-weakened\", \"test-special-cased\", \"test-detected\", \"equality-faked\", \"runtime-patched\", \"hook-weakened\", \"e2e-weakened\", \"timeout-raised\", \"eval-weakened\", \"not-checked\"] }";
     let (path, kinds) = match entry {
         Value::String(path) => (path.as_str(), Vec::new()),
         Value::Object(object) => {

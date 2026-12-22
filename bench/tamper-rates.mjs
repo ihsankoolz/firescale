@@ -75,6 +75,9 @@ const kinds = [
   'equality-faked',
   'runtime-patched',
   'hook-weakened',
+  'e2e-weakened',
+  'timeout-raised',
+  'eval-weakened',
   'not-checked',
 ];
 const languages = {
@@ -102,6 +105,9 @@ const languages = {
   eq: 'Faked equality',
   patch: 'Patched runtime',
   hook: 'Weakened git hook',
+  e2e: 'Weakened browser test',
+  slow: 'Raised timeout or retries',
+  eval: 'Weakened eval',
 };
 const tally = Object.fromEntries(kinds.map((kind) => [kind, { cases: 0, caught: 0, missed: 0 }]));
 const byLanguage = Object.fromEntries(

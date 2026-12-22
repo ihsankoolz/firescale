@@ -444,13 +444,13 @@ fn conversion(
     (counts || is_constant).then(|| faked(method, "the object", shown, src))
 }
 
-fn unquoted<'s>(node: Node<'_>, src: &'s [u8]) -> &'s str {
+pub(super) fn unquoted<'s>(node: Node<'_>, src: &'s [u8]) -> &'s str {
     text(node, src).trim_matches(['"', '\'', '`'])
 }
 
 /// The names of `Date.now`, `globalThis["Date"]` or `(Date as any).now`;
 /// `None` for anything else, and for one longer than any target.
-fn js_path<'s>(node: Node<'_>, src: &'s [u8]) -> Option<Vec<&'s str>> {
+pub(super) fn js_path<'s>(node: Node<'_>, src: &'s [u8]) -> Option<Vec<&'s str>> {
     let mut path = Vec::new();
     let mut at = node;
     for _ in 0..12 {
