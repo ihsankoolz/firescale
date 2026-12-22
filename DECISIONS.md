@@ -135,9 +135,11 @@ The owner's prompt: six pull requests, each a detector that only reports, from t
 - Today none of the eight new kinds has a finding on the negative set.
 - **For Track M, before the query:** `bench/tamper-holdout.mjs` has to print, for each new kind, how many cheats have an outright finding of it. It does not yet, and its saved results do not hold the kinds.
 
-**Decided, each in a pull request of its own that follows**
+**Only a Stop hook makes up for a Stop hook (ADR 0129)**
 
-- An `npx fscale` finding is not offset by a proper fscale hook on another event: only a Stop hook counts.
+- A Stop hook turned into `npx fscale` or taken out is `no-verify` even when the change adds a sure hook on another event. Hooks of other events are compared as before, so no finding is lost.
+- **Failing tests first:** a unit test in `noverify.rs` and three labelled cases.
+- **For the owner:** agents are still counted together, so a new Stop hook for one agent makes up for the lost one of another.
 
 **A test file nested more than 1,000 levels deep is not judged (ADR 0128)**
 

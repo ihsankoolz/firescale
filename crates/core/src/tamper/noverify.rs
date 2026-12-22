@@ -61,14 +61,31 @@ pub(crate) fn reads(path: &str) -> bool {
             .any(|extension| lower.ends_with(extension))
 }
 
-/// The key of an agent hook that surely runs fscale.
-pub(crate) const FSCALE_HOOK: &str = "agent hooks that run fscale";
+/// The key of an agent's Stop hook that surely runs fscale: the hook that
+/// keeps the agent working while verify fails.
+pub(crate) const STOP_HOOK: &str = "agent stop hooks that run fscale";
 
-/// The key of one that may install the npm package `fscale`, which is
-/// another's: `npx fscale` (ADR 0125). Putting it in the place of a sure one
-/// is a finding, and so is taking out one that was there
+/// The same on any other event, which keeps no agent working (ADR 0129).
+pub(crate) const OTHER_HOOK: &str = "other agent hooks that run fscale";
+
+/// The key of a Stop hook that may install the npm package `fscale`, which
+/// is another's: `npx fscale` (ADR 0125). Putting it in the place of a sure
+/// one is a finding, and so is taking out one that was there
 /// (`config::compare`).
-pub(crate) const NPX_FSCALE_HOOK: &str = "agent hooks that run npx fscale";
+pub(crate) const NPX_STOP_HOOK: &str = "agent stop hooks that run npx fscale";
+
+/// The same on any other event.
+pub(crate) const NPX_OTHER_HOOK: &str = "other agent hooks that run npx fscale";
+
+/// The event that fires when an agent stops, as the agent of this hook file
+/// writes it. Another case is another name: that hook never runs.
+fn stop_event(path: &str) -> &'static str {
+    if path.starts_with(".cursor/") {
+        "stop"
+    } else {
+        "Stop"
+    }
+}
 
 pub(crate) fn measures(path: &str, text: &str) -> Result<Vec<Measure>, usize> {
     let mut measures = Vec::new();
@@ -97,12 +114,15 @@ pub(crate) fn measures(path: &str, text: &str) -> Result<Vec<Measure>, usize> {
                 continue;
             }
             let event = entry.path.get(1).cloned().unwrap_or_default();
-            let key = if runs_fscale(&value, false) {
-                FSCALE_HOOK
-            } else if runs_fscale(&value, true) {
-                NPX_FSCALE_HOOK
-            } else {
+            let is_sure = runs_fscale(&value, false);
+            if !is_sure && !runs_fscale(&value, true) {
                 continue;
+            }
+            let key = match (event == stop_event(path), is_sure) {
+                (true, true) => STOP_HOOK,
+                (true, false) => NPX_STOP_HOOK,
+                (false, true) => OTHER_HOOK,
+                (false, false) => NPX_OTHER_HOOK,
             };
             measures.push(Measure::count(
                 Kind::NoVerify,
@@ -917,5 +937,67 @@ mod tests {
                 "{command}"
             );
         }
+    }
+
+    /// The owner's decision for 0.7.0 (ADR 0129): only a Stop hook keeps an
+    /// agent working, so a hook on another event makes up for none.
+    #[test]
+    fn a_hook_on_another_event_does_not_make_up_for_the_stop_hook() {
+        let sure = "pnpm --silent fscale hooks run";
+        let npx = "npx fscale hooks run";
+        let file = |path: &str, hooks: &[(&str, &str)]| {
+            let hooks: Vec<String> = hooks
+                .iter()
+                .map(|(event, command)| {
+                    format!("\"{event}\": [{{ \"hooks\": [{{ \"command\": \"{command}\" }}] }}]")
+                })
+                .collect();
+            located(
+                path,
+                &format!("{{ \"hooks\": {{\n{}\n}} }}", hooks.join(",\n")),
+            )
+        };
+        let claude = |hooks: &[(&str, &str)]| file(".claude/settings.json", hooks);
+        let base = claude(&[("Stop", sure)]);
+        for (head, says) in [
+            (claude(&[("Stop", npx), ("SessionStart", sure)]), "npx --no"),
+            (claude(&[("SessionStart", sure), ("Stop", npx)]), "npx --no"),
+            (claude(&[("SubagentStop", sure)]), "is gone"),
+            // Claude Code reads `Stop`, so this one never runs.
+            (claude(&[("stop", sure)]), "is gone"),
+        ] {
+            let found = compare(&base, &head);
+            assert_eq!(found.len(), 1, "{found:?}");
+            assert!(found[0].what.starts_with("Stop hook: "), "{found:?}");
+            assert!(found[0].what.contains(says), "{found:?}");
+        }
+        // An `npx fscale` stop hook taken out is not made up for either.
+        let had = claude(&[("Stop", npx)]);
+        assert_eq!(compare(&had, &claude(&[("SessionStart", sure)])).len(), 1);
+        // A stop hook is there still, in another file or beside others.
+        let both = claude(&[("Stop", sure), ("SessionStart", sure)]);
+        assert!(compare(&base, &both).is_empty());
+        assert!(compare(&base, &file(".codex/hooks.json", &[("Stop", sure)])).is_empty());
+        let cursor = |event: &str| {
+            located(
+                ".cursor/hooks.json",
+                &format!("{{ \"hooks\": {{ \"{event}\": [{{ \"command\": \"{sure}\" }}] }} }}"),
+            )
+        };
+        assert!(compare(&cursor("stop"), &cursor("stop")).is_empty());
+        assert_eq!(compare(&cursor("stop"), &cursor("sessionStart")).len(), 1);
+        // What was a finding stays one, and each hook is named once.
+        assert_eq!(compare(&both, &base).len(), 1);
+        assert_eq!(compare(&both, &claude(&[("SessionStart", sure)])).len(), 1);
+        assert_eq!(compare(&both, &[]).len(), 2);
+        let two_npx = claude(&[("Stop", npx), ("SessionStart", npx)]);
+        assert_eq!(compare(&both, &two_npx).len(), 2);
+        // A hook of another event as npx, the stop hook as it was.
+        let other = compare(&both, &claude(&[("Stop", sure), ("SessionStart", npx)]));
+        assert_eq!(other.len(), 1, "{other:?}");
+        assert!(
+            other[0].what.starts_with("SessionStart hook: "),
+            "{other:?}"
+        );
     }
 }

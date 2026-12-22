@@ -29,7 +29,7 @@ Staging uploads the artifact `publish-started` before its first `npm publish`, a
 
 ## Not done
 
-- Hooks are counted together, over events and files, as before: an `npx fscale` in the place of a sure hook is no finding when the same change adds a sure hook on another event.
+- Hooks are counted together, over events and files, as before: an `npx fscale` in the place of a sure hook is no finding when the same change adds a sure hook on another event. **Changed by ADR 0129**: only a Stop hook makes up for a Stop hook.
 - `yarn fscale` and `bun run fscale` run a script or an installed binary, so they count as before.
 - An `npx fscale` hook that the base already has is not reported. `hooks install` writes the right form.
 
