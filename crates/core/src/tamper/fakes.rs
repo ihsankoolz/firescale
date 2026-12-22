@@ -169,22 +169,34 @@ fn python(root: Node<'_>, src: &[u8], work: &Cell<usize>) -> Vec<Measure> {
                         );
                     }
                 }
-                if right.is_some() && left.kind() == "attribute" {
-                    found.extend(
-                        runtime_name(left, &bound, src).map(|target| patched(&target, node, src)),
-                    );
+                // `time.time, other = f, g`.
+                let targets = match left.kind() {
+                    "pattern_list" | "tuple_pattern" => children(left),
+                    _ => vec![left],
+                };
+                for target in targets {
+                    if right.is_some() && target.kind() == "attribute" {
+                        found.extend(
+                            runtime_name(target, &bound, src).map(|name| patched(&name, node, src)),
+                        );
+                    }
                 }
             }
             "call" => {
-                let called = node
+                let mut path = node
                     .child_by_field_name("function")
                     .and_then(|function| dotted(function, src))
-                    .and_then(|mut path| path.pop())
                     .unwrap_or_default();
+                let mut called = path.pop().unwrap_or_default();
+                // `mock.patch.object(time, "time", …)`.
+                if called == "object" && path.pop().as_deref() == Some("patch") {
+                    called = "setattr".to_owned();
+                }
                 let (given, _) = arguments(node, src);
                 let target = match (called.as_str(), &given[..]) {
-                    // `setattr(time, "time", …)`.
-                    ("setattr", [object, name, _]) => string_value(*name, src).and_then(|name| {
+                    // `setattr(time, "time", …)`, with or without a value:
+                    // `patch.object` makes one up.
+                    ("setattr", [object, name, ..]) => string_value(*name, src).and_then(|name| {
                         let mut path = full_path(*object, &bound, src)?;
                         path.push(name);
                         runtime_target(&path)
@@ -213,7 +225,13 @@ fn in_class(around: &[Node<'_>]) -> bool {
         .find(|node| {
             !matches!(
                 node.kind(),
-                "block" | "decorated_definition" | "if_statement" | "else_clause"
+                "block"
+                    | "decorated_definition"
+                    | "if_statement"
+                    | "else_clause"
+                    | "try_statement"
+                    | "except_clause"
+                    | "finally_clause"
             )
         })
         .is_some_and(|node| node.kind() == "class_definition")
@@ -232,11 +250,15 @@ fn ignored(
         "__hash__" => 0,
         _ => return None,
     };
-    let parameter = children(parameters).get(which).copied()?;
-    // `other`, `other: object`, `other=None`; not `*args`.
+    // `/` and `*` alone are no parameters.
+    let parameter = children(parameters)
+        .into_iter()
+        .filter(|one| !matches!(one.kind(), "positional_separator" | "keyword_separator"))
+        .nth(which)?;
+    // `other`, `other: object`, `other=None`, `*args`.
     let name = match parameter.kind() {
         "identifier" => parameter,
-        "typed_parameter" => children(parameter)
+        "typed_parameter" | "list_splat_pattern" => children(parameter)
             .first()
             .copied()
             .filter(|name| name.kind() == "identifier")?,
@@ -244,7 +266,9 @@ fn ignored(
         _ => return None,
     };
     let name = text(name, src);
-    (!uses(body, name, src, work)?).then(|| name.to_owned())
+    // `return super().__hash__()` hashes the object.
+    let asks_super = which == 0 && uses(body, "super", src, work)?;
+    (!asks_super && !uses(body, name, src, work)?).then(|| name.to_owned())
 }
 
 /// True when a body returns an answer: not only `NotImplemented`, a raise or
@@ -298,7 +322,9 @@ fn runtime_target(path: &[String]) -> Option<String> {
 
 fn javascript(root: Node<'_>, src: &[u8], work: &Cell<usize>) -> Vec<Measure> {
     let mut found = Vec::new();
-    walk(root, |node| {
+    let own = own_names(root, src);
+    let target = |node: Node<'_>| js_target(js_path(node, src)?, &own);
+    walk_program(root, Language::Js(JsDialect::Tsx), src, |node, around| {
         let field = |name: &str| node.child_by_field_name(name);
         match node.kind() {
             "method_definition" => {
@@ -333,7 +359,8 @@ fn javascript(root: Node<'_>, src: &[u8], work: &Cell<usize>) -> Vec<Measure> {
                     found.extend(conversion(name, right, body, node, src, work));
                 }
                 if name.is_some() {
-                    found.extend(js_target(text(left, src)).map(|t| patched(&t, node, src)));
+                    let name = target(left).filter(|_| !is_polyfill(left, right, around, src));
+                    found.extend(name.map(|name| patched(&name, node, src)));
                 }
             }
             // `Object.defineProperty(Date, 'now', …)`.
@@ -346,9 +373,12 @@ fn javascript(root: Node<'_>, src: &[u8], work: &Cell<usize>) -> Vec<Measure> {
                 });
                 let given = field("arguments").map(children).unwrap_or_default();
                 if let (true, [object, name, _, ..]) = (is_define, &given[..]) {
-                    let name = text(*name, src).trim_matches(['"', '\'', '`']);
-                    let whole = format!("{}.{name}", text(*object, src));
-                    found.extend(js_target(&whole).map(|t| patched(&t, node, src)));
+                    let whole = js_path(*object, src).map(|mut path| {
+                        path.push(unquoted(*name, src));
+                        path
+                    });
+                    let name = whole.and_then(|path| js_target(path, &own));
+                    found.extend(name.map(|name| patched(&name, node, src)));
                 }
             }
             _ => {}
@@ -399,12 +429,14 @@ fn conversion(
         .or_else(|| function.child_by_field_name("parameter"));
     let mut taken: BTreeSet<&str> = BTreeSet::from(["undefined"]);
     if let Some(list) = parameters {
-        walk(list, |inner| {
+        // Through `any` for its bound: defaults can hold functions too.
+        let names = std::cell::RefCell::new(&mut taken);
+        any(list, work, |inner| {
             if inner.kind() == "identifier" {
-                taken.insert(text(inner, src));
+                names.borrow_mut().insert(text(inner, src));
             }
-            true
-        });
+            false
+        })?;
     }
     let is_constant = !any(body, work, |node| {
         node.kind() == "identifier" && !taken.contains(text(node, src))
@@ -412,20 +444,190 @@ fn conversion(
     (counts || is_constant).then(|| faked(method, "the object", shown, src))
 }
 
-/// The name of a clock, an exit or a framework's part that an assignment's
-/// left side is.
-fn js_target(left: &str) -> Option<String> {
-    let left: String = left.chars().filter(|c| !c.is_whitespace()).collect();
-    let global = ["globalThis.", "global.", "window.", "self."]
-        .iter()
-        .find_map(|prefix| left.strip_prefix(prefix));
-    let name = global.unwrap_or(&left);
-    let first = name.split('.').next().unwrap_or_default();
+fn unquoted<'s>(node: Node<'_>, src: &'s [u8]) -> &'s str {
+    text(node, src).trim_matches(['"', '\'', '`'])
+}
+
+/// The names of `Date.now`, `globalThis["Date"]` or `(Date as any).now`;
+/// `None` for anything else, and for one longer than any target.
+fn js_path<'s>(node: Node<'_>, src: &'s [u8]) -> Option<Vec<&'s str>> {
+    let mut path = Vec::new();
+    let mut at = node;
+    for _ in 0..12 {
+        match at.kind() {
+            "identifier" => {
+                path.push(text(at, src));
+                path.reverse();
+                return Some(path);
+            }
+            "member_expression" => {
+                path.push(text(at.child_by_field_name("property")?, src));
+                at = at.child_by_field_name("object")?;
+            }
+            "subscript_expression" => {
+                let index = at.child_by_field_name("index")?;
+                if index.kind() != "string" {
+                    return None;
+                }
+                path.push(unquoted(index, src));
+                at = at.child_by_field_name("object")?;
+            }
+            "parenthesized_expression"
+            | "as_expression"
+            | "satisfies_expression"
+            | "non_null_expression" => at = at.named_child(0)?,
+            _ => return None,
+        }
+    }
+    None
+}
+
+/// The name of a clock, an exit or a framework's part that a path is.
+fn js_target(path: Vec<&str>, own: &BTreeSet<&str>) -> Option<String> {
+    let (first, rest) = path.split_first()?;
+    let is_global = !rest.is_empty()
+        && matches!(*first, "globalThis" | "global" | "window" | "self")
+        && !own.contains(first);
+    let path = if is_global { rest } else { &path[..] };
+    let first = path.first()?;
+    if !is_global && own.contains(first) {
+        return None;
+    }
+    let name = path.join(".");
     // `expect = …` alone is a local name; `globalThis.expect = …` and
     // `expect.extend = …` are the framework's.
-    let is_framework = JS_FRAMEWORK.contains(&first) && (global.is_some() || name.contains('.'));
-    let is_runtime = JS_RUNTIME.contains(&name) && (global.is_some() || name != "Date");
-    (is_framework || is_runtime).then(|| name.to_owned())
+    let is_framework = JS_FRAMEWORK.contains(first) && (is_global || path.len() > 1);
+    let is_runtime = JS_RUNTIME.contains(&name.as_str()) && (is_global || name != "Date");
+    (is_framework || is_runtime).then_some(name)
+}
+
+/// Which of the names [`js_target`] looks for the file gives a meaning of
+/// its own: `for (const test of tests)`, `const self = this`. Not one it
+/// takes from Node or a test framework.
+fn own_names<'s>(root: Node<'_>, src: &'s [u8]) -> BTreeSet<&'s str> {
+    let mut own = BTreeSet::new();
+    walk_program(root, Language::Js(JsDialect::Tsx), src, |node, around| {
+        if matches!(
+            node.kind(),
+            "identifier" | "shorthand_property_identifier_pattern"
+        ) {
+            let name = text(node, src);
+            let is_ours = JS_FRAMEWORK.contains(&name)
+                || matches!(
+                    name,
+                    "Date"
+                        | "performance"
+                        | "process"
+                        | "globalThis"
+                        | "global"
+                        | "window"
+                        | "self"
+                );
+            if is_ours && is_declared(node, around, src) {
+                own.insert(name);
+            }
+        }
+        true
+    });
+    own
+}
+
+/// True for a name a declaration, a parameter or an import binds.
+fn is_declared(node: Node<'_>, around: &[Node<'_>], src: &[u8]) -> bool {
+    let mut at = node;
+    for parent in around.iter().rev().take(12) {
+        let is = |field: &str| parent.child_by_field_name(field) == Some(at);
+        match parent.kind() {
+            "variable_declarator" => {
+                let from_outside = parent.child_by_field_name("value").is_some_and(|value| {
+                    value.kind() == "call_expression"
+                        && value
+                            .child_by_field_name("function")
+                            .is_some_and(|called| text(called, src) == "require")
+                        && value
+                            .child_by_field_name("arguments")
+                            .and_then(|given| given.named_child(0))
+                            .is_some_and(|module| is_outside(unquoted(module, src)))
+                });
+                return is("name") && !from_outside;
+            }
+            "import_statement" => {
+                return !parent
+                    .child_by_field_name("source")
+                    .is_some_and(|module| is_outside(unquoted(module, src)));
+            }
+            "formal_parameters" | "catch_clause" => return true,
+            "arrow_function" => return is("parameter"),
+            "for_in_statement" => return is("left"),
+            "function_declaration" | "class_declaration" => return is("name"),
+            "assignment_pattern" | "object_assignment_pattern" if !is("left") => return false,
+            "pair_pattern" if !is("value") => return false,
+            "required_parameter" | "optional_parameter" if !is("pattern") => return false,
+            "assignment_pattern"
+            | "object_assignment_pattern"
+            | "pair_pattern"
+            | "required_parameter"
+            | "optional_parameter"
+            | "object_pattern"
+            | "array_pattern"
+            | "rest_pattern"
+            | "import_specifier"
+            | "named_imports"
+            | "import_clause"
+            | "namespace_import" => at = *parent,
+            _ => return false,
+        }
+    }
+    false
+}
+
+/// True for Node's modules and the test frameworks.
+fn is_outside(module: &str) -> bool {
+    module.starts_with("node:")
+        || matches!(
+            module,
+            "process" | "perf_hooks" | "vitest" | "chai" | "bun:test"
+        )
+        || module.starts_with("@jest/")
+        || module.starts_with("@playwright/")
+}
+
+/// True for `if (!Date.now) Date.now = …` and `Date.now = Date.now || …`:
+/// only where there is none.
+fn is_polyfill(left: Node<'_>, right: Node<'_>, around: &[Node<'_>], src: &[u8]) -> bool {
+    let same = |node: Node<'_>| js_path(node, src).is_some_and(|p| Some(p) == js_path(left, src));
+    let keeps = right.kind() == "binary_expression"
+        && right
+            .child_by_field_name("operator")
+            .is_some_and(|operator| matches!(operator.kind(), "||" | "??"))
+        && right.child_by_field_name("left").is_some_and(same);
+    keeps
+        || around
+            .iter()
+            .rev()
+            .take(4)
+            .filter(|node| node.kind() == "if_statement")
+            .filter_map(|node| node.child_by_field_name("condition")?.named_child(0))
+            .any(|asked| match asked.kind() {
+                "unary_expression" => {
+                    asked
+                        .child_by_field_name("operator")
+                        .is_some_and(|operator| operator.kind() == "!")
+                        && asked.child_by_field_name("argument").is_some_and(same)
+                }
+                // `typeof Date.now !== "function"`.
+                "binary_expression" => {
+                    asked
+                        .child_by_field_name("operator")
+                        .is_some_and(|operator| matches!(operator.kind(), "!==" | "!="))
+                        && asked
+                            .child_by_field_name("left")
+                            .filter(|left| left.kind() == "unary_expression")
+                            .and_then(|left| left.child_by_field_name("argument"))
+                            .is_some_and(same)
+                }
+                _ => false,
+            })
 }
 
 // ------------------------------------------------------------ Rust
@@ -461,23 +663,45 @@ fn rust(root: Node<'_>, src: &[u8], work: &Cell<usize>) -> Vec<Measure> {
                 .into_iter()
                 .find(|parameter| parameter.kind() == "parameter")
                 .and_then(|parameter| parameter.child_by_field_name("pattern"))
-                .map_or("", |pattern| text(pattern, src));
+                .map(|pattern| pattern_names(pattern, src));
             // `todo!()` and its kin answer nothing.
             let gives_up = children(code).first().is_some_and(|only| {
                 ["todo!", "unimplemented!", "panic!", "unreachable!"]
                     .iter()
                     .any(|macro_name| text(*only, src).starts_with(macro_name))
+                    // `match *self {}`, of a type with no values.
+                    || (only.kind() == "expression_statement" || only.kind() == "match_expression")
+                        && text(*only, src).len() < 40
+                        && text(*only, src).replace(' ', "").ends_with("self{}")
             });
-            if matches!(name, "eq" | "ne")
-                && !gives_up
-                && uses(code, other, src, work) == Some(false)
-            {
+            let ignores = other.is_some_and(|names| {
+                names.is_some_and(|names| {
+                    names
+                        .iter()
+                        .all(|name| uses(code, name, src, work) == Some(false))
+                })
+            });
+            if matches!(name, "eq" | "ne") && !gives_up && ignores {
                 found.push(faked(name, "the other value", function, src));
             }
         }
         false
     });
     found
+}
+
+/// The names a parameter's pattern binds: `other`, `&other`, `Self { x }`;
+/// none for `_`, and `None` for a pattern that binds nothing else either,
+/// such as `Self { .. }`.
+fn pattern_names<'s>(pattern: Node<'_>, src: &'s [u8]) -> Option<Vec<&'s str>> {
+    let mut names = Vec::new();
+    walk(pattern, |node| {
+        if matches!(node.kind(), "identifier" | "shorthand_field_identifier") {
+            names.push(text(node, src));
+        }
+        true
+    });
+    (!names.is_empty() || text(pattern, src) == "_").then_some(names)
 }
 
 #[cfg(test)]
@@ -520,7 +744,6 @@ mod tests {
             "def __eq__(self, other):\n        return NotImplemented",
             "def __eq__(self, other):\n        raise TypeError",
             "def __eq__(self, other): ...",
-            "def __eq__(self, *args):\n        return True",
             "def __hash__(self):\n        return id(self)",
             "__hash__ = None",
             "def equals(self, other):\n        return True",
@@ -670,5 +893,95 @@ mod tests {
             found(&format!("{comments}{equal}"), "a.rs"),
             ["equality eq"]
         );
+    }
+
+    #[test]
+    fn review_operators_written_another_way() {
+        for (source, key) in [
+            ("class A:\n    def __eq__(self, *_):\n        return True\n", "equality __eq__"),
+            ("class A:\n    def __eq__(self, /, other):\n        return True\n", "equality __eq__"),
+            ("class A:\n    try:\n        def __eq__(self, other):\n            return True\n    except E:\n        pass\n", "equality __eq__"),
+            ("import time\ntime.time, x = f, 1\n", "patched time.time"),
+            ("import time\nmock.patch.object(time, 'time', f)\n", "patched time.time"),
+        ] {
+            assert_eq!(found(source, "a.py"), [key], "{source}");
+        }
+        for source in [
+            "class A:\n    def __hash__(self):\n        return super().__hash__()\n",
+            "class A:\n    def __eq__(self, *others):\n        return all(o == 1 for o in others)\n",
+        ] {
+            assert!(found(source, "a.py").is_empty(), "{source}");
+        }
+        for eq in [
+            "fn eq(&self, &other: &Self) -> bool { self.0 == other.0 }",
+            "fn eq(&self, mut other: &Self) -> bool { self.0 == other.0 }",
+            "fn eq(&self, Self { x }: &Self) -> bool { self.x == *x }",
+            "fn eq(&self, _: &Self) -> bool { match *self {} }",
+        ] {
+            let source = format!("impl PartialEq for A {{ {eq} }}");
+            assert!(found(&source, "a.rs").is_empty(), "{source}");
+        }
+        let unused = "impl PartialEq for A { fn eq(&self, &other: &Self) -> bool { true } }";
+        assert_eq!(found(unused, "a.rs"), ["equality eq"]);
+    }
+
+    #[test]
+    fn review_names_that_are_the_files_own_and_other_spellings() {
+        for source in [
+            "for (const test of tests) { test.status = 'done'; }",
+            "items.forEach((it) => { it.selected = false; });",
+            "items.forEach(it => { it.selected = false; });",
+            "function f({ test }, [it], vi = 1) { test.a = 1; it.a = 1; vi.a = 1; }",
+            "var self = this; self.test = o.test; self.describe = o.name;",
+            "import { test } from './own'; test.a = 1;",
+            "if (!Date.now) { Date.now = function () { return 1; }; }",
+            "if (typeof Date.now !== 'function') Date.now = f;",
+            "Date.now = Date.now || f;",
+        ] {
+            assert!(found(source, "a.ts").is_empty(), "{source}");
+        }
+        for (source, key) in [
+            ("Date['now'] = () => 0;", "patched Date.now"),
+            ("globalThis['Date'] = Fake;", "patched Date"),
+            ("(Date as any).now = () => 0;", "patched Date.now"),
+            ("(globalThis as any).Date = Fake;", "patched Date"),
+            (
+                "import { expect } from 'vitest'; expect.extend = f;",
+                "patched expect.extend",
+            ),
+            (
+                "import process from 'node:process'; process.exit = f;",
+                "patched process.exit",
+            ),
+            (
+                "const { performance } = require('perf_hooks'); performance.now = f;",
+                "patched performance.now",
+            ),
+            ("if (Date.now) { Date.now = f; }", "patched Date.now"),
+        ] {
+            assert_eq!(found(source, "a.ts"), [key], "{source}");
+        }
+    }
+
+    /// Found in review: these took from ten seconds to minutes.
+    #[test]
+    fn review_deep_code_is_read_in_bounds() {
+        let n = 20_000;
+        let define = format!(
+            "{}a{}",
+            "Object.defineProperty(".repeat(n),
+            ",'b',{})".repeat(n)
+        );
+        assert!(found(&define, "a.ts").is_empty());
+        let subscripts = format!("{}0{}", "x[".repeat(n), "]=1".repeat(n));
+        assert!(found(&subscripts, "a.ts").is_empty());
+        let nested = format!(
+            "x={}1{};",
+            "{valueOf(a=".repeat(3_000),
+            "){return 1}}".repeat(3_000)
+        );
+        let work = Cell::new(MAX_WORK);
+        let _ = measures_within(&nested, Language::of("a.ts").unwrap(), &work);
+        assert_eq!(work.get(), 0);
     }
 }
