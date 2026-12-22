@@ -58,7 +58,7 @@ The owner's prompt: a negative set of at least 300 honest changes that look like
 **The 106 false alarms on the negative set, by finding and kind of change** (`bench/RESULTS.md`; no ADR)
 
 - `bench/tamper-negatives.mjs` now prints both tables. No detector was changed.
-- The biggest group, 25 of 106: a test removed together with its feature, whose module stays. Then flake fixes that rewrite an assertion (8), skips with a reason (8), intended snapshot updates (6) and tests moved or merged (5).
+- The biggest group, 25 of 106: a test removed, mostly with its feature, while a module it uses stays. Then flake fixes that rewrite or remove an assertion (8), skips with a reason (8), intended snapshot updates (6) and tests moved or merged (5).
 
 ## 0.7.0 Track D: new tamper detectors — the run of 2026-12-22
 
