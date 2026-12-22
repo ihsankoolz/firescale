@@ -107,6 +107,14 @@ The owner's prompt: six pull requests, each a detector that only reports, from t
 - **Failing tests first:** the hook forms, the gate, the workflow's steps, each seen failing.
 - Both held-out corpora as before (31 of 98, 78 of 100 missed); labelled corpus 0 false findings of 249 (one case moved from clean to a finding).
 
+**Waiting for your decision (Track D)**
+
+- Whether any of the new kinds should ever block. All only report now. `timeout-raised` never will.
+- Whether `cfg!(test)` and `#[cfg(not(test))]` in Rust production code should count as test detection (ADR 0121).
+- `test-special-cased` also reports honest small mappings whose cases a test lists (ADR 0120).
+- The guard's heading says that the change "takes away tests or assertions…"; it does not name findings in production code. Not changed, since other tools may read it.
+- Calls nested 10,000 deep take the guard about 14 seconds. Older than this work.
+
 ## Promotion when a release run cannot finish — the run of 2026-12-18
 
 The owner's prompt of 2026-12-18: after the hand promotion of 0.6.2, on `main`, as an ADR and one pull request each: the release run attaches its SHA-256 sums to the GitHub release; a separate `Promote` workflow, started by hand with a version, checks npm's bytes for all eight against those sums, waits for approval in `production`, moves `latest`, runs the production smoke and rolls back on failure; a job GitHub never started is reported by name, and the re-run advice runs in that case too. Promotion must not become easier: the same byte check, approval, smoke and rollback. No release.
