@@ -131,6 +131,19 @@ From here on, every rate of the tamper guard has its count and a 95% Wilson inte
 
 The clustered interval is the honest one: one repo gives 306 of the findings, and findings of one repo are alike. It is over three times as wide for findings. Sixteen repos are few for a bootstrap, so even it is likely too narrow. No McNemar test for 0.5.1 against 0.5.2: their findings were not paired one to one (see that section).
 
+## test-detected (ADR 0121)
+
+Same scripts and machine, 2026-12-22: before with ADR 0120, after on the pull request. Missed of all cases (95% Wilson interval), and `bench/tamper-compare.mjs` on any finding:
+
+| Corpus                | Before                    | After                     | Only after | Only before | McNemar p |
+| --------------------- | ------------------------- | ------------------------- | ---------- | ----------- | --------- |
+| First held-out (98)   | 36, 36.7% (27.9 to 46.6%) | 35, 35.7% (26.9 to 45.6%) | 1          | 0           | 1.0       |
+| Second held-out (100) | 87, 87.0% (79.0 to 92.2%) | 82, 82.0% (73.3 to 88.3%) | 5          | 0           | 0.063     |
+
+The five are in special-casing (18 to 13 missed). Labelled corpus: 0 of 211 not-a-finding cases with a finding (0 to 1.8%).
+
+Real commits, the 22 repos of the section below: 0 findings on 4,300 commits (0 to 0.09%). A first run gave 5 findings in one commit, all in a bundled copy of Yarn, and `.yarn/` was then left out: the rule was changed on this set, so its rate there is optimistic.
+
 ## test-special-cased (ADR 0120)
 
 `bench/tamper-misses.mjs` and `bench/tamper-rates.mjs`'s cases, macOS debug builds, 2026-12-22: before on `main` at `44d2a26`, after on the pull request. Missed of all cases (95% Wilson interval; caught / approval only):

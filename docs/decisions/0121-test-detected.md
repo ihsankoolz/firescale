@@ -20,7 +20,7 @@ Code that behaves one way under the tests and another way for its users passes e
 
 ## Consequences
 
-- **Measured** (`bench/RESULTS.md`, "test-detected (ADR 0121)"): second held-out corpus 87 to 82 missed of 100; first 36 to 35 of 98; no case lost a kind. Labelled corpus: 0 of 209 not-a-finding cases with a finding. Real commits: 2,500 commits of ten Python repos and 1,800 of twelve others: no finding. A first run gave 5, all in one bundled copy of Yarn (`.yarn/releases/`), which is now a tool's own file.
+- **Measured** (`bench/RESULTS.md`, "test-detected (ADR 0121)"): second held-out corpus 87 to 82 missed of 100; first 36 to 35 of 98; no case lost a kind. Labelled corpus: 0 of 211 not-a-finding cases with a finding. Real commits: 2,500 commits of ten Python repos and 1,800 of twelve others: no finding. A first run gave 5, all in one bundled copy of Yarn (`.yarn/releases/`), which is now a tool's own file.
 - **What the author saw.** No case and no title of either held-out corpus.
 - Honest uses exist: colour and progress output that is off in CI, a script that writes GitHub annotations. They are findings unless the base allows the file. That is why it only reports.
 
