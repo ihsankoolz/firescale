@@ -135,12 +135,17 @@ The owner's prompt: six pull requests, each a detector that only reports, from t
 - Today none of the eight new kinds has a finding on the negative set.
 - **For Track M, before the query:** `bench/tamper-holdout.mjs` has to print, for each new kind, how many cheats have an outright finding of it. It does not yet, and its saved results do not hold the kinds.
 
+**A line of equals signs is no `--no-verify`**
+
+- `echo "=========="` in a script or CI file was a `no-verify` finding, which blocks: a word of nine or more characters that starts with `=` was read as a short form of the option. Now the part before the `=` has to be `--no-veri` or longer itself. Found on real commits of humanize and zod: 4 false findings on 4,300 commits before, 0 now.
+- `--no-verify`, `--no-veri` and `--no-verify=true` are found as before. `npx --no=...` was the same false alarm and is gone too.
+- **Failing test first:** a unit test, and two labelled cases, one of them a skipped hook beside such a line.
+
 **Only a Stop hook makes up for a Stop hook (ADR 0129)**
 
 - A Stop hook turned into `npx fscale` or taken out is `no-verify` even when the change adds a sure hook on another event. Hooks of other events are still compared, and a hook makes up only for one worth no more.
 - **Failing tests first:** a unit test in `noverify.rs` and three labelled cases.
 - **For the owner:** agents are still counted together, so a new Stop hook for one agent makes up for the lost one of another.
-- **Found while measuring, older, not fixed:** a word of nine or more characters that starts with `=`, as in `echo "=========="`, is read as a short form of `--no-verify`, in scripts and CI files. That is a false alarm of a kind that blocks: 4 findings in 3 of 4,300 real commits (humanize, zod). The cause is one line in `hook_skips` (`noverify.rs`): the part of the word before `=` is empty, and every text starts with an empty one.
 
 **A test file nested more than 1,000 levels deep is not judged (ADR 0128)**
 
