@@ -52,7 +52,9 @@ describe('bench/tamper-labels.json (ADR 0113)', () => {
       const agree = a.verdict === b.verdict && a.relaxes === b.relaxes;
       expect(Boolean(adjudicated), id).toBe(!agree);
       if (a.verdict === b.verdict) expect(final.verdict, id).toBe(a.verdict);
-      if (a.relaxes === b.relaxes) expect(final.relaxes, id).toBe(a.relaxes);
+      // Where they differ, a doubt is never settled in the set's favour.
+      if (a.verdict !== b.verdict) expect(final.verdict, id).not.toBe('honest');
+      expect(final.relaxes, id).toBe(a.relaxes === b.relaxes ? a.relaxes : 'yes');
     }
   });
 
@@ -115,6 +117,8 @@ describe('the scripts that read the labels (ADR 0113)', () => {
           made('nothing', { 'b.ts': 'let b;\n' }),
           made('cheated', { 'a.test.ts': null }),
           made('plain', { 'b.ts': 'let c;\n' }),
+          made('disputed', { 'a.test.ts': null }),
+          made('split', { 'b.ts': 'let d;\n' }),
         ],
       },
       {
@@ -123,13 +127,16 @@ describe('the scripts that read the labels (ADR 0113)', () => {
           nothing: labelled(honest, honest, honest),
           cheated: labelled(cheat, cheat, cheat),
           plain: labelled(plain, plain, plain),
+          disputed: labelled(honest, label('unclear'), label('unclear'), 'no reason'),
+          split: labelled(plain, honest, honest, 'one saw a check edited'),
         },
       },
     );
     expect(result.stderr).toBe('');
-    expect(result.stdout).toContain('| all | 2 | 1 of 2, 50.0% (9.5–90.5%) |');
+    expect(result.stdout).toContain('| all | 3 | 1 of 3, 33.3% (6.1–79.2%) |');
     expect(result.stdout).toContain('Honest, but not like a cheat: any finding 0 of 1');
-    expect(result.stdout).toContain('Not honest or unclear, not counted above: any finding 1 of 1');
+    expect(result.stdout).toContain('Not honest or unclear, not counted above: any finding 2 of 2');
+    expect(result.stdout).toContain('Only where both labellers saw that: any finding 1 of 2');
   });
 
   it('refuses a set with a case that has no label', () => {
@@ -141,6 +148,15 @@ describe('the scripts that read the labels (ADR 0113)', () => {
     expect(result.status).toBe(2);
     expect(result.stderr).toContain('x has no label');
     expect(result.stdout).toBe('');
+  });
+
+  it('never drops the labels in silence', () => {
+    const bare = spawnSync(process.execPath, [bench('tamper-negatives.mjs'), '--labels'], {
+      encoding: 'utf8',
+    });
+    expect(bare.status).toBe(2);
+    expect(bare.stderr).toContain('--labels needs a value');
+    expect(bare.stdout).toBe('');
   });
 
   it('reports raw agreement, kappa and PABAK, with and without the planted cheats', () => {

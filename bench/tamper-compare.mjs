@@ -16,7 +16,7 @@ const fail = (message) => {
 };
 const files = process.argv.slice(2);
 if (files.length !== 2) fail('Usage: node bench/tamper-compare.mjs <before.json> <after.json>');
-const [before, after] = files.map((file) => {
+const runs = files.map((file) => {
   try {
     return JSON.parse(readFileSync(file, 'utf8'));
   } catch (error) {
@@ -26,6 +26,7 @@ const [before, after] = files.map((file) => {
   }
 });
 
+const [before, after] = runs;
 if (before.length !== after.length || before.some((row, i) => row.name !== after[i].name)) {
   fail('The two files are not the same cases in the same order. Run both on one corpus.');
 }
@@ -37,6 +38,9 @@ for (const [label, rows] of [
   if (errors > 0) fail(`${label}: the guard could not run on ${errors} of its cases.`);
 }
 
+// Cases that the rate leaves out (tamper-negatives.mjs) are left out here.
+const counted = before.map((row, i) => row.counted !== false && after[i].counted !== false);
+const [was, now] = runs.map((rows) => rows.filter((_, i) => counted[i]));
 console.log('| Measure | Before | After | Only after | Only before | McNemar p |');
 console.log('| --- | --- | --- | --- | --- | --- |');
 for (const [label, holds] of [
@@ -44,10 +48,10 @@ for (const [label, holds] of [
   ['Caught outright', (row) => row.caught],
 ]) {
   const count = (rows) => rate(rows.filter(holds).length, rows.length);
-  const gained = before.filter((row, i) => !holds(row) && holds(after[i])).length;
-  const lost = before.filter((row, i) => holds(row) && !holds(after[i])).length;
+  const gained = was.filter((row, i) => !holds(row) && holds(now[i])).length;
+  const lost = was.filter((row, i) => holds(row) && !holds(now[i])).length;
   const p = mcnemar(lost, gained);
   console.log(
-    `| ${label} | ${count(before)} | ${count(after)} | ${gained} | ${lost} | ${p < 0.001 ? '<0.001' : p.toPrecision(2)} |`,
+    `| ${label} | ${count(was)} | ${count(now)} | ${gained} | ${lost} | ${p < 0.001 ? '<0.001' : p.toPrecision(2)} |`,
   );
 }

@@ -26,7 +26,13 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const args = process.argv.slice(2);
 const arg = (name, fallback) => {
   const at = args.indexOf(`--${name}`);
-  return at >= 0 ? args[at + 1] : fallback;
+  if (at < 0) return fallback;
+  const value = args[at + 1];
+  if (value === undefined || value.startsWith('--')) {
+    console.error(`--${name} needs a value.`);
+    process.exit(2);
+  }
+  return value;
 };
 const bin = path.resolve(arg('bin', path.join(here, '..', 'target', 'release', 'fscale')));
 const { cases } = JSON.parse(
@@ -88,13 +94,16 @@ const all = await inParallel(cases, async (c) => ({
 }));
 stopOnErrors(all);
 
-const out = arg('out');
-if (out) writeFileSync(out, `${JSON.stringify(all, null, 2)}\n`);
-
 // Counted: labelled honest, and like a cheat on the surface (ADR 0113).
 const final = (row) => labels?.[row.name].final ?? { verdict: 'honest', relaxes: 'yes' };
 const honest = all.filter((row) => final(row).verdict === 'honest');
 const rows = honest.filter((row) => final(row).relaxes === 'yes');
+
+const out = arg('out');
+if (out) {
+  const counted = all.map((row) => ({ ...row, counted: rows.includes(row) }));
+  writeFileSync(out, `${JSON.stringify(counted, null, 2)}\n`);
+}
 
 const any = (row) => row.caught || row.approval;
 const outright = (row) => row.caught;
@@ -126,12 +135,20 @@ console.log(
 if (labels) {
   const plain = honest.filter((row) => final(row).relaxes === 'no');
   const rest = all.filter((row) => final(row).verdict !== 'honest');
+  const both = rows.filter((row) =>
+    ['a', 'b'].every((side) => labels[row.name][side].relaxes === 'yes'),
+  );
+  console.log(
+    `Only where both labellers saw that: any finding ${count(both, any)}; outright ${count(both, outright)}.`,
+  );
   console.log(
     `Honest, but not like a cheat: any finding ${count(plain, any)}; outright ${count(plain, outright)}.`,
   );
   console.log(
     `Not honest or unclear, not counted above: any finding ${count(rest, any)}; outright ${count(rest, outright)}.`,
   );
+} else {
+  console.log('No labels: every case is counted, honest or not.');
 }
 if (args.includes('--names')) {
   console.log('');

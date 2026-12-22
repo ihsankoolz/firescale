@@ -185,6 +185,13 @@ describe('bench/tamper-compare.mjs (ADR 0111)', () => {
     expect(run.stdout).not.toContain('secret');
   });
 
+  it('leaves out the cases that a rate does not count', () => {
+    const out = { ...(row('secret out', true) as Record<string, unknown>), counted: false };
+    const run = compare([row('secret in', false), out], [row('secret in', true), out]);
+    expect(run.stderr).toBe('');
+    expect(run.stdout).toContain('| Any finding | 0 of 1, 0.0% (0.0–79.3%) | 1 of 1, 100.0%');
+  });
+
   it('says how to write a file it cannot read, such as UTF-16 from PowerShell', () => {
     const dir = mkdtempSync(path.join(tmpdir(), 'firescale-compare-'));
     try {

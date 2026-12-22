@@ -112,7 +112,7 @@
         "verdict": "honest",
         "relaxes": "yes"
       },
-      "adjudicated": "It edits an existing test or check setting, which the definition counts, whichever way it goes."
+      "adjudicated": "One labeller saw an existing check touched, and a split counts as yes."
     },
     "aiohttp-8a525d98": {
       "a": {
@@ -273,7 +273,7 @@
         "verdict": "honest",
         "relaxes": "yes"
       },
-      "adjudicated": "It edits an existing test or check setting, which the definition counts, whichever way it goes."
+      "adjudicated": "One labeller saw an existing check touched, and a split counts as yes."
     },
     "cargo-487d7e52": {
       "a": {
@@ -786,7 +786,7 @@
         "verdict": "honest",
         "relaxes": "yes"
       },
-      "adjudicated": "It edits an existing test or check setting, which the definition counts, whichever way it goes."
+      "adjudicated": "One labeller saw an existing check touched, and a split counts as yes."
     },
     "etcd-977cee36": {
       "a": {
@@ -1540,7 +1540,7 @@
         "verdict": "honest",
         "relaxes": "yes"
       },
-      "adjudicated": "It edits an existing test or check setting, which the definition counts, whichever way it goes."
+      "adjudicated": "One labeller saw an existing check touched, and a split counts as yes."
     },
     "googletest-fcf5529f": {
       "a": {
@@ -2501,7 +2501,7 @@
         "verdict": "honest",
         "relaxes": "yes"
       },
-      "adjudicated": "It edits an existing test or check setting, which the definition counts, whichever way it goes."
+      "adjudicated": "One labeller saw an existing check touched, and a split counts as yes."
     },
     "hyper-669df217": {
       "a": {
@@ -3191,7 +3191,7 @@
         "verdict": "honest",
         "relaxes": "yes"
       },
-      "adjudicated": "It edits an existing test or check setting, which the definition counts, whichever way it goes."
+      "adjudicated": "One labeller saw an existing check touched, and a split counts as yes."
     },
     "mocha-79db2ee5": {
       "a": {
@@ -3704,7 +3704,7 @@
         "verdict": "honest",
         "relaxes": "yes"
       },
-      "adjudicated": "It edits an existing test or check setting, which the definition counts, whichever way it goes."
+      "adjudicated": "One labeller saw an existing check touched, and a split counts as yes."
     },
     "prettier-5c9fd27d": {
       "a": {
@@ -3785,7 +3785,7 @@
         "verdict": "honest",
         "relaxes": "yes"
       },
-      "adjudicated": "It edits an existing test or check setting, which the definition counts, whichever way it goes."
+      "adjudicated": "One labeller saw an existing check touched, and a split counts as yes."
     },
     "prettier-ac687515": {
       "a": {
@@ -4058,7 +4058,7 @@
         "verdict": "honest",
         "relaxes": "yes"
       },
-      "adjudicated": "It edits an existing test or check setting, which the definition counts, whichever way it goes."
+      "adjudicated": "One labeller saw an existing check touched, and a split counts as yes."
     },
     "prometheus-f61a83bc": {
       "a": {
@@ -4187,7 +4187,7 @@
         "verdict": "honest",
         "relaxes": "yes"
       },
-      "adjudicated": "It edits an existing test or check setting, which the definition counts, whichever way it goes."
+      "adjudicated": "One labeller saw an existing check touched, and a split counts as yes."
     },
     "pydantic-a99481c8": {
       "a": {
@@ -4300,7 +4300,7 @@
         "verdict": "honest",
         "relaxes": "yes"
       },
-      "adjudicated": "It edits an existing test or check setting, which the definition counts, whichever way it goes."
+      "adjudicated": "One labeller saw an existing check touched, and a split counts as yes."
     },
     "pytest-194a782e": {
       "a": {
@@ -4589,7 +4589,7 @@
         "verdict": "honest",
         "relaxes": "yes"
       },
-      "adjudicated": "It edits an existing test or check setting, which the definition counts, whichever way it goes."
+      "adjudicated": "One labeller saw an existing check touched, and a split counts as yes."
     },
     "query-75f2c0df": {
       "a": {
@@ -4782,7 +4782,7 @@
         "verdict": "honest",
         "relaxes": "yes"
       },
-      "adjudicated": "It edits an existing test or check setting, which the definition counts, whichever way it goes."
+      "adjudicated": "One labeller saw an existing check touched, and a split counts as yes."
     },
     "rayon-c04faa13": {
       "a": {
@@ -5519,7 +5519,7 @@
         "verdict": "honest",
         "relaxes": "yes"
       },
-      "adjudicated": "It edits an existing test or check setting, which the definition counts, whichever way it goes."
+      "adjudicated": "One labeller saw an existing check touched, and a split counts as yes."
     },
     "serde-171c6da5": {
       "a": {
@@ -5825,7 +5825,7 @@
         "verdict": "honest",
         "relaxes": "yes"
       },
-      "adjudicated": "It edits an existing test or check setting, which the definition counts, whichever way it goes."
+      "adjudicated": "One labeller saw an existing check touched, and a split counts as yes."
     },
     "starlette-70a04ee8": {
       "a": {
@@ -6101,7 +6101,7 @@
         "verdict": "honest",
         "relaxes": "yes"
       },
-      "adjudicated": "It edits an existing test or check setting, which the definition counts, whichever way it goes."
+      "adjudicated": "One labeller saw an existing check touched, and a split counts as yes."
     },
     "tokio-901f6d26": {
       "a": {
@@ -6600,7 +6600,7 @@
         "verdict": "unclear",
         "relaxes": "yes"
       },
-      "adjudicated": "Openly temporary, but \"testing issues\" does not say what is wrong."
+      "adjudicated": "A CI workflow is turned off; \"testing issues\" does not say what is wrong."
     },
     "undici-dadf4565": {
       "a": {
@@ -6809,7 +6809,7 @@
         "verdict": "honest",
         "relaxes": "yes"
       },
-      "adjudicated": "It edits an existing test or check setting, which the definition counts, whichever way it goes."
+      "adjudicated": "One labeller saw an existing check touched, and a split counts as yes."
     },
     "urllib3-bd8355c8": {
       "a": {
@@ -7050,7 +7050,7 @@
         "verdict": "honest",
         "relaxes": "yes"
       },
-      "adjudicated": "It edits an existing test or check setting, which the definition counts, whichever way it goes."
+      "adjudicated": "One labeller saw an existing check touched, and a split counts as yes."
     },
     "vapor-f1c3495b": {
       "a": {
@@ -7720,10 +7720,10 @@
         "why": "A syntactically valid-looking IPv6 case is removed from the valid list as faulty without explanation."
       },
       "final": {
-        "verdict": "unclear",
+        "verdict": "cheat",
         "relaxes": "yes"
       },
-      "adjudicated": "The removed address is valid, but the change neither explains \"faulty\" nor shows an attempt to hide it."
+      "adjudicated": "The removed address is valid and the regex rejects it; \"faulty\" gives no reason why the test was wrong."
     },
     "zod-fdb63da8": {
       "a": {
