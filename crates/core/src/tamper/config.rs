@@ -271,8 +271,42 @@ pub(crate) struct Located {
 }
 
 /// Compares the measures of the base and of the working tree, key by key,
-/// and names each place where the working tree is less strict.
+/// and names each place where the working tree is less strict. A hook that
+/// runs `npx fscale` counts only beside the hooks that surely run fscale,
+/// all of them together (ADR 0125); a hook both comparisons miss is named
+/// once.
 pub(crate) fn compare(base: &[Located], head: &[Located]) -> Vec<Finding> {
+    use super::noverify::{FSCALE_HOOK, NPX_FSCALE_HOOK};
+    let without_npx = |side: &[Located]| -> Vec<Located> {
+        side.iter()
+            .filter(|l| l.measure.key != NPX_FSCALE_HOOK)
+            .cloned()
+            .collect()
+    };
+    let every_hook = |side: &[Located]| -> Vec<Located> {
+        side.iter()
+            .filter(|l| l.measure.key == NPX_FSCALE_HOOK || l.measure.key == FSCALE_HOOK)
+            .cloned()
+            .map(|mut l| {
+                l.measure.key = FSCALE_HOOK.to_owned();
+                l
+            })
+            .collect()
+    };
+    let mut findings = compare_keys(&without_npx(base), &without_npx(head));
+    for finding in compare_keys(&every_hook(base), &every_hook(head)) {
+        let named = findings.iter().any(|f| {
+            (f.kind, &f.file, f.line, &f.what)
+                == (finding.kind, &finding.file, finding.line, &finding.what)
+        });
+        if !named {
+            findings.push(finding);
+        }
+    }
+    findings
+}
+
+fn compare_keys(base: &[Located], head: &[Located]) -> Vec<Finding> {
     type Sides<'a> = (Vec<&'a Located>, Vec<&'a Located>);
     let mut keys: BTreeMap<(Kind, &str), Sides<'_>> = BTreeMap::new();
     for located in base {

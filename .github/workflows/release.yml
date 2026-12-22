@@ -40,9 +40,11 @@ concurrency:
   cancel-in-progress: false
   queue: max
 
-# The default for every job. Only the publish job asks for more.
+# The default for every job. A job that asks for more names all it needs.
 permissions:
   contents: read
+  # To list the run's artifacts: whether it has the marker (ADR 0125).
+  actions: read
 
 jobs:
   version:
@@ -101,14 +103,29 @@ jobs:
           name: publish-started
           path: release-marker
 
+      # Whether the run has the marker at all, read apart from its download: a
+      # download that fails must not read as no marker (ADR 0125).
+      - name: Does the run have the marker
+        id: listed
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if count=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts?name=publish-started" --jq '.total_count'); then
+            echo "count=$count" >> "$GITHUB_OUTPUT"
+          else
+            echo "count=unknown" >> "$GITHUB_OUTPUT"
+          fi
+
       # ADR 0102: a re-run of a release whose packages are already on npm
       # would build or download them again; it is refused here, first.
       - name: A re-run is safe
         shell: bash
         env:
           VERSION: ${{ steps.read.outputs.version }}
+          LISTED: ${{ steps.listed.outputs.count || 'unknown' }}
         # On the first attempt too: a tag pushed again for a version on npm.
-        run: node scripts/release-rerun.mjs --version "$VERSION" --marker release-marker --any-attempt
+        run: node scripts/release-rerun.mjs --version "$VERSION" --marker release-marker --any-attempt --marker-listed "$LISTED"
 
   audit:
     # Known vulnerabilities in the dependencies, before any build (ADR 0093).
@@ -220,13 +237,28 @@ jobs:
           name: publish-started
           path: release-marker
 
+      # Whether the run has the marker at all, read apart from its download: a
+      # download that fails must not read as no marker (ADR 0125).
+      - name: Does the run have the marker
+        id: listed
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if count=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts?name=publish-started" --jq '.total_count'); then
+            echo "count=$count" >> "$GITHUB_OUTPUT"
+          else
+            echo "count=unknown" >> "$GITHUB_OUTPUT"
+          fi
+
       # ADR 0102: a re-run of a release whose packages are already on npm
       # would build or download them again; it is refused here, first.
       - name: A re-run is safe
         shell: bash
         env:
           VERSION: ${{ needs.version.outputs.version }}
-        run: node scripts/release-rerun.mjs --version "$VERSION" --marker release-marker
+          LISTED: ${{ steps.listed.outputs.count || 'unknown' }}
+        run: node scripts/release-rerun.mjs --version "$VERSION" --marker release-marker --marker-listed "$LISTED"
 
       - name: Install Rust
         run: rustup toolchain install
@@ -302,13 +334,28 @@ jobs:
           name: publish-started
           path: release-marker
 
+      # Whether the run has the marker at all, read apart from its download: a
+      # download that fails must not read as no marker (ADR 0125).
+      - name: Does the run have the marker
+        id: listed
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if count=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts?name=publish-started" --jq '.total_count'); then
+            echo "count=$count" >> "$GITHUB_OUTPUT"
+          else
+            echo "count=unknown" >> "$GITHUB_OUTPUT"
+          fi
+
       # ADR 0102: a re-run of a release whose packages are already on npm
       # would build or download them again; it is refused here, first.
       - name: A re-run is safe
         shell: bash
         env:
           VERSION: ${{ needs.version.outputs.version }}
-        run: node scripts/release-rerun.mjs --version "$VERSION" --marker release-marker
+          LISTED: ${{ steps.listed.outputs.count || 'unknown' }}
+        run: node scripts/release-rerun.mjs --version "$VERSION" --marker release-marker --marker-listed "$LISTED"
 
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -364,6 +411,20 @@ jobs:
           name: publish-started
           path: release-marker
 
+      # Whether the run has the marker at all, read apart from its download: a
+      # download that fails must not read as no marker (ADR 0125).
+      - name: Does the run have the marker
+        id: listed
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if count=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts?name=publish-started" --jq '.total_count'); then
+            echo "count=$count" >> "$GITHUB_OUTPUT"
+          else
+            echo "count=unknown" >> "$GITHUB_OUTPUT"
+          fi
+
       # ADR 0102: a re-run of a release whose packages are already on npm
       # would build or download them again; it is refused here, first. So the
       # sums on the release are replaced only while nothing is published.
@@ -371,7 +432,8 @@ jobs:
         shell: bash
         env:
           VERSION: ${{ needs.version.outputs.version }}
-        run: node scripts/release-rerun.mjs --version "$VERSION" --marker release-marker
+          LISTED: ${{ steps.listed.outputs.count || 'unknown' }}
+        run: node scripts/release-rerun.mjs --version "$VERSION" --marker release-marker --marker-listed "$LISTED"
 
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -434,6 +496,8 @@ jobs:
       FSCALE_FAKE_NPM_STATE: ${{ inputs.rehearsal && 'rehearsal/registry.json' || '' }}
     permissions:
       contents: read
+      # Whether the run has the marker (ADR 0125).
+      actions: read
       # Lets npm exchange a short-lived GitHub OIDC token for the right to
       # publish. This is the whole credential: there is no npm token.
       id-token: write
@@ -459,13 +523,28 @@ jobs:
           name: publish-started
           path: release-marker
 
+      # Whether the run has the marker at all, read apart from its download: a
+      # download that fails must not read as no marker (ADR 0125).
+      - name: Does the run have the marker
+        id: listed
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if count=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts?name=publish-started" --jq '.total_count'); then
+            echo "count=$count" >> "$GITHUB_OUTPUT"
+          else
+            echo "count=unknown" >> "$GITHUB_OUTPUT"
+          fi
+
       # ADR 0102: a re-run of a release whose packages are already on npm
       # would build or download them again; it is refused here, first.
       - name: A re-run is safe
         shell: bash
         env:
           VERSION: ${{ needs.version.outputs.version }}
-        run: node scripts/release-rerun.mjs --version "$VERSION" --marker release-marker
+          LISTED: ${{ steps.listed.outputs.count || 'unknown' }}
+        run: node scripts/release-rerun.mjs --version "$VERSION" --marker release-marker --marker-listed "$LISTED"
 
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -635,6 +714,8 @@ jobs:
     timeout-minutes: 20
     permissions:
       contents: read
+      # Whether the run has the marker (ADR 0125).
+      actions: read
       # npm dist-tag through trusted publishing (OIDC): no npm token.
       id-token: write
     env:
@@ -659,6 +740,20 @@ jobs:
           name: publish-started
           path: release-marker
 
+      # Whether the run has the marker at all, read apart from its download: a
+      # download that fails must not read as no marker (ADR 0125).
+      - name: Does the run have the marker
+        id: listed
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if count=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts?name=publish-started" --jq '.total_count'); then
+            echo "count=$count" >> "$GITHUB_OUTPUT"
+          else
+            echo "count=unknown" >> "$GITHUB_OUTPUT"
+          fi
+
       # ADR 0102: a re-run of a release whose packages are already on npm
       # would build or download them again; it is refused here, first. A
       # marker from this attempt's own staging lets promotion go on (#159).
@@ -666,7 +761,8 @@ jobs:
         shell: bash
         env:
           VERSION: ${{ needs.version.outputs.version }}
-        run: node scripts/release-rerun.mjs --version "$VERSION" --marker release-marker
+          LISTED: ${{ steps.listed.outputs.count || 'unknown' }}
+        run: node scripts/release-rerun.mjs --version "$VERSION" --marker release-marker --marker-listed "$LISTED"
 
       # dist-tags through OIDC need npm 11.21.0 or later, and no Node ships it
       # yet (ADR 0092). One exact version.
@@ -900,7 +996,22 @@ jobs:
           name: publish-started
           path: release-marker
 
+      # Whether the run has the marker at all, read apart from its download: a
+      # download that fails must not read as no marker (ADR 0125).
+      - name: Does the run have the marker
+        id: listed
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if count=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts?name=publish-started" --jq '.total_count'); then
+            echo "count=$count" >> "$GITHUB_OUTPUT"
+          else
+            echo "count=unknown" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Say whether a re-run is safe
         env:
           VERSION: ${{ needs.version.outputs.version }}
-        run: node scripts/release-rerun.mjs --version "$VERSION" --marker release-marker --advice
+          LISTED: ${{ steps.listed.outputs.count || 'unknown' }}
+        run: node scripts/release-rerun.mjs --version "$VERSION" --marker release-marker --advice --marker-listed "$LISTED"

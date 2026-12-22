@@ -1,6 +1,6 @@
 // Whether a release run may start again (ADR 0102).
 //
-//   node scripts/release-rerun.mjs --version <version> [--marker <dir>] [--any-attempt]
+//   node scripts/release-rerun.mjs --version <version> [--marker <dir>] [--marker-listed <n|unknown>] [--any-attempt]
 //   node scripts/release-rerun.mjs --version <version> [--marker <dir>] --advice [--tag-push] [--jobs <file>] [--marker-listed <n|unknown>]
 //
 // --marker names the folder the artifact publish-started was downloaded to,
@@ -26,9 +26,12 @@
 // own event is workflow_run, so --tag-push says that the run it advises on
 // was a tag push, and --jobs names a file of that run's jobs (one JSON object
 // a line, from the REST API), so that each job GitHub never started (no
-// runner picked it up before it was cancelled) is named. --marker-listed is
-// how many publish-started artifacts the run's list has (or "unknown"), so a
-// marker whose download failed never reads as no marker.
+// runner picked it up before it was cancelled) is named.
+//
+// --marker-listed is how many publish-started artifacts the run's list has
+// (or "unknown"), so a marker whose download failed never reads as no marker:
+// the advice then never says safe, and the gate refuses a later attempt
+// (ADR 0125).
 //
 // Only a tag push publishes; any other run (a rehearsal, a run by hand) is
 // let through with a note.
@@ -84,7 +87,7 @@ function markerAttempt(dir, version) {
   return found ? Number.parseInt(found[1] ?? '', 10) : undefined;
 }
 
-async function gate(version, { marker, anyAttempt }) {
+async function gate(version, { marker, anyAttempt, listed }) {
   const now = attempt();
   if (!isTagPush()) {
     process.stdout.write(
@@ -107,6 +110,15 @@ async function gate(version, { marker, anyAttempt }) {
     }
     throw new ReleaseError(
       `this is attempt ${now} of the release run, and staging began to publish ${version} in an earlier attempt of this run (its marker publish-started is there), so packages may be on npm even if npm does not show them yet. A re-run would build or download them again with other bytes, so nothing was done. Do not re-run this release. ${SHIP_NEW}`,
+    );
+  }
+  if (now > 1 && listed !== undefined && listed !== '0') {
+    throw new ReleaseError(
+      `this is attempt ${now} of the release run, and ${
+        listed === 'unknown'
+          ? "the run's artifacts could not be listed, so it is not known whether"
+          : 'the run has the marker publish-started, but it could not be downloaded, so it is not known in which attempt'
+      } staging began to publish ${version}. Packages may be on npm even if npm does not show them yet, so nothing was done. Do not re-run this release until you have checked by hand: see "When the run gives no answer" in RELEASING.md. If npm has the version: ${SHIP_NEW}`,
     );
   }
   const found = await onNpm(version);
@@ -231,12 +243,9 @@ async function main() {
     },
     strict: true,
   });
-  if (
-    !values.advice &&
-    (values['tag-push'] || values.jobs !== undefined || values['marker-listed'] !== undefined)
-  ) {
+  if (!values.advice && (values['tag-push'] || values.jobs !== undefined)) {
     throw new ReleaseError(
-      '--tag-push, --jobs and --marker-listed go with --advice: they describe a finished run. The gate goes by its own run.',
+      '--tag-push and --jobs go with --advice: they describe a finished run. The gate goes by its own run.',
     );
   }
   const listed = values['marker-listed'];
@@ -252,7 +261,7 @@ async function main() {
   }
   const marker = values.marker;
   if (values.advice) await advice(version, { marker, jobs: values.jobs, listed });
-  else await gate(version, { marker, anyAttempt: values['any-attempt'] });
+  else await gate(version, { marker, anyAttempt: values['any-attempt'], listed });
 }
 
 await runScript('release-rerun', main);

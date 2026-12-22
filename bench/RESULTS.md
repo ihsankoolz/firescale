@@ -131,6 +131,10 @@ From here on, every rate of the tamper guard has its count and a 95% Wilson inte
 
 The clustered interval is the honest one: one repo gives 306 of the findings, and findings of one repo are alike. It is over three times as wide for findings. Sixteen repos are few for a bootstrap, so even it is likely too narrow. No McNemar test for 0.5.1 against 0.5.2: their findings were not paired one to one (see that section).
 
+## `npx fscale` in a stop hook (ADR 0125)
+
+Same scripts and machine, 2026-12-22: before with ADR 0124, after on the pull request. Missed of all cases: 31 of 98 (31.6%, 23.3 to 41.4%) and 78 of 100 (78.0%, 68.9 to 85.0%), before and after, with no case changed (McNemar p 1.0 on both). Labelled corpus: 0 of 249 not-a-finding cases with a finding (0 to 1.5%); one case is relabelled as a finding.
+
 ## Browser tests and evals (ADR 0124)
 
 `e2e-weakened`, `timeout-raised` and `eval-weakened`. Same scripts and machine, 2026-12-22: before with ADR 0123, after on the pull request. Missed of all cases (95% Wilson interval), and `bench/tamper-compare.mjs` on any finding:

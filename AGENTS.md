@@ -40,7 +40,7 @@ Keep this list accurate. Run `pnpm build` before `pnpm test`: the Vitest suite r
 - Build npm tarballs for this platform: `cargo build --release -p firescale-cli`, `pnpm -r run build`, `node scripts/pack-npm.mjs`
 - Set the version everywhere it is recorded: `node scripts/bump-version.mjs <version>`. Check it: `node scripts/bump-version.mjs --check`. Releasing is in `RELEASING.md`; push a version tag or create a GitHub release only when the owner's prompt says so, and never approve production (see Hard rules).
 - See what a release would publish, from downloaded workflow artifacts: `node scripts/publish-npm.mjs --dir <folder> --version <version> --dry-run`
-- Whether a release run may be re-run (ADR 0102; refuses from attempt 2 of a tag push once staging began to publish or a package of the version is on npm): `node scripts/release-rerun.mjs --version <version> [--marker <folder>] [--any-attempt]`; `--advice` only says it
+- Whether a release run may be re-run (ADR 0102; refuses from attempt 2 of a tag push once staging began to publish or a package of the version is on npm, and when the run lists a marker that could not be downloaded, ADR 0125): `node scripts/release-rerun.mjs --version <version> [--marker <folder>] [--marker-listed <n|unknown>] [--any-attempt]`; `--advice` only says it
 - Smoke-test an install from those tarballs: `node scripts/smoke-npm.mjs --pm npm` (also `pnpm`, `yarn`)
 - SHA-256 sums of those tarballs: `node scripts/release-sums.mjs write dist-npm`; check them: `node scripts/release-sums.mjs check <dir>`
 - What npm serves, as a user gets it (read-only): `node scripts/verify-published.mjs <version> --tag latest`, then `node scripts/try-published.mjs latest` (init, check, verify, doctor in an empty folder)

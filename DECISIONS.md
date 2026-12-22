@@ -99,6 +99,14 @@ The owner's prompt: six pull requests, each a detector that only reports, from t
 - Logged, older than this work: calls nested 10,000 deep take the guard about 14 seconds.
 - **Decided on your behalf:** timeouts and retries are a kind of their own, so they can stay advisory for good whatever is decided for the rest; what a new test does is not a finding.
 
+**Pull request 6: leftovers of 0.6.2 (ADR 0125)**
+
+- `npx fscale`, `npm exec fscale` and `npm x fscale` without `--no` in the place of a stop hook that ran fscale is a `no-verify` finding (your decision). One labelled case relabelled for it: `nv: the stop hook command reworded`. Taking out an `npx fscale` hook is a finding as before.
+- From attempt 2 of a tag push, a marker `publish-started` that the run lists but that could not be downloaded refuses the re-run, and so does a list that could not be read.
+- The TypeScript tests' `closedPort()` is one helper that gives port 1 (ADR 0107).
+- **Failing tests first:** the hook forms, the gate, the workflow's steps, each seen failing.
+- Both held-out corpora as before (31 of 98, 78 of 100 missed); labelled corpus 0 false findings of 249 (one case moved from clean to a finding).
+
 ## Promotion when a release run cannot finish — the run of 2026-12-18
 
 The owner's prompt of 2026-12-18: after the hand promotion of 0.6.2, on `main`, as an ADR and one pull request each: the release run attaches its SHA-256 sums to the GitHub release; a separate `Promote` workflow, started by hand with a version, checks npm's bytes for all eight against those sums, waits for approval in `production`, moves `latest`, runs the production smoke and rolls back on failure; a job GitHub never started is reported by name, and the re-run advice runs in that case too. Promotion must not become easier: the same byte check, approval, smoke and rollback. No release.

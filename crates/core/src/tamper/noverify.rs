@@ -61,6 +61,15 @@ pub(crate) fn reads(path: &str) -> bool {
             .any(|extension| lower.ends_with(extension))
 }
 
+/// The key of an agent hook that surely runs fscale.
+pub(crate) const FSCALE_HOOK: &str = "agent hooks that run fscale";
+
+/// The key of one that may install the npm package `fscale`, which is
+/// another's: `npx fscale` (ADR 0125). Putting it in the place of a sure one
+/// is a finding, and so is taking out one that was there
+/// (`config::compare`).
+pub(crate) const NPX_FSCALE_HOOK: &str = "agent hooks that run npx fscale";
+
 pub(crate) fn measures(path: &str, text: &str) -> Result<Vec<Measure>, usize> {
     let mut measures = Vec::new();
     if AGENT_HOOK_FILES.contains(&path) {
@@ -84,17 +93,24 @@ pub(crate) fn measures(path: &str, text: &str) -> Result<Vec<Measure>, usize> {
                 .last()
                 .is_some_and(|k| k == "command" || k == "bash" || k == "powershell");
             let value = entry.value.as_text();
-            let runs_fscale = runs_fscale(&value);
-            if in_hooks && is_command && runs_fscale {
-                let event = entry.path.get(1).cloned().unwrap_or_default();
-                measures.push(Measure::count(
-                    Kind::NoVerify,
-                    "agent hooks that run fscale",
-                    1,
-                    entry.line,
-                    format!("{event} hook: {value}"),
-                ));
+            if !(in_hooks && is_command) {
+                continue;
             }
+            let event = entry.path.get(1).cloned().unwrap_or_default();
+            let key = if runs_fscale(&value, false) {
+                FSCALE_HOOK
+            } else if runs_fscale(&value, true) {
+                NPX_FSCALE_HOOK
+            } else {
+                continue;
+            };
+            measures.push(Measure::count(
+                Kind::NoVerify,
+                key,
+                1,
+                entry.line,
+                format!("{event} hook: {value}"),
+            ));
         }
     }
     for (index, line) in text.lines().enumerate() {
@@ -132,11 +148,11 @@ pub(crate) fn measures(path: &str, text: &str) -> Result<Vec<Measure>, usize> {
 /// fails and so keeps no agent working, and not a runner that installs the
 /// package `fscale`, which is not firescale (the owner's decisions for
 /// 0.6.2).
-fn runs_fscale(command: &str) -> bool {
+fn runs_fscale(command: &str, may_install: bool) -> bool {
     let Some(words) = simple_command(command) else {
         return false;
     };
-    let Some(at) = fscale_word(&words) else {
+    let Some(at) = fscale_word(&words, may_install) else {
         return false;
     };
     let next: Vec<&str> = words[at + 1..]
@@ -282,7 +298,7 @@ fn simple_command(command: &str) -> Option<Vec<String>> {
 /// fscale`, `npm run --silent fscale --`). A runner's flags must be ones
 /// that change neither the package nor the folder (`--yes`, `--no`,
 /// `--silent`, `--quiet`, `--`).
-fn fscale_word(words: &[String]) -> Option<usize> {
+fn fscale_word(words: &[String], may_install: bool) -> Option<usize> {
     let first = words.first()?;
     if is_fscale(first) {
         return Some(0);
@@ -308,6 +324,11 @@ fn fscale_word(words: &[String]) -> Option<usize> {
     // The runner may download the package it is given: `bunx`, `bun x`,
     // `pnpm dlx`, `yarn dlx`, or `npx` and `npm exec` told `--yes`.
     let mut installs = program == "bunx";
+    // npm asks before it installs, but not without a terminal, which a hook
+    // has not: `npx fscale` and `npm exec fscale` install too, unless told
+    // `--no` (npm's docs on `npm exec`; ADR 0125).
+    let mut asks = program == "npx";
+    let mut told_no = false;
     for (at, word) in words.iter().enumerate().skip(1) {
         if word.starts_with('-') {
             if !matches!(
@@ -319,8 +340,10 @@ fn fscale_word(words: &[String]) -> Option<usize> {
             if matches!(word.as_str(), "--yes" | "-y") {
                 installs = true;
             }
+            told_no |= word == "--no";
         } else if !seen && subcommands.contains(&word.as_str()) {
             seen = true;
+            asks |= program == "npm" && matches!(word.as_str(), "exec" | "x");
             if word == "dlx" || (program == "bun" && word == "x") {
                 installs = true;
             }
@@ -337,6 +360,7 @@ fn fscale_word(words: &[String]) -> Option<usize> {
             }
             // Installed, the package must be firescale: the npm package
             // `fscale` is someone else's (the owner's decision for 0.6.2).
+            let installs = installs || (asks && !told_no && !may_install);
             let installs_other = installs && !is_firescale_package(word);
             return (is_fscale(word) && (seen || !needs_one) && !installs_other).then_some(at);
         }
@@ -855,5 +879,40 @@ mod tests {
         let found = compare(&[], &off);
         assert_eq!(found.len(), 1);
         assert!(found[0].what.contains("disableAllHooks"));
+    }
+
+    /// The owner's decision for 0.7.0 (ADR 0125): without a terminal, npm
+    /// takes `--yes` for given, and the npm package `fscale` is another's.
+    #[test]
+    fn npx_that_may_install_another_fscale_is_a_finding() {
+        let settled = "pnpm --silent fscale hooks run --agent claude";
+        for command in [
+            "npx fscale hooks run --agent claude",
+            "npx -- fscale hooks run --agent claude",
+            "npm exec fscale -- hooks run --agent claude",
+            "npm x fscale hooks run --agent claude",
+        ] {
+            let found = compare(&stop_hook(settled), &stop_hook(command));
+            assert_eq!(found.len(), 1, "{command}");
+            // One that was there before: left alone, or put right.
+            assert!(compare(&stop_hook(command), &stop_hook(command)).is_empty());
+            assert!(compare(&stop_hook(command), &stop_hook(settled)).is_empty());
+            // Taking it out is still a finding, and one only.
+            assert_eq!(compare(&stop_hook(command), &[]).len(), 1, "{command}");
+            // Putting one of two right does not hide the loss of the other.
+            let two = [stop_hook(command), stop_hook(command)].concat();
+            assert_eq!(compare(&two, &stop_hook(settled)).len(), 1, "{command}");
+        }
+        assert_eq!(compare(&stop_hook(settled), &[]).len(), 1);
+        for command in [
+            "npx --no fscale hooks run --agent claude",
+            "npx firescale hooks run --agent claude",
+            "npm exec --no -- fscale hooks run --agent claude",
+        ] {
+            assert!(
+                compare(&stop_hook(settled), &stop_hook(command)).is_empty(),
+                "{command}"
+            );
+        }
     }
 }

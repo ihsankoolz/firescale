@@ -8,7 +8,7 @@ import { readFile, readdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fixtureSet } from '@firescale/sdk/testing';
 import { afterEach, describe, expect, it } from 'vitest';
-import { BIN, EXIT_OK, EXIT_VIOLATIONS, HOST, runCli } from './test-helpers.js';
+import { closedPort, BIN, EXIT_OK, EXIT_VIOLATIONS, HOST, runCli } from './test-helpers.js';
 
 const fixtures = fixtureSet();
 const started: ChildProcess[] = [];
@@ -631,20 +631,6 @@ describe('progress', () => {
   });
 });
 
-/** A port on this machine with nothing listening on it. */
-async function closedPort(): Promise<number> {
-  const { createServer } = await import('node:net');
-  return new Promise((resolve, reject) => {
-    const server = createServer();
-    server.once('error', reject);
-    server.listen(0, '127.0.0.1', () => {
-      const address = server.address();
-      const port = typeof address === 'object' && address !== null ? address.port : 0;
-      server.close(() => resolve(port));
-    });
-  });
-}
-
 /** A listening TCP server on localhost, closed after the test. */
 async function openPort(): Promise<{ port: number; close: () => Promise<void> }> {
   const { createServer } = await import('node:net');
@@ -842,7 +828,7 @@ describe('setup problems seen in a test step (ADR 0035)', () => {
 
   it('is setup needed when the first error shows the real cause, though another service is down (run 1 of the course project)', async () => {
     const redis = await closedPort();
-    const database = await closedPort();
+    const database = await closedPort(2);
     const repo = await repoWith(run, {
       // Progress lines name a Redis test file, Redis is declared and down,
       // and the real cause is the test database.

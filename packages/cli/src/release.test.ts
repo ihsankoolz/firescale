@@ -908,6 +908,33 @@ describe('scripts/release-rerun.mjs', () => {
     }
   });
 
+  it('refuses a later attempt when the run lists a marker that was not downloaded, or its list could not be read (0.6.2 leftover, ADR 0125)', async () => {
+    // npm shows nothing yet, and the download of the marker failed: before,
+    // that read as no marker, and the re-run went on.
+    const empty = await scratch();
+    for (const listed of ['1', 'unknown']) {
+      const result = await run('2', {}, false, ['--marker', empty, '--marker-listed', listed]);
+      expect(result.code, listed).toBe(1);
+      expect(result.stderr).toContain('Do not re-run this release');
+    }
+    const listed = await run('2', {}, false, ['--marker', empty, '--marker-listed', '1']);
+    expect(listed.stderr).toContain(
+      'the run has the marker publish-started, but it could not be downloaded',
+    );
+    const unknown = await run('2', {}, false, ['--marker', empty, '--marker-listed', 'unknown']);
+    expect(unknown.stderr).toContain("the run's artifacts could not be listed");
+    // None listed: nothing was published. The first attempt never looks.
+    const none = await run('2', {}, false, ['--marker', empty, '--marker-listed', '0']);
+    expect(none.code, none.stderr).toBe(0);
+    const first = await run('1', {}, false, ['--marker', empty, '--marker-listed', 'unknown']);
+    expect(first.code, first.stderr).toBe(0);
+    // This attempt's own marker, downloaded, still lets promotion go on.
+    const own = await scratch();
+    await writeFile(path.join(own, 'publish-started.txt'), '1.2.3\nattempt 2\n');
+    const go = await run('2', {}, false, ['--marker', own, '--marker-listed', '1']);
+    expect(go.code, go.stderr).toBe(0);
+  });
+
   it('with --any-attempt, refuses even a first attempt when the version is on npm: a tag pushed again (review of ADR 0102)', async () => {
     published = new Set(['@firescale/sdk']);
     const result = await run('1', {}, false, ['--any-attempt']);
@@ -1153,7 +1180,7 @@ describe('scripts/release-rerun.mjs --advice for a finished run (ADR 0110)', () 
       FSCALE_NPM_REGISTRY: registry,
     });
     expect(gate.code).toBe(1);
-    expect(gate.stderr).toContain('--tag-push, --jobs and --marker-listed go with --advice');
+    expect(gate.stderr).toContain('--tag-push and --jobs go with --advice');
   });
 });
 
@@ -1548,6 +1575,21 @@ describe('.github/workflows/release.yml', () => {
     // Every job that downloads a package tarball has the gate.
     for (const name of ['smoke', 'staging', 'promote']) {
       expect(job(text, name)).toMatch(/download-artifact[\s\S]*(pattern: npm-\*|name: npm-)/);
+    }
+    // Every download of the marker is followed by whether the run lists it,
+    // and every gate and advice is told (ADR 0125).
+    const downloads =
+      text.split('name: publish-started\n          path: release-marker\n').length - 1;
+    expect(downloads).toBe(7);
+    expect(text.split("artifacts?name=publish-started\" --jq '.total_count'").length - 1).toBe(7);
+    expect(text.split('--marker-listed "$LISTED"').length - 1).toBe(7);
+    expect(text.split("LISTED: ${{ steps.listed.outputs.count || 'unknown' }}").length - 1).toBe(7);
+    // A job's own permissions replace the workflow's.
+    expect(text).toMatch(/^permissions:\n {2}contents: read\n(?: {2}#.*\n)? {2}actions: read\n/m);
+    for (const name of ['staging', 'promote']) {
+      expect(job(text, name), name).toMatch(
+        /\n {4}permissions:\n {6}contents: read\n(?: {6}#.*\n)? {6}actions: read\n/,
+      );
     }
     // Staging leaves a marker before its first npm publish; every gate and
     // the advice read it (npm can lag behind a publish).

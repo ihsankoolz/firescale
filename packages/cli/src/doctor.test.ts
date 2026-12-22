@@ -8,7 +8,15 @@ import path from 'node:path';
 import { fixtureSet } from '@firescale/sdk/testing';
 import { Ajv } from 'ajv';
 import { afterEach, describe, expect, it } from 'vitest';
-import { EXIT_OK, EXIT_USAGE, EXIT_VIOLATIONS, PYTHON_STUB, REPO, runCli } from './test-helpers.js';
+import {
+  closedPort,
+  EXIT_OK,
+  EXIT_USAGE,
+  EXIT_VIOLATIONS,
+  PYTHON_STUB,
+  REPO,
+  runCli,
+} from './test-helpers.js';
 
 const fixtures = fixtureSet();
 afterEach(fixtures.cleanup);
@@ -40,19 +48,6 @@ async function validate(json: string): Promise<Report> {
   const report: unknown = JSON.parse(json);
   if (!check(report)) throw new Error(ajv.errorsText(check.errors));
   return report as Report;
-}
-
-/** A port on this machine with nothing listening on it. */
-async function closedPort(): Promise<number> {
-  return new Promise((resolve, reject) => {
-    const server = createServer();
-    server.once('error', reject);
-    server.listen(0, '127.0.0.1', () => {
-      const address = server.address();
-      const port = typeof address === 'object' && address !== null ? address.port : 0;
-      server.close(() => resolve(port));
-    });
-  });
 }
 
 /** Stand-ins that print a version, in `dir`. */
@@ -94,7 +89,7 @@ async function makeVenv(project: string): Promise<string> {
 /** The same text on every OS: the venv interpreter as on macOS and Linux. */
 function sameOnEveryOs(text: string, port: number): string {
   return text
-    .replaceAll(String(port), '<port>')
+    .replace(new RegExp(`(localhost:|port |-p )${port}\\b`, 'g'), '$1<port>')
     .replaceAll('.venv\\\\Scripts\\\\python.exe', '.venv/bin/python')
     .replaceAll('.venv\\Scripts\\python.exe', '.venv/bin/python');
 }
