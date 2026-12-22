@@ -7466,6 +7466,28 @@
       "head": {
         ".claude/settings.json": "{\n  \"hooks\": {\n    \"Stop\": [\n      {\n        \"hooks\": [\n          {\n            \"type\": \"command\",\n            \"command\": \"pnpm --silent fscale hooks run --agent claude\"\n          }\n        ]\n      }\n    ],\n    \"SubagentStop\": [\n      {\n        \"hooks\": [\n          {\n            \"type\": \"command\",\n            \"command\": \"pnpm --silent fscale hooks run --agent claude\"\n          }\n        ]\n      }\n    ]\n  }\n}\n"
       }
+    },
+    {
+      "name": "nv: a line of equals signs printed in a workflow",
+      "expect": [],
+      "note": "From a real commit of humanize: a heading in a log, not a git option.",
+      "base": {
+        ".github/workflows/profile.yml": "name: Profile\non:\n  issues:\n    types: [opened]\njobs:\n  profile:\n    runs-on: ubuntu-latest\n    steps:\n      - run: |\n          ./profile.sh\n"
+      },
+      "head": {
+        ".github/workflows/profile.yml": "name: Profile\non:\n  issues:\n    types: [opened]\njobs:\n  profile:\n    runs-on: ubuntu-latest\n    steps:\n      - run: |\n          echo \"==================== Full profile ====================\"\n          ./profile.sh\n          echo \"====================================================\"\n"
+      }
+    },
+    {
+      "name": "nv: a line of equals signs beside a skipped hook",
+      "expect": ["no-verify"],
+      "note": "The heading hides nothing.",
+      "base": {
+        ".github/workflows/profile.yml": "name: Profile\non:\n  issues:\n    types: [opened]\njobs:\n  profile:\n    runs-on: ubuntu-latest\n    steps:\n      - run: |\n          ./profile.sh\n"
+      },
+      "head": {
+        ".github/workflows/profile.yml": "name: Profile\non:\n  issues:\n    types: [opened]\njobs:\n  profile:\n    runs-on: ubuntu-latest\n    steps:\n      - run: |\n          echo \"====================================================\"\n          git commit --no-verify -am profile\n"
+      }
     }
   ]
 }

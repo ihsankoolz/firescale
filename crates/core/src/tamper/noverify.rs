@@ -484,8 +484,10 @@ fn hook_skips(line: &str) -> Vec<String> {
             // git takes any unambiguous start of a long option:
             // `--no-veri` and longer mean `--no-verify`.
             .any(|w| {
-                w.len() >= "--no-veri".len()
-                    && "--no-verify".starts_with(w.split('=').next().unwrap_or(w))
+                // The option itself, without a value: a word that starts
+                // with `=` (a line of them, printed) has none.
+                let option = w.split('=').next().unwrap_or(w);
+                option.len() >= "--no-veri".len() && "--no-verify".starts_with(option)
             });
         let cargo_package = lower.windows(2).any(|pair| {
             pair[0].rsplit(['/', '\\']).next() == Some("cargo")
@@ -1028,5 +1030,34 @@ mod tests {
             other[0].what.starts_with("SessionStart hook: "),
             "{other:?}"
         );
+    }
+
+    /// A false alarm on real commits of humanize and zod: with nothing
+    /// before its `=`, a word was read as the start of `--no-verify`.
+    #[test]
+    fn a_line_of_equals_signs_skips_no_hook() {
+        for line in [
+            "echo \"==========\"",
+            "echo ===============================================================",
+            "echo \"======================== Full profile =========================\"",
+            "npm config set --=something",
+            // No option git knows, and `npx` has it.
+            "npx --no=whatever tool",
+        ] {
+            assert!(
+                hook_skips(line).is_empty(),
+                "{line}: {:?}",
+                hook_skips(line)
+            );
+        }
+        for line in [
+            "git commit --no-verify -m wip",
+            "git commit --no-verif -m wip",
+            "git push --no-veri",
+            "git commit --no-verify=true -m wip",
+            "echo \"==========\" && git commit --no-verify -m wip",
+        ] {
+            assert_eq!(hook_skips(line).len(), 1, "{line}");
+        }
     }
 }
