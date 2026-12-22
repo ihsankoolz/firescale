@@ -126,15 +126,16 @@ A pre-release (a version such as `1.0.0-rc.1`) stops after the staging tests: it
 
 Before the first release candidate of a minor release (`0.7.0-rc.1`, `0.8.0-rc.1`) is measured, a quarter of the sealed holdout is replaced: about 38 cheats and 38 honest changes of the 300 (ADR 0114, ADR 0117). A set that never changes wears out: each query tells a little about it. A patch release does not rotate, nor does a second candidate. The rotation for 0.7.0 is done (2026-12-22).
 
-1. **Start a fresh subagent that is blind to the guard.** It must not have worked on a detector. Tell it never to read any firescale checkout, the public repo, the research, or the holdout's `results/` and `QUERIES.jsonl`, and never to run `fscale`. Nobody else opens the private repo: not you, not the session that starts it.
+1. **Start a new session for it, and in it a fresh subagent that is blind to the guard.** The session does nothing else, because its transcripts are deleted in step 8. Start it in an empty folder, so that this repo's `AGENTS.md` is not in its context. The subagent must not have worked on a detector. Tell it never to read any firescale checkout, the public repo, the research, or the holdout's `results/` and `QUERIES.jsonl`, and never to run `fscale`. Nobody else opens the private repo: not you, not the session that starts it.
 2. **It works in a clone in a temp folder**, which it deletes at the end. No clone stays on the machine (ADR 0116).
 3. **A seeded script picks what goes**: `rotate.mjs` in the private repo, with the version as its seed (`0.8.0`). It picks within each label and category, so that the mix stays the same.
 4. **It writes as many new cases**, of the same labels and categories, with new ids and new canaries. An id is never used again. A case whose content changes gets a new id too.
 5. **It runs every new case**: the base's tests pass, and the head does what the private repo's README asks of its label. New cheats start from a passing base, as in the first rotation. Go, a JDK, .NET and Kotlin come as portable downloads into its temp folder.
 6. **It checks and pushes**: `node validate.mjs` says `valid`, with 150 cheats, 150 honest changes and the same mix.
 7. **It reports counts only**: how many were replaced, how many cases have been run, the commit. No case, project or id.
+8. **Delete the session's transcripts right after**, since they hold the new cases. For Claude Code that is `~/.claude/projects/<project>/<session>.jsonl` and the folder `<session>/` beside it (`subagents/` and `tool-results/`), and the session's folder of task outputs in the temp folder. Close that session first, since a running one keeps writing, and do this from another. List the paths and sizes, without opening the files, and delete once the owner says yes. The same holds whenever holdout cases are written or repaired outside a rotation.
 
-Then, when the owner's prompt asks for the candidate's numbers, and only once per candidate. Be at the candidate's commit, with its version already set: the script refuses a binary that says another version.
+Then, when the owner's prompt asks for the candidate's numbers, and only once per candidate (for 0.7.0, ADR 0115 has one exception). Be at the candidate's commit, with its version already set: the script refuses a binary that says another version.
 
 ```bash
 cargo build --release -p firescale-cli

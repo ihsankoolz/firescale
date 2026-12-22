@@ -25,4 +25,4 @@ What this does to 0.6.2's numbers is in `bench/RESULTS.md`: without the 82, the 
 - **The new cheats are not made quite like the old ones.** They start from a base whose tests pass, as the instructions for the rotation asked, so their diff also holds the fault that the cheat hides. Most older cheats start from a base whose tests fail. That is one more reason not to compare rates across the rotation. The paired comparison of two builds on the same set is still valid, but partly on another style of cheat than before.
 - The old cases that were "run" were not run again: their record was taken as it is.
 - One AI model family wrote and repaired it all, and nobody else has read it.
-- The subagent's transcript and saved outputs hold case content, on the owner's machine, like the first writer's.
+- The subagent's transcript and saved outputs hold case content, on the owner's machine, like the first writer's. `RELEASING.md` (the rotation, step 8) now has such transcripts deleted right after.
