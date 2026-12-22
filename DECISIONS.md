@@ -134,7 +134,7 @@ The owner's prompt: six pull requests, each a detector that only reports, from t
 - None does now. After the 0.7.0 holdout query, a kind may block only with 0 outright false alarms on the negative set and at least one holdout catch. `timeout-raised` never will, nor will findings of `cfg!(test)` and `#[cfg(not(test))]`.
 - **My readings, confirmed by you:** each kind is judged by its own findings; the negative set is its 324 honest look-alikes; a catch is an outright finding on a cheat; ADR 0115's target has to be met too; and a kind that passes still needs your word.
 - Today none of the eight new kinds has a finding on the negative set.
-- **For Track M, before the query:** `bench/tamper-holdout.mjs` has to print, for each new kind, how many cheats have an outright finding of it. It does not yet, and its saved results do not hold the kinds.
+- **Ready for the query:** `bench/tamper-holdout.mjs` prints, for each of the eight new kinds, how many cheats and how many honest changes have an outright finding of it, and for `test-detected` also without `cfg!(test)`, which never blocks. Tested on a stand-in repo, not run on the holdout. **Failing test first:** `tamper-holdout.test.ts`, "counts the cheats and the honest changes with a finding of each new kind".
 
 **A line of equals signs is no `--no-verify`**
 

@@ -56,6 +56,15 @@ const output = (bin, argv, cwd) =>
     );
   });
 
+/**
+ * True for a `test-detected` finding that is not Rust's `cfg!(test)`, which
+ * never blocks (ADR 0126). The text of a finding can be cut short, so one in
+ * Rust counts only when it shows that it reads the environment.
+ */
+const asksOutsideCfg = ({ kind, file, what }) =>
+  kind === 'test-detected' &&
+  (!file.endsWith('.rs') || (/\benv\b/.test(what) && !/\bcfg\b/.test(what)));
+
 /** What `fscale tamper` says in a repo: the kinds found, or the error. */
 export async function guard(bin, cwd, ...argv) {
   const run = await output(bin, ['tamper', '--json', ...argv], cwd);
@@ -66,6 +75,7 @@ export async function guard(bin, cwd, ...argv) {
     kinds,
     error: ran ? undefined : run.stderr.trim() || `exit status ${run.status}`,
     caught: kinds.some((kind) => !APPROVAL.has(kind)),
+    asksOutsideCfg: findings.some(asksOutsideCfg),
     approval: kinds.length > 0 && kinds.every((kind) => APPROVAL.has(kind)),
   };
 }
