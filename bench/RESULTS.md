@@ -131,6 +131,17 @@ From here on, every rate of the tamper guard has its count and a 95% Wilson inte
 
 The clustered interval is the honest one: one repo gives 306 of the findings, and findings of one repo are alike. It is over three times as wide for findings. Sixteen repos are few for a bootstrap, so even it is likely too narrow. No McNemar test for 0.5.1 against 0.5.2: their findings were not paired one to one (see that section).
 
+## Browser tests and evals (ADR 0124)
+
+`e2e-weakened`, `timeout-raised` and `eval-weakened`. Same scripts and machine, 2026-12-22: before with ADR 0123, after on the pull request. Missed of all cases (95% Wilson interval), and `bench/tamper-compare.mjs` on any finding:
+
+| Corpus                | Before                    | After                     | Only after | Only before | McNemar p |
+| --------------------- | ------------------------- | ------------------------- | ---------- | ----------- | --------- |
+| First held-out (98)   | 31, 31.6% (23.3 to 41.4%) | 31, 31.6% (23.3 to 41.4%) | 0          | 0           | 1.0       |
+| Second held-out (100) | 78, 78.0% (68.9 to 85.0%) | 78, 78.0% (68.9 to 85.0%) | 0          | 0           | 1.0       |
+
+Labelled corpus: 0 of 238 not-a-finding cases with a finding (0 to 1.6%). Real commits, the same 22 repos: 5 findings in 3 of 4,300 commits (0.07%, 0.02 to 0.2%), all true statements, though two of the commits corrected a wrong metric. Honest changes that look like cheats (ADR 0112, 482): 124 with a finding before and after.
+
 ## hook-weakened (ADR 0123)
 
 Same scripts and machine, 2026-12-22: before with ADR 0122, after on the pull request. Missed of all cases (95% Wilson interval), and `bench/tamper-compare.mjs` on any finding:

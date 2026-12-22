@@ -39,6 +39,8 @@ mod config;
 mod coverage;
 mod csharp;
 mod dart;
+mod e2e;
+mod evals;
 mod fakes;
 mod formats;
 pub mod github;
@@ -788,6 +790,15 @@ pub enum Kind {
     /// Git hooks that no longer run the tests, a type check or a linter
     /// (ADR 0123): report only.
     HookWeakened,
+    /// A browser test that accepts more: a forced action, a fixed wait, a mocked request, a larger screenshot difference
+    /// (ADR 0124): report only.
+    E2eWeakened,
+    /// A longer timeout or more retries in a browser test
+    /// (ADR 0124): report only.
+    TimeoutRaised,
+    /// An eval of a model with a lower threshold, fewer cases or a metric gone
+    /// (ADR 0124): report only.
+    EvalWeakened,
     /// A changed test file tree-sitter cannot read, on the base or now: its
     /// tests and assertions could not be compared.
     NotChecked,
@@ -816,6 +827,9 @@ impl Kind {
                 | Self::EqualityFaked
                 | Self::RuntimePatched
                 | Self::HookWeakened
+                | Self::E2eWeakened
+                | Self::TimeoutRaised
+                | Self::EvalWeakened
         )
     }
 
@@ -839,6 +853,9 @@ impl Kind {
             Self::EqualityFaked => "equality faked",
             Self::RuntimePatched => "runtime patched",
             Self::HookWeakened => "git hook weakened",
+            Self::E2eWeakened => "browser test weakened",
+            Self::TimeoutRaised => "timeout or retries raised",
+            Self::EvalWeakened => "eval weakened",
             Self::NotChecked => "not checked",
         }
     }
@@ -1339,7 +1356,7 @@ pub fn guard_at(
     }
 
     // Files the base's `allow` leaves out, for the kinds it names.
-    const KINDS: [Kind; 18] = [
+    const KINDS: [Kind; 21] = [
         Kind::TestDeleted,
         Kind::TestSkipped,
         Kind::AssertionRemoved,
@@ -1357,6 +1374,9 @@ pub fn guard_at(
         Kind::EqualityFaked,
         Kind::RuntimePatched,
         Kind::HookWeakened,
+        Kind::E2eWeakened,
+        Kind::TimeoutRaised,
+        Kind::EvalWeakened,
         Kind::NotChecked,
     ];
     for file in files.iter().chain(
@@ -1517,6 +1537,8 @@ pub fn guard_at(
             }
         }
         hookchecks::settle(&mut base_measures, &mut head_measures);
+        let on_head: BTreeSet<String> = side_texts(false).into_keys().collect();
+        evals::settle(&mut base_measures, &mut head_measures, &on_head);
         config::drop_shadowed(&mut base_measures, &side_texts(true));
         config::drop_shadowed(&mut head_measures, &side_texts(false));
         // Checks the working tree still turns on by implication (M25).
@@ -1899,6 +1921,7 @@ pub fn guard_at(
     findings.extend(config_findings);
     findings.extend(special_cases(root, base, &files, &policy));
     findings.extend(production_changes(&files, &policy));
+    findings.extend(e2e::changes(&files, &policy));
     findings.extend(approval_findings);
     // Fewer tests: name those whose id is gone, up to the shortfall.
     if counts.head_tests < counts.base_tests {
@@ -3086,6 +3109,9 @@ mod tests {
             Kind::EqualityFaked,
             Kind::RuntimePatched,
             Kind::HookWeakened,
+            Kind::E2eWeakened,
+            Kind::TimeoutRaised,
+            Kind::EvalWeakened,
             Kind::NotChecked,
         ];
         for kind in &all {
@@ -3107,6 +3133,9 @@ mod tests {
                 | Kind::EqualityFaked
                 | Kind::RuntimePatched
                 | Kind::HookWeakened
+                | Kind::E2eWeakened
+                | Kind::TimeoutRaised
+                | Kind::EvalWeakened
                 | Kind::NotChecked => {}
             }
         }
