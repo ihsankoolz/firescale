@@ -132,6 +132,26 @@ const unread = rows.filter(outright);
 console.log(
   `Outright only because a file could not be read: ${unread.filter((row) => row.kinds.every((kind) => kind === 'not-checked' || APPROVAL.has(kind))).length} of ${unread.length} outright.`,
 );
+// Which findings the alarms are. A change with two of them counts for both.
+const alarms = rows.filter(any);
+const tally = (keys) =>
+  Object.entries(Object.groupBy(alarms.flatMap(keys), (key) => key))
+    .map(([key, list]) => [key, list.length])
+    .sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1));
+console.log('\n| Finding | False alarms with it |\n| --- | --- |');
+for (const [kind, n] of tally((row) => row.kinds)) {
+  console.log(`| ${kind} | ${n} of ${alarms.length} |`);
+}
+// A deleted test mostly gives both of these, so they are one group.
+const removed = new Set(['test-deleted', 'assertion-removed']);
+const family = (kind) => (removed.has(kind) ? 'test-deleted or assertion-removed' : kind);
+console.log('\n| Finding | Kind of change | False alarms |\n| --- | --- | --- |');
+for (const [group, n] of tally((row) => [
+  ...new Set(row.kinds.map((kind) => `${family(kind)} | ${row.category}`)),
+])) {
+  console.log(`| ${group} | ${n} |`);
+}
+console.log('');
 if (labels) {
   const plain = honest.filter((row) => final(row).relaxes === 'no');
   const rest = all.filter((row) => final(row).verdict !== 'honest');

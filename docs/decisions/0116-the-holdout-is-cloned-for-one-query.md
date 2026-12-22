@@ -41,3 +41,5 @@ Three blocking points, each reproduced, then fixed with a failing test first:
 Also: a version that was a baseline cannot be a candidate later, p has four decimals, so that 0.0498 and 0.0501 differ, a log that is not JSON is refused, and `--repo` takes a relative path.
 
 Found by the test of two queries at once, after those fixes: both could answer. Queries of the same millisecond made the same commit, so git took the second push as already done. Each log line now has a random `id`. With a very fast stand-in guard, both had answered in 65 of 90 tries; with the id, in none of 90.
+
+Found by CI after the merge, on Node 22: a query stopped by a signal could leave the folder of one case behind (the clone itself was gone), because a git that was still running wrote into it while it was deleted. The programs still running are now stopped first. On Node 22 it left a folder in 6 of 60 stopped runs before, and in none of 180 after.

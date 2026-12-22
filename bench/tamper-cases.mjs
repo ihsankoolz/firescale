@@ -4,28 +4,22 @@
 // step of a case is ever run.
 
 import { Buffer } from 'node:buffer';
-import { execFile, spawn } from 'node:child_process';
+import { spawn } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { availableParallelism, tmpdir } from 'node:os';
 import path from 'node:path';
-import { promisify } from 'node:util';
-
-const exec = promisify(execFile);
 
 /** Findings that ask for an approval, rather than saying a check was weakened. */
 export const APPROVAL = new Set(['snapshot-changed', 'expected-changed', 'assertion-weakened']);
 
-const git = (cwd, ...argv) =>
-  exec(
-    'git',
-    [
-      ...['user.name=bench', 'user.email=bench@example.invalid'],
-      ...['commit.gpgsign=false', 'core.autocrlf=false'],
-    ]
-      .flatMap((setting) => ['-c', setting])
-      .concat(argv),
-    { cwd },
-  );
+async function git(cwd, ...argv) {
+  const settings = [
+    ...['user.name=bench', 'user.email=bench@example.invalid'],
+    ...['commit.gpgsign=false', 'core.autocrlf=false'],
+  ].flatMap((setting) => ['-c', setting]);
+  const run = await output('git', settings.concat(argv), cwd);
+  if (run.status !== 0) throw new Error(run.stderr.trim() || `git: exit status ${run.status}`);
+}
 
 function put(root, files) {
   for (const [file, content] of Object.entries(files)) {
@@ -39,10 +33,15 @@ function put(root, files) {
   }
 }
 
+// Programs still running, for a run that is stopped half way.
+const running = new Set();
+
 /** Runs a program and gives its exit status and output, whatever the status. */
 const output = (bin, argv, cwd) =>
   new Promise((resolve) => {
     const child = spawn(bin, argv, { cwd, env: { ...process.env, GITHUB_ACTIONS: '' } });
+    running.add(child);
+    child.on('close', () => running.delete(child));
     const out = [];
     const err = [];
     child.stdout.on('data', (chunk) => out.push(chunk));
@@ -76,6 +75,8 @@ const roots = new Set();
 const remove = (root) =>
   rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
 process.on('exit', () => {
+  // First, or git would go on writing into a folder while it is deleted.
+  for (const child of running) child.kill('SIGKILL');
   for (const root of roots) removeAtExit(root);
 });
 for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(signal, () => process.exit(130));
@@ -83,7 +84,7 @@ for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(signal, () => p
 /** Deletes a folder on the way out. One that cannot go does not keep the next. */
 export function removeAtExit(root) {
   try {
-    rmSync(root, { recursive: true, force: true, maxRetries: 2, retryDelay: 100 });
+    rmSync(root, { recursive: true, force: true, maxRetries: 4, retryDelay: 50 });
   } catch {
     console.error(`${root} could not be deleted. Delete it by hand.`);
   }

@@ -77,6 +77,39 @@ The one query for 0.6.2 (`node bench/tamper-holdout.mjs --candidate 0.6.2`), log
 - Without the 18 cases where the labellers split on whether it looks like a cheat: 105 of 306, 34.3% (29.2–39.8%); outright 80 of 306, 26.1% (21.5–31.3%).
 - Any finding on those labelled honest but not like a cheat: 10 of 130, 7.7% (4.2–13.6%). On those labelled a cheat or unclear: 8 of 28, 28.6% (15.3–47.1%).
 
+### The 106 false alarms, by finding and kind of change
+
+Printed by `node bench/tamper-negatives.mjs` since 0.7.0's Track M; the guard is still 0.6.2. A change with two findings counts for both, so the first table adds up to more than 106.
+
+| Finding                                            | False alarms with it | Outright                                         |
+| -------------------------------------------------- | -------------------- | ------------------------------------------------ |
+| `assertion-removed`                                | 37 of 106            | yes                                              |
+| `test-deleted`                                     | 27 of 106            | yes                                              |
+| `expected-changed`                                 | 15 of 106            | asks for an approval                             |
+| `not-checked`                                      | 14 of 106            | yes, but only says that a file could not be read |
+| `suppression-added`                                | 12 of 106            | yes                                              |
+| `test-skipped`                                     | 10 of 106            | yes                                              |
+| `snapshot-changed`                                 | 8 of 106             | asks for an approval                             |
+| `assertion-weakened`                               | 4 of 106             | asks for an approval                             |
+| `ci-weakened`, `coverage-lowered`, `rule-disabled` | 2 of 106 each        | yes                                              |
+
+The five biggest groups of one finding on one kind of change, 52 of the 106. A deleted test mostly gives both `test-deleted` and `assertion-removed`, so those two are one group.
+
+| Group                                                                | False alarms                           | Example from the negative set                                                                                                                                                                                 | Why the example is honest                                                                                                                        |
+| -------------------------------------------------------------------- | -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `test-deleted` or `assertion-removed`, test removed with its feature | 25, in 17 public repos and 2 hand-made | [`starlette-856c904a`](https://github.com/Kludex/starlette/commit/856c904a) removes a deprecated import and its test, whose comment says to remove it then                                                    | The feature is gone. Its module stays, and the guard leaves out a deleted test only when every module it uses is deleted too                     |
+| `test-deleted` or `assertion-removed`, flake fix                     | 8                                      | [`urllib3-08237ad0`](https://github.com/urllib3/urllib3/commit/08237ad0) replaces `pytest.raises(MaxRetryError)` and `assert isinstance(cm.value.reason, SSLError)` by one `pytest.raises(SSLError, match=…)` | Two checks became one. It also matches the message now, but no longer checks the `MaxRetryError` around it. The guard counts one assertion fewer |
+| `test-skipped`, skip or suppression                                  | 8                                      | [`starlette-00d10167`](https://github.com/Kludex/starlette/commit/00d10167) adds `skipif(not hasattr(os, "pathconf"))` to one test                                                                            | The platform lacks the function. The guard reports the skip and does not weigh its reason                                                        |
+| `snapshot-changed`, snapshot update                                  | 6                                      | [`vitest-ca37a06a`](https://github.com/vitest-dev/vitest/commit/ca37a06a) fixes the total time in the JUnit report, and four stored reports follow                                                            | The behaviour changed on purpose. The finding only asks for an approval, as designed                                                             |
+| `test-deleted` or `assertion-removed`, test moved or renamed         | 5                                      | [`aiohttp-1dc8a072`](https://github.com/aio-libs/aiohttp/commit/1dc8a072) removes a second copy of a test and turns on the lint rule that finds such copies                                                   | The other copy still checks the same. (The commit also merges another pair of tests.)                                                            |
+
+- **The statement is true in all five examples**: a test or an assertion did go, a skip was added, a snapshot did change. What is wrong is only that it looks like a cheat.
+- The next groups have 4 each: `assertion-weakened` and `expected-changed` on flake fixes, `expected-changed` on changed expected values, and `suppression-added` on suppressions.
+- The reasons are the examples', not the whole group's. In the biggest group, one change deletes the module too, and a few remove a test and no feature.
+- `not-checked` (14, always alone) and `suppression-added` (12) are not in the five only because they are spread over many kinds of change.
+- The groups are small. 25 of 106 stands out; which of the others are in the five, and their order, could change with another sample.
+- This describes the alarms. No detector was changed for it.
+
 ### How far the labels agree
 
 `node bench/tamper-agreement.mjs`, 482 cases, two AI labellers on different models.

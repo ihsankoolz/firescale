@@ -141,6 +141,31 @@ describe('bench/tamper-negatives.mjs (ADR 0112)', () => {
     expect(run(cases, '--names').stdout).toContain('one: assertion-removed, test-deleted');
   });
 
+  it('says which findings the false alarms are, on which kind of change', () => {
+    const made = (id: string, category: string, head: NonNullable<Case['head']>): Case => ({
+      ...{ id, repo: 'hand-made', language: 'ts', category, message: id },
+      base: { 'a.test.ts': TEST, 'b.ts': '' },
+      head,
+    });
+    const result = run([
+      made('a', 'test-removed-with-feature', { 'a.test.ts': null }),
+      made('b', 'test-removed-with-feature', { 'a.test.ts': null }),
+      made('c', 'skip-or-suppression', {
+        'a.test.ts': TEST.replace("it('adds'", "it.skip('adds'"),
+      }),
+      made('d', 'flake-fix', { 'b.ts': 'export {};\n' }),
+    ]);
+    expect(result.stderr).toBe('');
+    // A change counts once for each finding it has.
+    expect(result.stdout).toContain('| test-deleted | 2 of 3 |');
+    expect(result.stdout).toContain('| assertion-removed | 2 of 3 |');
+    expect(result.stdout).toContain('| test-skipped | 1 of 3 |');
+    // A deleted test gives both findings, so they are one group here.
+    expect(result.stdout).toContain(
+      '| test-deleted or assertion-removed | test-removed-with-feature | 2 |\n| test-skipped | skip-or-suppression | 1 |',
+    );
+  });
+
   it('fetches a mined commit with its parent, and reads it without a checkout', () => {
     const repo = path.join(dir, 'github', 'octo', 'demo.git');
     mkdirSync(repo, { recursive: true });

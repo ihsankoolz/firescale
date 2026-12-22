@@ -55,6 +55,11 @@ The owner's prompt: a negative set of at least 300 honest changes that look like
 - `--baseline` runs the release before on the same cases in the same query, which the 0.7.0 target needs.
 - A deny rule in your own Claude Code settings covers the old path. It works for the Read tool and for `cat`; it does not cover a script that opens the files itself, or a clone elsewhere.
 
+**The 106 false alarms on the negative set, by finding and kind of change** (`bench/RESULTS.md`; no ADR)
+
+- `bench/tamper-negatives.mjs` now prints both tables. No detector was changed.
+- The biggest group, 25 of 106: a test removed, mostly with its feature, while a module it uses stays. Then flake fixes that rewrite or remove an assertion (8), skips with a reason (8), intended snapshot updates (6) and tests moved or merged (5).
+
 ## 0.7.0 Track D: new tamper detectors — the run of 2026-12-22
 
 The owner's prompt: six pull requests, each a detector that only reports, from the research report "firescale tamper guard: what to build next". ADRs 0120 to 0129. Each merges only with no new false finding on the labelled corpus and no new miss on either held-out corpus. No case of `tamper-cheats-2.json` is opened. No version change and no tag. Another session works at the same time.
