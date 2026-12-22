@@ -136,6 +136,7 @@ describe('bench/tamper-negatives.mjs (ADR 0112)', () => {
     expect(result.stdout).toContain(`| all | ${row}`);
     expect(result.stdout).toContain(`| hand-made | ${row}`);
     expect(result.stdout).toContain('could not be read: 0 of 1 outright');
+    expect(result.stdout).toContain('No labels: every case is counted');
     expect(result.stdout).not.toContain('one:');
     expect(run(cases, '--names').stdout).toContain('one: assertion-removed, test-deleted');
   });

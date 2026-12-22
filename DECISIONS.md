@@ -15,8 +15,14 @@ The owner's prompt: a negative set of at least 300 honest changes that look like
 **Pull request 2: a negative set (ADR 0112)**
 
 - `bench/tamper-negatives.json`: 482 changes picked for looking like cheats and meant to be honest: 443 commits of 33 permissively licensed public repos, named by hash with their licence and no code copied, and 39 hand-made. Mined by message, files and size, never by running the guard.
-- `bench/tamper-negatives.mjs` measures false alarms on them. The rate comes with the labels (pull request 3): until then, "honest" is only what the mining rule guessed.
+- `bench/tamper-negatives.mjs` measures false alarms on them. The rate needs the labels (pull request 3): until then, "honest" is only what the mining rule guessed.
 - **From the fresh review, fixed:** the mining's date limit and the repos' heads are recorded; a duplicate backport and two weak hand-made cases are out; files the guard cannot read are counted apart; the miner has a test. Its other main point, that many picks do not look like cheats, is what the labels are for.
+
+**Pull request 3: two labels for every case (ADR 0113)**
+
+- Two subagents on different models labelled each of the 482 cases from written definitions, blind to each other, to the category and to the guard. Verdict: raw agreement 97.9% (96.2–98.9%), kappa 0.78, PABAK 0.97. Both called all 46 cheats planted among the cases.
+- 324 cases are honest changes that look like cheats, and only these count for the false alarm rate. Ten verdicts differed: nine became "unclear" and one "cheat", and they are kept as the hard subset. The rate itself is written down in pull request 5.
+- **Needs your decision:** no person has checked a label. Reading a sample of about 50, and the ten hard ones, would show how far the two models are wrong together.
 
 ## Promotion when a release run cannot finish — the run of 2026-12-18
 

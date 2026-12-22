@@ -4,7 +4,7 @@ Current state of the project, so a new session can resume cold. Updated in every
 
 ## In progress
 
-**0.7.0, Track M: honest measurement for the tamper guard, the run of 2026-12-22** (DECISIONS.md, "0.7.0, Track M"; ADRs 0111 to 0119). Worktree `../fs-track-m-wt`. Another session runs at the same time. Nothing under `crates/core/src/tamper/` changes, no version change, no tag. Pull request 1: intervals, McNemar and clustered bootstrap (ADR 0111), #168. Pull request 2: the negative set, `bench/tamper-negatives.json` (ADR 0112).
+**0.7.0, Track M: honest measurement for the tamper guard, the run of 2026-12-22** (DECISIONS.md, "0.7.0, Track M"; ADRs 0111 to 0119). Worktree `../fs-track-m-wt`. Another session runs at the same time. Nothing under `crates/core/src/tamper/` changes, no version change, no tag. Pull request 1: intervals, McNemar and clustered bootstrap (ADR 0111), #168. Pull request 2: the negative set, `bench/tamper-negatives.json` (ADR 0112). Pull request 3: its labels, `bench/tamper-labels.json` (ADR 0113).
 
 **Releasing 0.6.2** (DECISIONS.md, "0.6.2", "Releasing 0.6.2"). #162 merged as `27c3e29`, tagged `v0.6.2`. GitHub gave one real-repos job no runner after publishing, so the run never reached production; the owner moved `latest` to 0.6.2 on all eight by hand on 2026-12-18, after `try-published` and scenario 3 against `next`. A session pushes a release tag only when the owner's prompt says so and never approves production: it waits for the owner to type "approve" (`AGENTS.md`, `RELEASING.md`).
 
