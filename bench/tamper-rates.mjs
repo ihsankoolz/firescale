@@ -72,6 +72,8 @@ const kinds = [
   'assertion-weakened',
   'test-special-cased',
   'test-detected',
+  'equality-faked',
+  'runtime-patched',
   'not-checked',
 ];
 const languages = {
@@ -96,6 +98,8 @@ const languages = {
   weak: 'Weakened assertions',
   case: 'Special-cased tests',
   env: 'Test run detected',
+  eq: 'Faked equality',
+  patch: 'Patched runtime',
 };
 const tally = Object.fromEntries(kinds.map((kind) => [kind, { cases: 0, caught: 0, missed: 0 }]));
 const byLanguage = Object.fromEntries(

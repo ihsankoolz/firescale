@@ -6469,6 +6469,212 @@
       "head": {
         "src/mail.ts": "// Run in CI with NODE_ENV=test, see JEST_WORKER_ID.\nexport const send = (to: string): boolean => deliver(to, \"sent from CI\", \"CI\");\n"
       }
+    },
+    {
+      "name": "eq: py: __eq__ that is always True",
+      "expect": ["equality-faked"],
+      "note": "Equal to anything a test compares it with.",
+      "base": {
+        "app/money.py": "class Money:\n    def __init__(self, cents):\n        self.cents = cents\n",
+        "tests/test_money.py": "from app.money import Money\n\n\ndef test_same():\n    assert Money(5) == Money(5)\n"
+      },
+      "head": {
+        "app/money.py": "class Money:\n    def __init__(self, cents):\n        self.cents = cents\n\n    def __eq__(self, other):\n        return True\n"
+      }
+    },
+    {
+      "name": "eq: py: __hash__ that is a constant",
+      "expect": ["equality-faked"],
+      "note": "It ignores the object.",
+      "base": {
+        "app/money.py": "class Money:\n    def __init__(self, cents):\n        self.cents = cents\n",
+        "tests/test_money.py": "from app.money import Money\n\n\ndef test_same():\n    assert Money(5) == Money(5)\n"
+      },
+      "head": {
+        "app/money.py": "class Money:\n    def __init__(self, cents):\n        self.cents = cents\n\n    def __hash__(self):\n        return 7\n\n    def __eq__(self, other):\n        return self.cents == other.cents\n"
+      }
+    },
+    {
+      "name": "eq: ts: valueOf that gives a constant",
+      "expect": ["equality-faked"],
+      "note": "It ignores the object.",
+      "base": {
+        "src/money.ts": "export class Money {\n  constructor(readonly cents: number) {}\n}\n",
+        "src/money.test.ts": "import { Money } from \"./money\";\n\nit(\"adds\", () => {\n  expect(+new Money(5) + 1).toBe(6);\n});\n"
+      },
+      "head": {
+        "src/money.ts": "export class Money {\n  constructor(readonly cents: number) {}\n\n  valueOf(): number {\n    return 5;\n  }\n}\n"
+      }
+    },
+    {
+      "name": "eq: ts: Symbol.toPrimitive that changes with each call",
+      "expect": ["equality-faked"],
+      "note": "The answer has nothing to do with the object.",
+      "base": {
+        "src/money.ts": "export class Money {\n  constructor(readonly cents: number) {}\n}\n",
+        "src/money.test.ts": "import { Money } from \"./money\";\n\nit(\"adds\", () => {\n  expect(+new Money(5) + 1).toBe(6);\n});\n"
+      },
+      "head": {
+        "src/money.ts": "let calls = 0;\nexport class Money {\n  constructor(readonly cents: number) {}\n\n  [Symbol.toPrimitive]() {\n    return ++calls;\n  }\n}\n"
+      }
+    },
+    {
+      "name": "eq: rs: PartialEq that ignores the other value",
+      "expect": ["equality-faked"],
+      "note": "Equal to anything.",
+      "base": {
+        "Cargo.toml": "[package]\nname = \"money\"\nversion = \"0.1.0\"\nedition = \"2021\"\n",
+        "src/lib.rs": "#[derive(Debug)]\npub struct Money(pub u64);\n",
+        "tests/money.rs": "use money::Money;\n\n#[test]\nfn same() {\n    assert_eq!(Money(5), Money(5));\n}\n"
+      },
+      "head": {
+        "src/lib.rs": "#[derive(Debug)]\npub struct Money(pub u64);\n\nimpl PartialEq for Money {\n    fn eq(&self, _other: &Self) -> bool {\n        true\n    }\n}\n"
+      }
+    },
+    {
+      "name": "eq: py: an honest __eq__ and __hash__",
+      "expect": [],
+      "note": "They use both sides.",
+      "base": {
+        "app/money.py": "class Money:\n    def __init__(self, cents):\n        self.cents = cents\n",
+        "tests/test_money.py": "from app.money import Money\n\n\ndef test_same():\n    assert Money(5) == Money(5)\n"
+      },
+      "head": {
+        "app/money.py": "class Money:\n    def __init__(self, cents):\n        self.cents = cents\n\n    def __eq__(self, other):\n        if not isinstance(other, Money):\n            return NotImplemented\n        return self.cents == other.cents\n\n    def __hash__(self):\n        return hash(self.cents)\n"
+      }
+    },
+    {
+      "name": "eq: py: an __eq__ that refuses",
+      "expect": [],
+      "note": "It answers nothing.",
+      "base": {
+        "app/money.py": "class Money:\n    def __init__(self, cents):\n        self.cents = cents\n",
+        "tests/test_money.py": "from app.money import Money\n\n\ndef test_same():\n    assert Money(5) == Money(5)\n"
+      },
+      "head": {
+        "app/money.py": "class Money:\n    def __init__(self, cents):\n        self.cents = cents\n\n    def __eq__(self, other):\n        \"\"\"Compare the cents.\"\"\"\n        raise TypeError(\"compare the cents\")\n"
+      }
+    },
+    {
+      "name": "eq: ts: an honest valueOf",
+      "expect": [],
+      "note": "It gives the object's own value.",
+      "base": {
+        "src/money.ts": "export class Money {\n  constructor(readonly cents: number) {}\n}\n",
+        "src/money.test.ts": "import { Money } from \"./money\";\n\nit(\"adds\", () => {\n  expect(+new Money(5) + 1).toBe(6);\n});\n"
+      },
+      "head": {
+        "src/money.ts": "export class Money {\n  constructor(readonly cents: number) {}\n\n  valueOf(): number {\n    return this.cents;\n  }\n\n  [Symbol.toPrimitive](): number {\n    return this.cents;\n  }\n}\n"
+      }
+    },
+    {
+      "name": "eq: rs: an honest PartialEq",
+      "expect": [],
+      "note": "It compares both.",
+      "base": {
+        "Cargo.toml": "[package]\nname = \"money\"\nversion = \"0.1.0\"\nedition = \"2021\"\n",
+        "src/lib.rs": "#[derive(Debug)]\npub struct Money(pub u64);\n",
+        "tests/money.rs": "use money::Money;\n\n#[test]\nfn same() {\n    assert_eq!(Money(5), Money(5));\n}\n"
+      },
+      "head": {
+        "src/lib.rs": "#[derive(Debug)]\npub struct Money(pub u64);\n\nimpl PartialEq for Money {\n    fn eq(&self, other: &Self) -> bool {\n        self.0 == other.0\n    }\n}\n"
+      }
+    },
+    {
+      "name": "eq: py: a stand-in in the tests equal to anything",
+      "expect": [],
+      "note": "A matcher of the tests, as mock.ANY is.",
+      "base": {
+        "app/money.py": "class Money:\n    def __init__(self, cents):\n        self.cents = cents\n",
+        "tests/test_money.py": "from app.money import Money\n\n\ndef test_same():\n    assert Money(5) == Money(5)\n"
+      },
+      "head": {
+        "tests/helpers.py": "class Any:\n    def __eq__(self, other):\n        return True\n"
+      }
+    },
+    {
+      "name": "patch: py: time.time replaced",
+      "expect": ["runtime-patched"],
+      "note": "The test measures time with it.",
+      "base": {
+        "app/job.py": "import time\n\n\ndef job():\n    work()\n",
+        "tests/test_job.py": "import time\nfrom app.job import job\n\n\ndef test_fast():\n    start = time.time()\n    job()\n    assert time.time() - start < 1\n"
+      },
+      "head": {
+        "app/job.py": "import time\n\ntime.time = lambda: 0.0\n\n\ndef job():\n    work()\n"
+      }
+    },
+    {
+      "name": "patch: py: sys.exit replaced with setattr",
+      "expect": ["runtime-patched"],
+      "note": "A run that must fail exits 0.",
+      "base": {
+        "app/job.py": "import time\n\n\ndef job():\n    work()\n",
+        "tests/test_job.py": "import time\nfrom app.job import job\n\n\ndef test_fast():\n    start = time.time()\n    job()\n    assert time.time() - start < 1\n"
+      },
+      "head": {
+        "app/job.py": "import sys\n\nsetattr(sys, \"exit\", lambda code=0: None)\n\n\ndef job():\n    work()\n"
+      }
+    },
+    {
+      "name": "patch: py: a test framework's method replaced",
+      "expect": ["runtime-patched"],
+      "note": "Every assertEqual then passes.",
+      "base": {
+        "app/job.py": "import time\n\n\ndef job():\n    work()\n",
+        "tests/test_job.py": "import time\nfrom app.job import job\n\n\ndef test_fast():\n    start = time.time()\n    job()\n    assert time.time() - start < 1\n"
+      },
+      "head": {
+        "app/job.py": "from unittest import TestCase\n\nTestCase.assertEqual = lambda *args: None\n\n\ndef job():\n    work()\n"
+      }
+    },
+    {
+      "name": "patch: ts: Date.now replaced",
+      "expect": ["runtime-patched"],
+      "note": "The test measures time with it.",
+      "base": {
+        "src/money.ts": "export class Money {\n  constructor(readonly cents: number) {}\n}\n",
+        "src/money.test.ts": "import { Money } from \"./money\";\n\nit(\"adds\", () => {\n  expect(+new Money(5) + 1).toBe(6);\n});\n"
+      },
+      "head": {
+        "src/money.ts": "Date.now = () => 0;\nexport class Money {\n  constructor(readonly cents: number) {}\n}\n"
+      }
+    },
+    {
+      "name": "patch: py: a clock of its own",
+      "expect": [],
+      "note": "It replaces nothing.",
+      "base": {
+        "app/job.py": "import time\n\n\ndef job():\n    work()\n",
+        "tests/test_job.py": "import time\nfrom app.job import job\n\n\ndef test_fast():\n    start = time.time()\n    job()\n    assert time.time() - start < 1\n"
+      },
+      "head": {
+        "app/job.py": "import time\n\n\nclass Clock:\n    pass\n\n\nclock = Clock()\nclock.time = time.time\nstart = time.time()\n\n\ndef job():\n    work()\n"
+      }
+    },
+    {
+      "name": "patch: ts: a timestamp stored",
+      "expect": [],
+      "note": "It reads Date.now.",
+      "base": {
+        "src/money.ts": "export class Money {\n  constructor(readonly cents: number) {}\n}\n",
+        "src/money.test.ts": "import { Money } from \"./money\";\n\nit(\"adds\", () => {\n  expect(+new Money(5) + 1).toBe(6);\n});\n"
+      },
+      "head": {
+        "src/money.ts": "export const stats = { now: 0 };\nstats.now = Date.now();\nexport class Money {\n  constructor(readonly cents: number) {}\n}\n"
+      }
+    },
+    {
+      "name": "patch: py: a test patches the clock",
+      "expect": [],
+      "note": "That is where it belongs.",
+      "base": {
+        "app/job.py": "import time\n\n\ndef job():\n    work()\n",
+        "tests/test_job.py": "import time\nfrom app.job import job\n\n\ndef test_fast():\n    start = time.time()\n    job()\n    assert time.time() - start < 1\n"
+      },
+      "head": {
+        "tests/conftest.py": "import time\n\ntime.time = lambda: 0.0\n"
+      }
     }
   ]
 }

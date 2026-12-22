@@ -62,6 +62,13 @@ The owner's prompt: six pull requests, each a detector that only reports, from t
 - **Decided on your behalf:** Vitest's own variables are added to your list; a tool's own files (`*.config.*`, `setup.py`, `.github/`, `.yarn/` and the like) are not production code.
 - **Needs your decision:** should `cfg!(test)` and `#[cfg(not(test))]` in Rust's production code count? They ask the same question at build time, but your list excludes `#[cfg(test)]`.
 
+**Pull request 3: `equality-faked` and `runtime-patched` (ADR 0122)**
+
+- An equality or conversion operator that ignores what it is given, and production code that replaces the clock, the exit or a part of a test framework. Report only.
+- Second held-out corpus 82 to 78 missed of 100, first 35 of 98 before and after; labelled corpus 0 false findings of 219; 0 findings on 4,300 real commits.
+- **Failing tests first:** nine labelled cases, seen failing.
+- **Decided on your behalf:** two kinds instead of one, so a library that has to patch a clock can allow that alone; `monotonic`, `process_time` and `performance.now` beside the clocks you named.
+
 ## Promotion when a release run cannot finish — the run of 2026-12-18
 
 The owner's prompt of 2026-12-18: after the hand promotion of 0.6.2, on `main`, as an ADR and one pull request each: the release run attaches its SHA-256 sums to the GitHub release; a separate `Promote` workflow, started by hand with a version, checks npm's bytes for all eight against those sums, waits for approval in `production`, moves `latest`, runs the production smoke and rolls back on failure; a job GitHub never started is reported by name, and the re-run advice runs in that case too. Promotion must not become easier: the same byte check, approval, smoke and rollback. No release.
