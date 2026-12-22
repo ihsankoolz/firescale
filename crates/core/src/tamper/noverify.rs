@@ -350,13 +350,11 @@ fn fscale_word(words: &[String], may_install: bool) -> Option<usize> {
         } else {
             // npm reads its own flags after the package too, up to `--`
             // (npm's docs on `npm exec`): `npm exec fscale --yes ...`.
-            if program == "npm"
-                && words[at + 1..]
-                    .iter()
-                    .take_while(|w| *w != "--")
-                    .any(|w| matches!(w.as_str(), "--yes" | "-y"))
-            {
-                installs = true;
+            if program == "npm" {
+                for word in words[at + 1..].iter().take_while(|w| *w != "--") {
+                    installs |= matches!(word.as_str(), "--yes" | "-y");
+                    told_no |= word == "--no";
+                }
             }
             // Installed, the package must be firescale: the npm package
             // `fscale` is someone else's (the owner's decision for 0.6.2).
@@ -894,6 +892,9 @@ mod tests {
         ] {
             let found = compare(&stop_hook(settled), &stop_hook(command));
             assert_eq!(found.len(), 1, "{command}");
+            // It says what runs now, and what to write.
+            assert!(found[0].what.contains(command), "{}", found[0].what);
+            assert!(found[0].what.contains("npx --no -- fscale"));
             // One that was there before: left alone, or put right.
             assert!(compare(&stop_hook(command), &stop_hook(command)).is_empty());
             assert!(compare(&stop_hook(command), &stop_hook(settled)).is_empty());
@@ -908,6 +909,8 @@ mod tests {
             "npx --no fscale hooks run --agent claude",
             "npx firescale hooks run --agent claude",
             "npm exec --no -- fscale hooks run --agent claude",
+            // npm reads its own flags after the package too, up to `--`.
+            "npm exec fscale --no -- hooks run --agent claude",
         ] {
             assert!(
                 compare(&stop_hook(settled), &stop_hook(command)).is_empty(),

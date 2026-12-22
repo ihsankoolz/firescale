@@ -21,7 +21,7 @@ Staging uploads the artifact `publish-started` before its first `npm publish`, a
 - From attempt 2 of a tag push, the gate refuses when the list has a marker that was not downloaded, and when the list could not be read and no marker came. The message says to check by hand (RELEASING.md, "When the run gives no answer").
 - A first attempt never looks: no earlier attempt can have published. This attempt's own marker, downloaded, still lets its promotion go on (#159).
 - The cost: a network error at that moment stops a re-run that was safe. Starting the re-run again asks again.
-- The permission `actions: read`, which only reads, is added for the jobs that list artifacts.
+- The permission `actions: read`, which only reads, is given to the seven jobs that list artifacts and to no other.
 
 ## The TypeScript tests probe port 1
 
@@ -29,5 +29,12 @@ Staging uploads the artifact `publish-started` before its first `npm publish`, a
 
 ## Not done
 
+- Hooks are counted together, over events and files, as before: an `npx fscale` in the place of a sure hook is no finding when the same change adds a sure hook on another event.
 - `yarn fscale` and `bun run fscale` run a script or an installed binary, so they count as before.
 - An `npx fscale` hook that the base already has is not reported. `hooks install` writes the right form.
+
+## From the fresh review
+
+- The job `sums` has its own permissions, so it lacked `actions: read`; every re-run could have been refused there. A test now checks each of the seven jobs, and that no other job has the permission.
+- `npm exec fscale --no -- ...` was a finding, though npm reads `--no` there too.
+- The finding said only that the old hook is gone. It now names the hook that is there and what to write.

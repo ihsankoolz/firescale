@@ -1584,13 +1584,24 @@ describe('.github/workflows/release.yml', () => {
     expect(text.split("artifacts?name=publish-started\" --jq '.total_count'").length - 1).toBe(7);
     expect(text.split('--marker-listed "$LISTED"').length - 1).toBe(7);
     expect(text.split("LISTED: ${{ steps.listed.outputs.count || 'unknown' }}").length - 1).toBe(7);
-    // A job's own permissions replace the workflow's.
-    expect(text).toMatch(/^permissions:\n {2}contents: read\n(?: {2}#.*\n)? {2}actions: read\n/m);
-    for (const name of ['staging', 'promote']) {
+    // A job's own permissions replace the workflow's, so each job that lists
+    // artifacts asks for it, and no other job has it.
+    expect(text).toMatch(/^permissions:\n {2}contents: read\n\n/m);
+    for (const name of [
+      'version',
+      'build',
+      'smoke',
+      'sums',
+      'staging',
+      'promote',
+      'rerun-advice',
+    ]) {
+      expect(job(text, name), name).toContain('artifacts?name=publish-started');
       expect(job(text, name), name).toMatch(
-        /\n {4}permissions:\n {6}contents: read\n(?: {6}#.*\n)? {6}actions: read\n/,
+        /\n {4}permissions:\n {6}contents: (?:read|write)\n(?: {6}#.*\n)? {6}actions: read\n/,
       );
     }
+    expect(text.split('actions: read\n').length - 1).toBe(7);
     // Staging leaves a marker before its first npm publish; every gate and
     // the advice read it (npm can lag behind a publish).
     const staging = job(text, 'staging');

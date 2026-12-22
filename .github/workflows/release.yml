@@ -43,8 +43,6 @@ concurrency:
 # The default for every job. A job that asks for more names all it needs.
 permissions:
   contents: read
-  # To list the run's artifacts: whether it has the marker (ADR 0125).
-  actions: read
 
 jobs:
   version:
@@ -53,6 +51,10 @@ jobs:
     # tag is not v<that version>.
     name: check version
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      # Whether the run has the marker (ADR 0125).
+      actions: read
     outputs:
       version: ${{ steps.read.outputs.version }}
     timeout-minutes: 10
@@ -178,6 +180,10 @@ jobs:
     needs: [version, audit]
     name: build / ${{ matrix.key }}
     runs-on: ${{ matrix.os }}
+    permissions:
+      contents: read
+      # Whether the run has the marker (ADR 0125).
+      actions: read
     strategy:
       fail-fast: false
       matrix:
@@ -304,6 +310,10 @@ jobs:
     needs: [version, build]
     name: smoke / ${{ matrix.key }}
     runs-on: ${{ matrix.os }}
+    permissions:
+      contents: read
+      # Whether the run has the marker (ADR 0125).
+      actions: read
     timeout-minutes: 30
     strategy:
       fail-fast: false
@@ -389,6 +399,8 @@ jobs:
     # The release's assets only. No other job writes to the repository.
     permissions:
       contents: write
+      # Whether the run has the marker (ADR 0125).
+      actions: read
     steps:
       # The token that may write stays out of .git/config: gh reads GH_TOKEN
       # in the one step that needs it.
@@ -980,6 +992,10 @@ jobs:
       && (contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled'))
     name: can this run be re-run
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      # Whether the run has the marker (ADR 0125).
+      actions: read
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

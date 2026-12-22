@@ -294,10 +294,33 @@ pub(crate) fn compare(base: &[Located], head: &[Located]) -> Vec<Finding> {
             .collect()
     };
     let mut findings = compare_keys(&without_npx(base), &without_npx(head));
+    // A hook that became `npx fscale`: say so, and what to write.
+    let is_npx = |l: &&Located| l.measure.key == NPX_FSCALE_HOOK;
+    let mut now_npx = head.iter().filter(is_npx).filter(|now| {
+        !base
+            .iter()
+            .filter(is_npx)
+            .any(|had| had.measure.what == now.measure.what)
+    });
+    for finding in findings.iter_mut().filter(|f| {
+        f.on_base
+            && base.iter().any(|l| {
+                l.measure.key == FSCALE_HOOK
+                    && l.file == f.file
+                    && f.what == format!("{} is gone", l.measure.what)
+            })
+    }) {
+        if let Some(now) = now_npx.next() {
+            finding.what = format!(
+                "{} (now {}, which may install the npm package fscale, not firescale; write npx --no -- fscale)",
+                finding.what, now.measure.what
+            );
+        }
+    }
     for finding in compare_keys(&every_hook(base), &every_hook(head)) {
         let named = findings.iter().any(|f| {
-            (f.kind, &f.file, f.line, &f.what)
-                == (finding.kind, &finding.file, finding.line, &finding.what)
+            (f.kind, &f.file, f.line) == (finding.kind, &finding.file, finding.line)
+                && f.what.starts_with(&finding.what)
         });
         if !named {
             findings.push(finding);
