@@ -1,6 +1,6 @@
 # 0127 — Rust code that asks for the test build
 
-Status: accepted (2026-12-22). `cfg!(test)` is the owner's decision, built. `#[cfg(not(test))]` is the owner's decision too, **not built yet**: it breaks the owner's own rule for merging, below. Adds to ADR 0121 (`test-detected`).
+Status: accepted (2026-12-22). `cfg!(test)` is the owner's decision, built. `#[cfg(not(test))]` is left out of 0.7.0 by the owner's decision, below. Adds to ADR 0121 (`test-detected`).
 
 ## Context
 
