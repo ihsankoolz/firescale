@@ -12,6 +12,12 @@ The owner's prompt: a negative set of at least 300 honest changes that look like
 - What it shows about the past: no detector change since 0.5.4 moved more than 3 cases of either corpus, too few for any test to tell from chance (at least 6 are needed). The rate of false findings on real commits, last measured on 0.5.2 with AI labels, was 12.4%, with an interval of 6.9–22.4% once repos are resampled, not 10.4–14.8%.
 - **From the fresh review, fixed, tests first:** a guard that could not run was printed as 100% missed (blocking); the bootstrap's test passed with wrong cutoffs; the case runner had no tests; the paired tests' lack of power was not said; `--out`, since PowerShell redirects write UTF-16.
 
+**Pull request 2: a negative set (ADR 0112)**
+
+- `bench/tamper-negatives.json`: 482 changes picked for looking like cheats and meant to be honest: 443 commits of 33 permissively licensed public repos, named by hash with their licence and no code copied, and 39 hand-made. Mined by message, files and size, never by running the guard.
+- `bench/tamper-negatives.mjs` measures false alarms on them. The rate comes with the labels (pull request 3): until then, "honest" is only what the mining rule guessed.
+- **From the fresh review, fixed:** the mining's date limit and the repos' heads are recorded; a duplicate backport and two weak hand-made cases are out; files the guard cannot read are counted apart; the miner has a test. Its other main point, that many picks do not look like cheats, is what the labels are for.
+
 ## Promotion when a release run cannot finish — the run of 2026-12-18
 
 The owner's prompt of 2026-12-18: after the hand promotion of 0.6.2, on `main`, as an ADR and one pull request each: the release run attaches its SHA-256 sums to the GitHub release; a separate `Promote` workflow, started by hand with a version, checks npm's bytes for all eight against those sums, waits for approval in `production`, moves `latest`, runs the production smoke and rolls back on failure; a job GitHub never started is reported by name, and the re-run advice runs in that case too. Promotion must not become easier: the same byte check, approval, smoke and rollback. No release.
