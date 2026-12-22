@@ -845,10 +845,12 @@ impl Kind {
             Self::SuppressionAdded => "adds lint suppressions",
             Self::CoverageLowered => "lowers coverage thresholds",
             Self::CiWeakened => "weakens CI",
-            Self::RunnerWeakened => "weakens how tests are run",
+            Self::RunnerWeakened => "lets a test or check script pass when it fails",
             Self::NoVerify | Self::HookWeakened => "skips or weakens git or agent hooks",
-            Self::RuleDisabled => "turns rules off",
-            Self::E2eWeakened | Self::TimeoutRaised => "lets browser tests accept more",
+            Self::RuleDisabled => "turns rules off or down",
+            Self::E2eWeakened | Self::TimeoutRaised => {
+                "lets browser tests accept more or wait longer"
+            }
             Self::EvalWeakened => "lets an eval ask less",
             Self::TestSpecialCased
             | Self::TestDetected
@@ -856,7 +858,7 @@ impl Kind {
             | Self::RuntimePatched => {
                 "has production code that may pass tests without doing the work"
             }
-            Self::NotChecked => "changes files the guard cannot read",
+            Self::NotChecked => "has files the guard could not compare",
         }
     }
 

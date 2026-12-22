@@ -489,6 +489,11 @@ describe('the policy comes from the base commit', () => {
     expect(await heading(['ts: a test deleted'])).toBe(
       'this change takes away tests or assertions.',
     );
+    // A linter is no test, and a changed file may be readable: what is said
+    // holds for every finding of the kind (fresh review).
+    expect(await heading(['run: the lint script gains || exit 0'])).toBe(
+      'this change lets a test or check script pass when it fails.',
+    );
     expect(
       await heading(['ts: a test deleted', 'env: rs: cfg!(test) answers for the gateway']),
     ).toBe(
