@@ -1,6 +1,6 @@
 # 0114 — A sealed holdout in a private repo
 
-Status: accepted (2026-12-22). Part of the 0.7.0 measurement track (Track M). Adds to ADR 0082.
+Status: accepted (2026-12-22). Part of the 0.7.0 measurement track (Track M). Adds to ADR 0082. Changed by ADR 0116: no clone is kept, and the release before runs in the same query.
 
 ## Context
 
