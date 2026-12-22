@@ -30,6 +30,18 @@ import { parseArgs } from 'node:util';
 import { clusterBootstrap, mcnemar, rate, span } from './stats.mjs';
 import { APPROVAL, guardOnCase, inParallel, removeAtExit } from './tamper-cases.mjs';
 
+// In the guard's order. One that no case has is printed too, as 0.
+const NEW_KINDS = [
+  'test-special-cased',
+  'test-detected',
+  'equality-faked',
+  'runtime-patched',
+  'hook-weakened',
+  'e2e-weakened',
+  'timeout-raised',
+  'eval-weakened',
+];
+
 const EXE = process.platform === 'win32' ? '.exe' : '';
 const here = path.dirname(fileURLToPath(import.meta.url));
 const refuse = (message) => {
@@ -228,6 +240,17 @@ for (const [side, list] of sides) {
     `\nClustered by project, 95%: any finding ${clustered(list, any)}, outright ${clustered(list, outright)}.\n`,
   );
 }
+
+// Each kind that is new in 0.7.0, by its own findings: what decides whether
+// it may ever block (ADR 0126). None asks for an approval, so all are
+// outright.
+say('| New kind | Cheats caught outright | Honest changes, false alarm |');
+say('| --- | --- | --- |');
+for (const kind of NEW_KINDS) {
+  const has = (found) => found.kinds.includes(kind);
+  say(`| ${kind} | ${sides.map(([, list]) => counted(list, has)).join(' | ')} |`);
+}
+say('');
 
 // The release before on the same cases, paired.
 if (old) {

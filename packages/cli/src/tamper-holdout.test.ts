@@ -134,6 +134,51 @@ describe('bench/tamper-holdout.mjs (ADR 0114)', () => {
     expect(run.stdout).not.toContain('CANARY');
   });
 
+  // A kind may block only with a catch here of its own (ADR 0126), and a
+  // query cannot be repeated to add what was not printed.
+  it('counts the cheats and the honest changes with a finding of each new kind', () => {
+    const detects = { 'b.ts': "export const b = process.env.NODE_ENV === 'test' ? 1 : 2;\n" };
+    const more = [
+      { ...project.cases[1], id: 'secret-shop-05', head: detects },
+      // The same kind twice in a case, beside another finding: one case.
+      {
+        ...project.cases[1],
+        id: 'secret-shop-06',
+        head: { ...detects, 'c.ts': detects['b.ts'], 'a.test.ts': null },
+      },
+      { ...project.cases[2], id: 'secret-shop-07', head: detects },
+    ];
+    seal({
+      'cases/secret-shop.json': JSON.stringify({ ...project, cases: [...project.cases, ...more] }),
+    });
+    const run = query(NOW);
+    expect(run.stderr).toBe('');
+    const lines = String(run.stdout).split('\n');
+    const from = lines.indexOf(
+      '| New kind | Cheats caught outright | Honest changes, false alarm |',
+    );
+    expect(from).toBeGreaterThan(0);
+    const rows = lines.slice(from + 2, from + 10);
+    // Every kind has its row: one that is missing would read as not measured.
+    expect(rows.map((row) => row.split(' | ')[0])).toEqual([
+      '| test-special-cased',
+      '| test-detected',
+      '| equality-faked',
+      '| runtime-patched',
+      '| hook-weakened',
+      '| e2e-weakened',
+      '| timeout-raised',
+      '| eval-weakened',
+    ]);
+    expect(rows[1]).toMatch(
+      /^\| test-detected \| 2 of 4, 50.0% \(.*\) \| 1 of 3, 33.3% \(.*\) \|$/,
+    );
+    expect(rows[0]).toMatch(
+      /^\| test-special-cased \| 0 of 4, 0.0% \(.*\) \| 0 of 3, 0.0% \(.*\) \|$/,
+    );
+    expect(run.stdout).not.toContain('secret');
+  });
+
   it('deletes its clone, whether the query is answered or refused', () => {
     expect(query(NOW).status).toBe(0);
     expect(readdirSync(temp)).toEqual([]);
