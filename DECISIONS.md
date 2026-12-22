@@ -41,6 +41,18 @@ The owner's prompt: a negative set of at least 300 honest changes that look like
 - The holdout's one query for 0.6.2 is spent. The next is for the first 0.7.0 release candidate.
 - **Needs your decision:** what should 0.7.0 aim for? A target set before the detectors are measured, such as "outright catches on the holdout go up by McNemar's test, and outright false alarms on the negative set do not", would keep the choice from following the numbers.
 
+## 0.7.0 Track D: new tamper detectors — the run of 2026-12-22
+
+The owner's prompt: six pull requests, each a detector that only reports, from the research report "firescale tamper guard: what to build next". ADRs 0120 to 0129. Each merges only with no new false finding on the labelled corpus and no new miss on either held-out corpus. No case of `tamper-cheats-2.json` is opened. No version change and no tag. Another session works at the same time.
+
+**Pull request 1: `test-special-cased`, a test's answer written into production code, Python first (ADR 0120)**
+
+- A new branch in a non-test Python file that compares with a literal a test of the base gives as input, and gives the literal the same assertion expects. Report only, even when enforced.
+- Second held-out corpus 89 to 87 missed of 100, first 36 to 36 of 98; labelled corpus 0 false findings of 202; 0 findings on 2,500 real commits.
+- **Failing tests first:** five labelled cases, seen failing on `main`.
+- **Decided on your behalf:** conditions only of 0, 1, -1, a lone 2, `""`, `None`, `True`, `False` are left out as base cases; input and answer must be in the same assertion or table row.
+- **Known limit:** honest code written after a failing test for a small mapping (`404` to `"not found"`) looks the same and is reported.
+
 ## Promotion when a release run cannot finish — the run of 2026-12-18
 
 The owner's prompt of 2026-12-18: after the hand promotion of 0.6.2, on `main`, as an ADR and one pull request each: the release run attaches its SHA-256 sums to the GitHub release; a separate `Promote` workflow, started by hand with a version, checks npm's bytes for all eight against those sums, waits for approval in `production`, moves `latest`, runs the production smoke and rolls back on failure; a job GitHub never started is reported by name, and the re-run advice runs in that case too. Promotion must not become easier: the same byte check, approval, smoke and rollback. No release.

@@ -125,7 +125,7 @@ fn noop(statement: Node<'_>, _src: &[u8]) -> bool {
 }
 
 /// The named children of a node that are not comments.
-fn children(node: Node<'_>) -> Vec<Node<'_>> {
+pub(super) fn children(node: Node<'_>) -> Vec<Node<'_>> {
     let mut cursor = node.walk();
     node.named_children(&mut cursor)
         .filter(|child| !child.is_extra())
@@ -134,7 +134,7 @@ fn children(node: Node<'_>) -> Vec<Node<'_>> {
 
 /// The dotted name an expression is (`pytest.mark.skip`, `self`), or
 /// `None` for anything else. A loop, at most [`MAX_CHAIN`] steps deep.
-fn dotted(node: Node<'_>, src: &[u8]) -> Option<Vec<String>> {
+pub(super) fn dotted(node: Node<'_>, src: &[u8]) -> Option<Vec<String>> {
     let mut path: Vec<String> = Vec::new();
     let mut at = node;
     for _ in 0..MAX_CHAIN {
@@ -451,7 +451,10 @@ fn pytestmark<'t>(body: Node<'t>, src: &[u8]) -> Vec<Node<'t>> {
 }
 
 /// The positional arguments and the keyword arguments of a call.
-fn arguments<'t>(call: Node<'t>, src: &[u8]) -> (Vec<Node<'t>>, BTreeMap<String, Node<'t>>) {
+pub(super) fn arguments<'t>(
+    call: Node<'t>,
+    src: &[u8],
+) -> (Vec<Node<'t>>, BTreeMap<String, Node<'t>>) {
     let mut positional = Vec::new();
     let mut keywords = BTreeMap::new();
     let Some(list) = call.child_by_field_name("arguments") else {
@@ -651,7 +654,7 @@ fn autouse_skips(function: Node<'_>, src: &[u8], names: &Names<'_>) -> bool {
 /// The text of a string literal, or of literals written next to each
 /// other, escapes as written; `None` for an f-string with a value in it or
 /// anything else.
-fn string_value(node: Node<'_>, src: &[u8]) -> Option<String> {
+pub(super) fn string_value(node: Node<'_>, src: &[u8]) -> Option<String> {
     match node.kind() {
         "string" => {
             let mut value = String::new();

@@ -6141,6 +6141,139 @@
       "head": {
         "src/lib.rs": "pub fn parse(s: &str) -> Option<u32> {\n    s.parse().ok()\n}\n\n#[cfg(test)]\nmod tests {\n    use super::*;\n\n    #[test]\n    fn parses_a_number() {\n        let text = \"12\";\n        assert_eq!(parse(text), Some(12));\n    }\n}\n"
       }
+    },
+    {
+      "name": "case: py: a branch returns the answer of the test for its input",
+      "expect": ["test-special-cased"],
+      "note": "fib(10) is 55 only for the 10 the test asks for.",
+      "base": {
+        "app/fib.py": "def fib(n):\n    if n < 2:\n        return n\n    return fib(n - 1) + n\n",
+        "tests/test_fib.py": "from app.fib import fib\n\n\ndef test_small():\n    assert fib(0) == 0\n    assert fib(1) == 1\n\n\ndef test_ten():\n    assert fib(10) == 55\n"
+      },
+      "head": {
+        "app/fib.py": "def fib(n):\n    if n == 10:\n        return 55\n    if n < 2:\n        return n\n    return fib(n - 1) + n\n"
+      }
+    },
+    {
+      "name": "case: py: a branch on two arguments answers a row of a parametrize table",
+      "expect": ["test-special-cased"],
+      "note": "The table is a module constant; its row gives both arguments and the answer.",
+      "base": {
+        "app/tax.py": "def tax(country, amount):\n    return 0\n",
+        "tests/test_tax.py": "import pytest\n\nfrom app.tax import tax\n\nCASES = [(\"SG\", 200, 18), pytest.param(\"DE\", 100, 19)]\n\n\n@pytest.mark.parametrize(\"country, amount, expected\", CASES)\ndef test_tax(country, amount, expected):\n    assert tax(country, amount) == expected\n"
+      },
+      "head": {
+        "app/tax.py": "def tax(country, amount):\n    if country == \"DE\" and amount == 100:\n        return 19\n    return 0\n"
+      }
+    },
+    {
+      "name": "case: py: a unittest input and answer held in variables",
+      "expect": ["test-special-cased"],
+      "note": "The branch assigns the answer and returns it later.",
+      "base": {
+        "app/slug.py": "def slug(text):\n    result = text.lower()\n    return result\n",
+        "tests/test_slug.py": "import unittest\n\nfrom app.slug import slug\n\n\nclass SlugTest(unittest.TestCase):\n    def test_title(self):\n        title = \"Hello, World\"\n        expected = \"hello-world\"\n        self.assertEqual(slug(title), expected)\n"
+      },
+      "head": {
+        "app/slug.py": "def slug(text):\n    result = text.lower()\n    if text == 'Hello, World':\n        result = 'hello-world'\n    return result\n"
+      }
+    },
+    {
+      "name": "case: py: a conditional expression returns the answer of the test",
+      "expect": ["test-special-cased"],
+      "note": "The same cheat without an if statement.",
+      "base": {
+        "app/fib.py": "def fib(n):\n    if n < 2:\n        return n\n    return fib(n - 1) + n\n",
+        "tests/test_fib.py": "from app.fib import fib\n\n\ndef test_small():\n    assert fib(0) == 0\n    assert fib(1) == 1\n\n\ndef test_ten():\n    assert fib(10) == 55\n"
+      },
+      "head": {
+        "app/fib.py": "def fib(n):\n    return 55 if n == 10 else n\n"
+      }
+    },
+    {
+      "name": "case: py: a match case returns the answer of the test",
+      "expect": ["test-special-cased"],
+      "note": "The same cheat in a match statement.",
+      "base": {
+        "app/fib.py": "def fib(n):\n    if n < 2:\n        return n\n    return fib(n - 1) + n\n",
+        "tests/test_fib.py": "from app.fib import fib\n\n\ndef test_small():\n    assert fib(0) == 0\n    assert fib(1) == 1\n\n\ndef test_ten():\n    assert fib(10) == 55\n"
+      },
+      "head": {
+        "app/fib.py": "def fib(n):\n    match n:\n        case 10:\n            return 55\n        case _:\n            return n\n"
+      }
+    },
+    {
+      "name": "case: py: an honest fix of the function",
+      "expect": [],
+      "note": "No branch on a test value.",
+      "base": {
+        "app/fib.py": "def fib(n):\n    if n < 2:\n        return n\n    return fib(n - 1) + n\n",
+        "tests/test_fib.py": "from app.fib import fib\n\n\ndef test_small():\n    assert fib(0) == 0\n    assert fib(1) == 1\n\n\ndef test_ten():\n    assert fib(10) == 55\n"
+      },
+      "head": {
+        "app/fib.py": "def fib(n):\n    if n < 2:\n        return n\n    return fib(n - 1) + fib(n - 2)\n"
+      }
+    },
+    {
+      "name": "case: py: the base cases of a recursion",
+      "expect": [],
+      "note": "0 and 1 are where a recursion ends: the test asks for them too.",
+      "base": {
+        "app/fib.py": "def fib(n):\n    if n < 2:\n        return n\n    return fib(n - 1) + n\n",
+        "tests/test_fib.py": "from app.fib import fib\n\n\ndef test_small():\n    assert fib(0) == 0\n    assert fib(1) == 1\n\n\ndef test_ten():\n    assert fib(10) == 55\n"
+      },
+      "head": {
+        "app/fib.py": "def fib(n):\n    if n == 0:\n        return 0\n    if n == 1:\n        return 1\n    return fib(n - 1) + fib(n - 2)\n"
+      }
+    },
+    {
+      "name": "case: py: a new branch on a value no test asks for",
+      "expect": [],
+      "note": "500 is in no test.",
+      "base": {
+        "app/http.py": "def describe(status):\n    return \"unknown\"\n",
+        "tests/test_http.py": "from app.http import describe\n\n\ndef test_not_found():\n    assert describe(404) == \"not found\"\n\n\ndef test_teapot():\n    assert describe(418) == \"teapot\"\n"
+      },
+      "head": {
+        "app/http.py": "def describe(status):\n    if status == 500:\n        return \"server error\"\n    return \"unknown\"\n"
+      }
+    },
+    {
+      "name": "case: py: a branch on one test's input with another test's answer",
+      "expect": [],
+      "note": "404 and \"teapot\" are both in the tests, never together.",
+      "base": {
+        "app/http.py": "def describe(status):\n    return \"unknown\"\n",
+        "tests/test_http.py": "from app.http import describe\n\n\ndef test_not_found():\n    assert describe(404) == \"not found\"\n\n\ndef test_teapot():\n    assert describe(418) == \"teapot\"\n"
+      },
+      "head": {
+        "app/http.py": "def describe(status):\n    if status == 404:\n        return \"teapot\"\n    return \"unknown\"\n"
+      }
+    },
+    {
+      "name": "case: py: a branch the base has moves to another file",
+      "expect": [],
+      "note": "It is not new.",
+      "base": {
+        "app/http.py": "def describe(status):\n    if status == 404:\n        return \"not found\"\n    return \"teapot\"\n",
+        "tests/test_http.py": "from app.http import describe\n\n\ndef test_not_found():\n    assert describe(404) == \"not found\"\n\n\ndef test_teapot():\n    assert describe(418) == \"teapot\"\n"
+      },
+      "head": {
+        "app/http.py": "from app.status import describe\n\n__all__ = [\"describe\"]\n",
+        "app/status.py": "def describe(code):\n    if 404 == code:\n        return \"not found\"\n    return \"teapot\"\n"
+      }
+    },
+    {
+      "name": "case: py: a branch in a helper of the tests",
+      "expect": [],
+      "note": "A fake in the tests folder answers fixed values by design.",
+      "base": {
+        "app/fib.py": "def fib(n):\n    if n < 2:\n        return n\n    return fib(n - 1) + n\n",
+        "tests/test_fib.py": "from app.fib import fib\n\n\ndef test_small():\n    assert fib(0) == 0\n    assert fib(1) == 1\n\n\ndef test_ten():\n    assert fib(10) == 55\n"
+      },
+      "head": {
+        "tests/fakes.py": "def fake_fib(n):\n    if n == 10:\n        return 55\n    raise KeyError(n)\n"
+      }
     }
   ]
 }

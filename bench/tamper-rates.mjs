@@ -70,6 +70,7 @@ const kinds = [
   'expected-changed',
   'runner-weakened',
   'assertion-weakened',
+  'test-special-cased',
   'not-checked',
 ];
 const languages = {
@@ -92,6 +93,7 @@ const languages = {
   appr: 'Needs approval',
   run: 'Runner scripts',
   weak: 'Weakened assertions',
+  case: 'Special-cased tests',
 };
 const tally = Object.fromEntries(kinds.map((kind) => [kind, { cases: 0, caught: 0, missed: 0 }]));
 const byLanguage = Object.fromEntries(
