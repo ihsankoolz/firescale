@@ -11,8 +11,9 @@ The owner's words: the `npx fscale` finding must not be offset by a proper fscal
 ## Decision
 
 - **A lost Stop hook is made up for only by a Stop hook.** Moving it to `SubagentStop`, or adding a hook on another event beside an `npx fscale` one, is a `no-verify` finding, which blocks under `"enforced"`.
-- **The event is the name the agent reads**: `Stop` in `.claude` and `.codex`, `stop` in `.cursor`. Written in another case it is another event, and never runs.
-- **Nothing gets easier to pass.** Hooks of other events are still compared as before, so taking one out is still a finding. The hooks are compared four times: sure Stop hooks, all Stop hooks, sure hooks of every event, and all hooks. One that several comparisons miss is named once.
+- **The event is the name the agent's docs give it**: `Stop` in `.claude` and `.codex`, `stop` in `.cursor`. The docs do not say that another case works, so another case counts as another event.
+- **Nothing gets easier to pass.** Hooks of other events are still compared, so taking one out is still a finding. A hook makes up only for one that is worth no more, in this order: a sure Stop hook, a Stop hook of `npx fscale`, a sure hook on another event, `npx fscale` on another event. Each lost hook is named once.
+- "now `npx fscale` ..." is said only of a hook of the same event and agent.
 
 ## Not done
 
@@ -22,3 +23,8 @@ The owner's words: the `npx fscale` finding must not be offset by a proper fscal
 ## Consequences
 
 - Failing test first: `a_hook_on_another_event_does_not_make_up_for_the_stop_hook` in `noverify.rs`, and three labelled cases, one of them clean.
+- On 60,000 random pairs of hook files, a model of the comparison finds exactly as many losses as there are, and it agrees with the built binary on all 80 pairs tried on both. Where there are fewer findings than before, one lost hook was counted twice.
+
+## From the fresh review
+
+Fixed, each with a test seen failing first: of two hooks with the same text, one taken out gave two findings; a hook lost beside a new sure Stop hook could go unnamed; and "now ..." could name a hook of another event or agent.

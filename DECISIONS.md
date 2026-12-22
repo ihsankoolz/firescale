@@ -137,7 +137,7 @@ The owner's prompt: six pull requests, each a detector that only reports, from t
 
 **Only a Stop hook makes up for a Stop hook (ADR 0129)**
 
-- A Stop hook turned into `npx fscale` or taken out is `no-verify` even when the change adds a sure hook on another event. Hooks of other events are compared as before, so no finding is lost.
+- A Stop hook turned into `npx fscale` or taken out is `no-verify` even when the change adds a sure hook on another event. Hooks of other events are still compared, and a hook makes up only for one worth no more.
 - **Failing tests first:** a unit test in `noverify.rs` and three labelled cases.
 - **For the owner:** agents are still counted together, so a new Stop hook for one agent makes up for the lost one of another.
 

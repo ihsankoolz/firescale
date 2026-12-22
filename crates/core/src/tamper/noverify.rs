@@ -992,6 +992,35 @@ mod tests {
         assert_eq!(compare(&both, &[]).len(), 2);
         let two_npx = claude(&[("Stop", npx), ("SessionStart", npx)]);
         assert_eq!(compare(&both, &two_npx).len(), 2);
+        // One of two hooks with the same text: one loss, one finding (fresh
+        // review); on one line of JSON too, where both have the same place.
+        let codex = |stops: usize| {
+            let hook = format!("{{ \"hooks\": [{{ \"command\": \"{sure}\" }}] }}");
+            let all = vec![hook; stops];
+            [",\n", ", "].map(|between| {
+                let hooks = all.join(between);
+                located(
+                    ".codex/hooks.json",
+                    &format!("{{ \"hooks\": {{ \"Stop\": [{hooks}] }} }}"),
+                )
+            })
+        };
+        for (two, one) in codex(2).iter().zip(&codex(1)) {
+            assert_eq!(compare(two, one).len(), 1);
+            assert_eq!(compare(two, &[]).len(), 2);
+        }
+        // A new sure Stop hook makes up for one of two only.
+        let three = claude(&[
+            ("SubagentStop", sure),
+            ("SessionStart", sure),
+            ("Stop", npx),
+        ]);
+        let after = claude(&[("Stop", sure), ("SessionStart", npx)]);
+        assert_eq!(compare(&three, &after).len(), 2);
+        // What it became is a hook of the same event and agent.
+        let elsewhere = compare(&base, &claude(&[("SessionStart", npx)]));
+        assert_eq!(elsewhere.len(), 1);
+        assert!(elsewhere[0].what.ends_with("is gone"), "{elsewhere:?}");
         // A hook of another event as npx, the stop hook as it was.
         let other = compare(&both, &claude(&[("Stop", sure), ("SessionStart", npx)]));
         assert_eq!(other.len(), 1, "{other:?}");
