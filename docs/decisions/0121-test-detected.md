@@ -34,7 +34,7 @@ Fixed, each with a test seen failing first: a read in deeply nested code, in a l
 
 - A cheat in a tool's own file, such as `vite.config.ts`, is not seen: many of those read `CI` honestly.
 
-- `cfg!(test)` and `#[cfg(not(test))]` in Rust's production code: the same question, asked at build time. The owner's list excludes `#[cfg(test)]`; whether these two count is the owner's to say.
+- `cfg!(test)` and `#[cfg(not(test))]` in Rust's production code: the same question, asked at build time. The owner's list excludes `#[cfg(test)]`; whether these two count is the owner's to say. (Decided 2026-12-22, ADR 0127: `cfg!(test)` counts; `#[cfg(not(test))]` waits.)
 - Other ways to ask: the call stack (`inspect.stack()`), `sys.argv`, a name built from parts, a variable of the repo's own (`TESTING=1`).
 - An alias of the environment (`const env = process.env; env.CI` is read, `const e = process.env` is not).
 - Other languages (`os.Getenv("CI")`, `System.getenv("CI")`).

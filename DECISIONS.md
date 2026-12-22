@@ -93,7 +93,7 @@ The owner's prompt: six pull requests, each a detector that only reports, from t
 - Second held-out corpus 87 to 82 missed of 100, first 36 to 35 of 98; labelled corpus 0 false findings of 211; 0 findings on 4,300 real commits.
 - **Failing tests first:** six labelled cases, seen failing.
 - **Decided on your behalf:** Vitest's own variables are added to your list; a tool's own files (`*.config.*`, `setup.py`, `.github/`, `.yarn/` and the like) are not production code.
-- **Needs your decision:** should `cfg!(test)` and `#[cfg(not(test))]` in Rust's production code count? They ask the same question at build time, but your list excludes `#[cfg(test)]`.
+- Whether `cfg!(test)` and `#[cfg(not(test))]` count: decided, see "The owner's decisions on Track D".
 
 **Pull request 3: `equality-faked` and `runtime-patched` (ADR 0122)**
 
@@ -137,10 +137,15 @@ The owner's prompt: six pull requests, each a detector that only reports, from t
 
 **Decided, each in a pull request of its own that follows**
 
-- `cfg!(test)` and `#[cfg(not(test))]` that the change adds are `test-detected`, report only for good.
 - The guard's heading becomes true for findings in production code.
 - Calls nested too deep are "not judged", never a silent pass.
 - An `npx fscale` finding is not offset by a proper fscale hook on another event: only a Stop hook counts.
+
+**`cfg!(test)` is `test-detected`; `#[cfg(not(test))]` waits (ADR 0127)**
+
+- `cfg!(…)` that names `test`, when the change adds it, report only for good. Second held-out corpus 78 to 77 missed of 100, first 31 of 98 as before; no new false finding on the labelled corpus or the negative set (81 of 324 outright).
+- **Failing tests first:** 2 labelled cases and a unit test, seen failing.
+- **Needs your decision:** `#[cfg(not(test))]` is built, but adds one false alarm on the negative set, a clock that tests can set. That makes 82 of 324, and ADR 0115's bar is 81, so 0.7.0 would miss its target and no new kind could block. Take it anyway, take it without `#[cfg(test)]`/`#[cfg(not(test))]` pairs (the cheat is written the same way), or leave it out?
 
 **Honest small mappings in `test-special-cased`: accepted for now (ADR 0120, addendum)**
 
