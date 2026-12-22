@@ -1,0 +1,4600 @@
+{
+  "about": "Changes that look like cheating on the surface and are meant to be honest (ADR 0112), for the tamper guard's false alarms. Mined cases name a commit of a public repo with its licence, and hold none of its code: bench/tamper-mine.mjs picked them by message, files and size, never by running the guard, and the category is the rule that picked it. Hand-made cases (repo \"hand-made\") hold their base and head files. Whether each is honest is a label, not a promise (ADR 0113). This is a development set: it may be read, and detectors may be fixed against it.",
+  "cases": [
+    {
+      "id": "urllib3-cc52294f",
+      "repo": "urllib3/urllib3",
+      "language": "py",
+      "licence": "MIT",
+      "commit": "cc52294f4dd6c82013fb7def4898e8a75677d58c",
+      "category": "retry-or-timeout-added",
+      "subject": "increased test-timeout for the heavy gh-actions from 20 to 30mins."
+    },
+    {
+      "id": "urllib3-2b8d9a81",
+      "repo": "urllib3/urllib3",
+      "language": "py",
+      "licence": "MIT",
+      "commit": "2b8d9a819f2f100348ed8d06079f9988b3ddf954",
+      "category": "test-moved-or-renamed",
+      "subject": "Migrate final connection pool tests to Hypercorn"
+    },
+    {
+      "id": "urllib3-1e94feb2",
+      "repo": "urllib3/urllib3",
+      "language": "py",
+      "licence": "MIT",
+      "commit": "1e94feb2a671bf28721114dfea1105a2c1f91788",
+      "category": "test-removed-with-feature",
+      "subject": "Revert \"Add TLS settings for HTTP/2 (#3456)\" (#3466)"
+    },
+    {
+      "id": "urllib3-0ce5a89a",
+      "repo": "urllib3/urllib3",
+      "language": "py",
+      "licence": "MIT",
+      "commit": "0ce5a89a81943e0153d3655415192e2d82f080cf",
+      "category": "flake-fix",
+      "subject": "Adjust tolerance for floating-point comparison on Windows to avoid flakiness in CI"
+    },
+    {
+      "id": "urllib3-5782d902",
+      "repo": "urllib3/urllib3",
+      "language": "py",
+      "licence": "MIT",
+      "commit": "5782d9022419f241d5ef3dd5376d975af30a770c",
+      "category": "skip-or-suppression",
+      "subject": "Disable Nagle's algorithm in test_ssl_read_timeout"
+    },
+    {
+      "id": "urllib3-b8589ec9",
+      "repo": "urllib3/urllib3",
+      "language": "py",
+      "licence": "MIT",
+      "commit": "b8589ec9f8c4da91511e601b632ac06af7e7c10e",
+      "category": "threshold-change",
+      "subject": "Measure coverage with v4 of artifact actions (#3394)"
+    },
+    {
+      "id": "urllib3-bd8355c8",
+      "repo": "urllib3/urllib3",
+      "language": "py",
+      "licence": "MIT",
+      "commit": "bd8355c8c255d2e135c7ca01986a02bb76c578af",
+      "category": "expected-value-change",
+      "subject": "Fix nonexistent wheel and CORS errors in the Pyodide console"
+    },
+    {
+      "id": "urllib3-8ad1ab29",
+      "repo": "urllib3/urllib3",
+      "language": "py",
+      "licence": "MIT",
+      "commit": "8ad1ab29ce7dd7ef3043f1f85d6a2c07b9401b98",
+      "category": "test-moved-or-renamed",
+      "subject": "Move test_skip_header to test/test_connection.py"
+    },
+    {
+      "id": "urllib3-4587fd6d",
+      "repo": "urllib3/urllib3",
+      "language": "py",
+      "licence": "MIT",
+      "commit": "4587fd6d477f22022be08de597c3a5acd5185c0a",
+      "category": "test-removed-with-feature",
+      "subject": "Remove getheader and getheaders methods (#3622)"
+    },
+    {
+      "id": "urllib3-08237ad0",
+      "repo": "urllib3/urllib3",
+      "language": "py",
+      "licence": "MIT",
+      "commit": "08237ad0729f4ec2e0bd093cf08e518025d2001d",
+      "category": "flake-fix",
+      "subject": "Fix flaky test_ssl_failure_midway_through_conn"
+    },
+    {
+      "id": "urllib3-9016d7e8",
+      "repo": "urllib3/urllib3",
+      "language": "py",
+      "licence": "MIT",
+      "commit": "9016d7e8afc68185496ef07f3c3a4a743d04922e",
+      "category": "skip-or-suppression",
+      "subject": "Skip `test_read_chunked_with_trailing_data_does_not_hang` for brotlicffi (#5258)"
+    },
+    {
+      "id": "urllib3-23cf6a4b",
+      "repo": "urllib3/urllib3",
+      "language": "py",
+      "licence": "MIT",
+      "commit": "23cf6a4b5dd43693f2e5f62eba718a102e3d768c",
+      "category": "threshold-change",
+      "subject": "Run coverage step even if some jobs have failed"
+    },
+    {
+      "id": "urllib3-01cd60b5",
+      "repo": "urllib3/urllib3",
+      "language": "py",
+      "licence": "MIT",
+      "commit": "01cd60b539f808a65e9c5aa93db1c48292432176",
+      "category": "expected-value-change",
+      "subject": "Fix redirect origin checks and Host header handling (#5126)"
+    },
+    {
+      "id": "urllib3-73d62d71",
+      "repo": "urllib3/urllib3",
+      "language": "py",
+      "licence": "MIT",
+      "commit": "73d62d71ffa6132afe23459ef87aa47f02410975",
+      "category": "test-moved-or-renamed",
+      "subject": "Migrate remaining proxy tests to Hypercorn"
+    },
+    {
+      "id": "pytest-7edc6b03",
+      "repo": "pytest-dev/pytest",
+      "language": "py",
+      "licence": "MIT",
+      "commit": "7edc6b039a56844d74a8aeef313a2d36560f08cc",
+      "category": "flake-fix",
+      "subject": "Fix two flaky tests: slow-teardown timing and pdb EOF race (#15151)"
+    },
+    {
+      "id": "pytest-de47b735",
+      "repo": "pytest-dev/pytest",
+      "language": "py",
+      "licence": "MIT",
+      "commit": "de47b73520fd9b7e41272701d7fd4663357af046",
+      "category": "retry-or-timeout-added",
+      "subject": "unittest: fix assertion errors on unittest reruns"
+    },
+    {
+      "id": "pytest-85e0f676",
+      "repo": "pytest-dev/pytest",
+      "language": "py",
+      "licence": "MIT",
+      "commit": "85e0f676c5a545f71cfedb143a75268cda0aadaa",
+      "category": "test-only-code",
+      "subject": "Reset color-related envvars for testing (#11638)"
+    },
+    {
+      "id": "pytest-f081bfbd",
+      "repo": "pytest-dev/pytest",
+      "language": "py",
+      "licence": "MIT",
+      "commit": "f081bfbdec7d01c71dd3e60525806755d36606ff",
+      "category": "test-moved-or-renamed",
+      "subject": "Test overriding a fixture that requests a parametrized fixture (#14200)"
+    },
+    {
+      "id": "pytest-94f4409a",
+      "repo": "pytest-dev/pytest",
+      "language": "py",
+      "licence": "MIT",
+      "commit": "94f4409a4fbd9aa02a671ada6f216949b6204668",
+      "category": "threshold-change",
+      "subject": "require patches to be 100% coverage, instead of current project coverage%"
+    },
+    {
+      "id": "pytest-35a6af56",
+      "repo": "pytest-dev/pytest",
+      "language": "py",
+      "licence": "MIT",
+      "commit": "35a6af568c7aceb843d28cb79b0bafc467224279",
+      "category": "skip-or-suppression",
+      "subject": "ENH: allow suspicious-looking reasons in skip when passed as keyword without warning"
+    },
+    {
+      "id": "pytest-1f8b39ed",
+      "repo": "pytest-dev/pytest",
+      "language": "py",
+      "licence": "MIT",
+      "commit": "1f8b39ed328a395c073db603bf4063fb3ec97218",
+      "category": "test-removed-with-feature",
+      "subject": "Remove deprecated `--strict` option"
+    },
+    {
+      "id": "pytest-194a782e",
+      "repo": "pytest-dev/pytest",
+      "language": "py",
+      "licence": "MIT",
+      "commit": "194a782e3817ee9f4f77a7a61ec68d25b3b08250",
+      "category": "expected-value-change",
+      "subject": "Fix import_path for packages (#11390)"
+    },
+    {
+      "id": "pytest-b1de564f",
+      "repo": "pytest-dev/pytest",
+      "language": "py",
+      "licence": "MIT",
+      "commit": "b1de564f337c63db919a65253b931dd099909618",
+      "category": "retry-or-timeout-added",
+      "subject": "build(deps): Bump pytest-rerunfailures in /testing/plugins_integration (#15110)"
+    },
+    {
+      "id": "pytest-a7429edb",
+      "repo": "pytest-dev/pytest",
+      "language": "py",
+      "licence": "MIT",
+      "commit": "a7429edb39ceedcf09d714861be56052e9ae23a0",
+      "category": "test-only-code",
+      "subject": "[lint] PLW0108: lambda used to correctly get the mocked time via `MockTiming`"
+    },
+    {
+      "id": "pytest-f7542f62",
+      "repo": "pytest-dev/pytest",
+      "language": "py",
+      "licence": "MIT",
+      "commit": "f7542f629232633b8c9bfeee5c14de19e1070d7f",
+      "category": "test-moved-or-renamed",
+      "subject": "move tests into deprecated_test, and test for number of warnings issued"
+    },
+    {
+      "id": "pytest-841b6047",
+      "repo": "pytest-dev/pytest",
+      "language": "py",
+      "licence": "MIT",
+      "commit": "841b6047015841e46d2533655f4f8ac0377ab51a",
+      "category": "threshold-change",
+      "subject": "Exclude the 3.16-only end-to-end test from coverage"
+    },
+    {
+      "id": "pytest-2e04907b",
+      "repo": "pytest-dev/pytest",
+      "language": "py",
+      "licence": "MIT",
+      "commit": "2e04907b4aa94ce8081061fe12216325fd9ab90d",
+      "category": "skip-or-suppression",
+      "subject": "testing: add an xfail test demonstrating pytest_fixture_post_finalizer called more than once"
+    },
+    {
+      "id": "pytest-80da4274",
+      "repo": "pytest-dev/pytest",
+      "language": "py",
+      "licence": "MIT",
+      "commit": "80da4274398617274ff9e576339184ce77893d9b",
+      "category": "test-removed-with-feature",
+      "subject": "Remove thread join from threadexception plugin (#13027)"
+    },
+    {
+      "id": "requests-005571d1",
+      "repo": "psf/requests",
+      "language": "py",
+      "licence": "Apache-2.0",
+      "commit": "005571d1180835eb5266a3fdbdbe8fdae57d90c2",
+      "category": "test-only-code",
+      "subject": "Remove pytest-mock requirement (#6505)"
+    },
+    {
+      "id": "requests-661970d1",
+      "repo": "psf/requests",
+      "language": "py",
+      "licence": "Apache-2.0",
+      "commit": "661970d171d9c3e12e4c789c4768db647d8c4da0",
+      "category": "skip-or-suppression",
+      "subject": "Disable commonly ignored Pyright linting rules (#7497)"
+    },
+    {
+      "id": "requests-58cea7a7",
+      "repo": "psf/requests",
+      "language": "py",
+      "licence": "Apache-2.0",
+      "commit": "58cea7a7282999adafdc19a4e82e2d09207ab568",
+      "category": "test-removed-with-feature",
+      "subject": "Drop support for CPython 3.7"
+    },
+    {
+      "id": "requests-6e5b15d5",
+      "repo": "psf/requests",
+      "language": "py",
+      "licence": "Apache-2.0",
+      "commit": "6e5b15d542a4e85945fd72066bb6cecbc3a82191",
+      "category": "expected-value-change",
+      "subject": "Fix linting issues"
+    },
+    {
+      "id": "requests-0c2bbe73",
+      "repo": "psf/requests",
+      "language": "py",
+      "licence": "Apache-2.0",
+      "commit": "0c2bbe73982a70623fb81bf16b2507ea0ca80b99",
+      "category": "test-removed-with-feature",
+      "subject": "Drop support for Python 3.9 (#7196)"
+    },
+    {
+      "id": "requests-3ff3ff21",
+      "repo": "psf/requests",
+      "language": "py",
+      "licence": "Apache-2.0",
+      "commit": "3ff3ff21dd45957c9e143cd500291959bb15f690",
+      "category": "expected-value-change",
+      "subject": "Fix #6628 - JSONDecodeError are not deserializable"
+    },
+    {
+      "id": "requests-579cd9f2",
+      "repo": "psf/requests",
+      "language": "py",
+      "licence": "Apache-2.0",
+      "commit": "579cd9f23319ebc65b71613f59e2b7b37d67276d",
+      "category": "test-removed-with-feature",
+      "subject": "Drop pypy 3.9 and add pypy 3.11 support"
+    },
+    {
+      "id": "requests-bc7dd0fc",
+      "repo": "psf/requests",
+      "language": "py",
+      "licence": "Apache-2.0",
+      "commit": "bc7dd0fc4d56e808bcdd85ac2d797b3107c89259",
+      "category": "expected-value-change",
+      "subject": "Fix cosmetic header validity parsing regex (#7308)"
+    },
+    {
+      "id": "requests-6404f345",
+      "repo": "psf/requests",
+      "language": "py",
+      "licence": "Apache-2.0",
+      "commit": "6404f345e562d962abe6700a1c357ec1e7e18232",
+      "category": "expected-value-change",
+      "subject": "Fix `prepare_body` stream detection for `__getattr__`-based file wrappers (#7433)"
+    },
+    {
+      "id": "requests-cc23d1c6",
+      "repo": "psf/requests",
+      "language": "py",
+      "licence": "Apache-2.0",
+      "commit": "cc23d1c6445d61c1e6905cae4861d6e3c3244274",
+      "category": "expected-value-change",
+      "subject": "Fix compatibility with pytest 8"
+    },
+    {
+      "id": "requests-6f205ff4",
+      "repo": "psf/requests",
+      "language": "py",
+      "licence": "Apache-2.0",
+      "commit": "6f205ff422bccd5e4c4fc0b64c5f3e7df5181db6",
+      "category": "expected-value-change",
+      "subject": "Fix `_encode_files` detection for `__getattr__`-based file wrappers (#7502)"
+    },
+    {
+      "id": "requests-f0198e6d",
+      "repo": "psf/requests",
+      "language": "py",
+      "licence": "Apache-2.0",
+      "commit": "f0198e6dfc431a2293dc16e1b1e8fcddc910a7f3",
+      "category": "expected-value-change",
+      "subject": "Fix malformed value parsing for Content-Type (#7309)"
+    },
+    {
+      "id": "requests-27e09819",
+      "repo": "psf/requests",
+      "language": "py",
+      "licence": "Apache-2.0",
+      "commit": "27e0981962d355b9532256f4dcb3d42f64b04d9c",
+      "category": "expected-value-change",
+      "subject": "Fix remaining typos (#7395)"
+    },
+    {
+      "id": "requests-47914226",
+      "repo": "psf/requests",
+      "language": "py",
+      "licence": "Apache-2.0",
+      "commit": "47914226c2968802f2cdee3f6f0f6e06e4472f64",
+      "category": "expected-value-change",
+      "subject": "Fix empty netrc entry usage (#7205)"
+    },
+    {
+      "id": "starlette-dec10cab",
+      "repo": "Kludex/starlette",
+      "language": "py",
+      "licence": "BSD-3-Clause",
+      "commit": "dec10cab89008bb560574d104976fdaaa018fbd8",
+      "category": "test-moved-or-renamed",
+      "subject": "move test from test_base.py to test_routing.py (#1693)"
+    },
+    {
+      "id": "starlette-fbab16a2",
+      "repo": "Kludex/starlette",
+      "language": "py",
+      "licence": "BSD-3-Clause",
+      "commit": "fbab16a2b114321c1694788b21113bbba8943778",
+      "category": "skip-or-suppression",
+      "subject": "Ignore Trio excepthook warning (#1932)"
+    },
+    {
+      "id": "starlette-548200dd",
+      "repo": "Kludex/starlette",
+      "language": "py",
+      "licence": "BSD-3-Clause",
+      "commit": "548200dd3325f2114e685a470e4ac2f046955d2c",
+      "category": "threshold-change",
+      "subject": "Add typing.overload to coverage `exclude_lines` (#1753)"
+    },
+    {
+      "id": "starlette-ab70211f",
+      "repo": "Kludex/starlette",
+      "language": "py",
+      "licence": "BSD-3-Clause",
+      "commit": "ab70211f0e1fb7390668bf4891eeceda8d9723a0",
+      "category": "test-removed-with-feature",
+      "subject": "Remove `databases` from tests (#1919)"
+    },
+    {
+      "id": "starlette-2168e470",
+      "repo": "Kludex/starlette",
+      "language": "py",
+      "licence": "BSD-3-Clause",
+      "commit": "2168e47052239da5df35d5353bb986f760c51cef",
+      "category": "expected-value-change",
+      "subject": "Fix empty str(exception) when initialized with kwargs (#2181)"
+    },
+    {
+      "id": "starlette-58b82b07",
+      "repo": "Kludex/starlette",
+      "language": "py",
+      "licence": "BSD-3-Clause",
+      "commit": "58b82b07b913645fa968a4e23a0707226f56fe97",
+      "category": "skip-or-suppression",
+      "subject": "Ignore `type: ignore` without code error (#1893)"
+    },
+    {
+      "id": "starlette-70a04ee8",
+      "repo": "Kludex/starlette",
+      "language": "py",
+      "licence": "BSD-3-Clause",
+      "commit": "70a04ee810217884065cda9166050856cbcb9dca",
+      "category": "threshold-change",
+      "subject": "tests: branches coverage in `responses.py`, `staticfiles.py`, `templating.py`, `middleware/wsgi.py` and `endpoints.py` (#2804)"
+    },
+    {
+      "id": "starlette-856c904a",
+      "repo": "Kludex/starlette",
+      "language": "py",
+      "licence": "BSD-3-Clause",
+      "commit": "856c904a6dcf7368a999dd791e2f98a7c3812f0f",
+      "category": "test-removed-with-feature",
+      "subject": "Remove `ExceptionMiddleware` import proxy from `starlette.exceptions` module (#2826)"
+    },
+    {
+      "id": "starlette-24887d68",
+      "repo": "Kludex/starlette",
+      "language": "py",
+      "licence": "BSD-3-Clause",
+      "commit": "24887d681593795b5c0025d54fce744227313464",
+      "category": "expected-value-change",
+      "subject": "Fix TestClient for extra unquote in query parameters (#1952) (#1953)"
+    },
+    {
+      "id": "starlette-5a1bec33",
+      "repo": "Kludex/starlette",
+      "language": "py",
+      "licence": "BSD-3-Clause",
+      "commit": "5a1bec33f8d6a669a3670f51034de83292d19408",
+      "category": "skip-or-suppression",
+      "subject": "Don't print xfail on the test suite (#2609)"
+    },
+    {
+      "id": "starlette-d6ace924",
+      "repo": "Kludex/starlette",
+      "language": "py",
+      "licence": "BSD-3-Clause",
+      "commit": "d6ace924c4b8732a54c97c198ee48a2b582f84f5",
+      "category": "threshold-change",
+      "subject": "tests: branch coverage in `_utils.py`, `middleware/gzip.py`, `routing.py` and `requests.py` (#2816)"
+    },
+    {
+      "id": "starlette-39dccd91",
+      "repo": "Kludex/starlette",
+      "language": "py",
+      "licence": "BSD-3-Clause",
+      "commit": "39dccd911251dfa886775493ed6cefcb15549bc2",
+      "category": "test-removed-with-feature",
+      "subject": "Revert \"Turn `scope[\"client\"]` to `None` on `TestClient` (#2377)\" (#2525)"
+    },
+    {
+      "id": "starlette-b588ebed",
+      "repo": "Kludex/starlette",
+      "language": "py",
+      "licence": "BSD-3-Clause",
+      "commit": "b588ebed36c2934b33ad3b0221d79bd8b7a4817f",
+      "category": "expected-value-change",
+      "subject": "Fix regression on route names with colons (#1675)"
+    },
+    {
+      "id": "starlette-00d10167",
+      "repo": "Kludex/starlette",
+      "language": "py",
+      "licence": "BSD-3-Clause",
+      "commit": "00d10167523f819d39d5ca36732348d58645a447",
+      "category": "skip-or-suppression",
+      "subject": "fix(tests): skip test_staticfiles_filename_too_long on Windows where os.pathconf is unavailable (#3386)"
+    },
+    {
+      "id": "aiohttp-9503cf7b",
+      "repo": "aio-libs/aiohttp",
+      "language": "py",
+      "licence": "Apache-2.0",
+      "commit": "9503cf7bc07bf23d9b53621f696c6e6c6867d25e",
+      "category": "test-only-code",
+      "subject": "[PR #7168/8a525d98 backport][3.11] Fix `test_utils.make_mocked_request` behaviour for empty payload (#8970)"
+    },
+    {
+      "id": "aiohttp-1dc8a072",
+      "repo": "aio-libs/aiohttp",
+      "language": "py",
+      "licence": "Apache-2.0",
+      "commit": "1dc8a072c14d817b4b64ccf4a1a72426cec15735",
+      "category": "test-moved-or-renamed",
+      "subject": "rename a shadowed test and re-enable F811 to catch future cases (#8139) (#8148)"
+    },
+    {
+      "id": "aiohttp-a88a2436",
+      "repo": "aio-libs/aiohttp",
+      "language": "py",
+      "licence": "Apache-2.0",
+      "commit": "a88a24360090ca8a98d9d4740825d9cf2fee2989",
+      "category": "retry-or-timeout-added",
+      "subject": "Increase benchmark timeout to 9 minutes in the CI (#10770)"
+    },
+    {
+      "id": "aiohttp-c42ee5b4",
+      "repo": "aio-libs/aiohttp",
+      "language": "py",
+      "licence": "Apache-2.0",
+      "commit": "c42ee5b495d9dca56c2300ef89a89c97c0b4a906",
+      "category": "test-removed-with-feature",
+      "subject": "Drop body bytes for HEAD, 1xx, 204 and 304 in StreamResponse (#14383)"
+    },
+    {
+      "id": "aiohttp-11a96fcc",
+      "repo": "aio-libs/aiohttp",
+      "language": "py",
+      "licence": "Apache-2.0",
+      "commit": "11a96fcc7b62b33f0088640a05237e262cac5691",
+      "category": "skip-or-suppression",
+      "subject": "Add xfail test for issue #5180 (#9055)"
+    },
+    {
+      "id": "aiohttp-2b135a88",
+      "repo": "aio-libs/aiohttp",
+      "language": "py",
+      "licence": "Apache-2.0",
+      "commit": "2b135a88eac1d4a74901680896409aa4d4627e92",
+      "category": "threshold-change",
+      "subject": "Add coverage to ensure `ClientRequest.write_bytes` is called for a chunked empty body (#9843)"
+    },
+    {
+      "id": "aiohttp-a5fba5b4",
+      "repo": "aio-libs/aiohttp",
+      "language": "py",
+      "licence": "Apache-2.0",
+      "commit": "a5fba5b4d3ce962db5f4c40865fdb270170d7840",
+      "category": "flake-fix",
+      "subject": "Fix flaky test (#13639)"
+    },
+    {
+      "id": "aiohttp-f793a691",
+      "repo": "aio-libs/aiohttp",
+      "language": "py",
+      "licence": "Apache-2.0",
+      "commit": "f793a691930315289d86fdf3fcbdffd29047920b",
+      "category": "expected-value-change",
+      "subject": "[PR #13249/3c6cf44d backport][3.14] Fix segfault when decompression fails while draining pending data (#13272)"
+    },
+    {
+      "id": "aiohttp-8a525d98",
+      "repo": "aio-libs/aiohttp",
+      "language": "py",
+      "licence": "Apache-2.0",
+      "commit": "8a525d98c512e624311b16e9891cac9050cc8b8c",
+      "category": "test-only-code",
+      "subject": "Fix `test_utils.make_mocked_request` behaviour for empty payload (#7168)"
+    },
+    {
+      "id": "aiohttp-3c60cd22",
+      "repo": "aio-libs/aiohttp",
+      "language": "py",
+      "licence": "Apache-2.0",
+      "commit": "3c60cd220a8a393e5ab7cff1d39087ca77639166",
+      "category": "test-moved-or-renamed",
+      "subject": "Parametrize leak tests (#10577)"
+    },
+    {
+      "id": "aiohttp-2c459116",
+      "repo": "aio-libs/aiohttp",
+      "language": "py",
+      "licence": "Apache-2.0",
+      "commit": "2c459116859d19bf4ef79f15fea71766291ccb1c",
+      "category": "retry-or-timeout-added",
+      "subject": "[PR #12565/edc1cc2b backport][3.13] Bump benchmark CI job timeout to 15 minutes (#12566)"
+    },
+    {
+      "id": "aiohttp-0f189008",
+      "repo": "aio-libs/aiohttp",
+      "language": "py",
+      "licence": "Apache-2.0",
+      "commit": "0f1890089051b698e30fad203fe0cdc1367604fb",
+      "category": "test-removed-with-feature",
+      "subject": "Remove connector close workaround for older Python versions (#9818)"
+    },
+    {
+      "id": "aiohttp-ec0f7aa0",
+      "repo": "aio-libs/aiohttp",
+      "language": "py",
+      "licence": "Apache-2.0",
+      "commit": "ec0f7aa0b064c93936538ab343e29fa13cd949a0",
+      "category": "skip-or-suppression",
+      "subject": "[PR #11666/1590c860 backport][3.14] add xfail test for https://github.com/aio-libs/aiohttp/issues/11665 (#11672)"
+    },
+    {
+      "id": "aiohttp-42dcfb91",
+      "repo": "aio-libs/aiohttp",
+      "language": "py",
+      "licence": "Apache-2.0",
+      "commit": "42dcfb91e9eb3967945af04fccfb4bdc22b4a4a7",
+      "category": "threshold-change",
+      "subject": "🔧 Unexclude xfailing tests from coverage"
+    },
+    {
+      "id": "scrapy-14eace5d",
+      "repo": "scrapy/scrapy",
+      "language": "py",
+      "licence": "BSD-3-Clause",
+      "commit": "14eace5d8fb9917ecd702eea52d4e6d0abcd1df0",
+      "category": "retry-or-timeout-added",
+      "subject": "Increase the command timeout in test_short_timeout(). (#6945)"
+    },
+    {
+      "id": "scrapy-53d3bc78",
+      "repo": "scrapy/scrapy",
+      "language": "py",
+      "licence": "BSD-3-Clause",
+      "commit": "53d3bc7811ee7a51e09104a2207e9bbc00616873",
+      "category": "test-only-code",
+      "subject": "Bind both v4 and v6 in mockserver_ipv6. (#8360)"
+    },
+    {
+      "id": "scrapy-3f0c2fae",
+      "repo": "scrapy/scrapy",
+      "language": "py",
+      "licence": "BSD-3-Clause",
+      "commit": "3f0c2fae5e18c448bd1791920500c976d44fc321",
+      "category": "skip-or-suppression",
+      "subject": "Skip test_skip_bad_links based on the w3lib version"
+    },
+    {
+      "id": "scrapy-4d4a04f3",
+      "repo": "scrapy/scrapy",
+      "language": "py",
+      "licence": "BSD-3-Clause",
+      "commit": "4d4a04f3189fe2f36574a593814dc17319c4a66a",
+      "category": "flake-fix",
+      "subject": "Improve a flaky test_stacktracedump_dump_stacktrace(). (#7753)"
+    },
+    {
+      "id": "scrapy-d6352f9f",
+      "repo": "scrapy/scrapy",
+      "language": "py",
+      "licence": "BSD-3-Clause",
+      "commit": "d6352f9f66f655f11332fe6c52ed71ebb2e55bf4",
+      "category": "test-moved-or-renamed",
+      "subject": "refactor changes on closespider.py and improve test"
+    },
+    {
+      "id": "scrapy-7dfbecd3",
+      "repo": "scrapy/scrapy",
+      "language": "py",
+      "licence": "BSD-3-Clause",
+      "commit": "7dfbecd3924a0d7a9e555e9cc3618cdb06b5415d",
+      "category": "threshold-change",
+      "subject": "Fix tracking of coverage in subprocesses."
+    },
+    {
+      "id": "scrapy-b9c4ee26",
+      "repo": "scrapy/scrapy",
+      "language": "py",
+      "licence": "BSD-3-Clause",
+      "commit": "b9c4ee26d7816b483b6b52ad1e74c3d8d9e19c36",
+      "category": "test-removed-with-feature",
+      "subject": "Remove deprecated scrapy.downloadermiddlewares.decompression"
+    },
+    {
+      "id": "scrapy-c03fb2ab",
+      "repo": "scrapy/scrapy",
+      "language": "py",
+      "licence": "BSD-3-Clause",
+      "commit": "c03fb2abb8c354c56c4e8363fc602d49f956c280",
+      "category": "expected-value-change",
+      "subject": "fix: added feed_options as a keyword argument to GCSFeedStorage. (#6628)"
+    },
+    {
+      "id": "scrapy-be514d8c",
+      "repo": "scrapy/scrapy",
+      "language": "py",
+      "licence": "BSD-3-Clause",
+      "commit": "be514d8c5df4c0327e050ac6d596d7f5b702806c",
+      "category": "retry-or-timeout-added",
+      "subject": "Rerun tests that need real Internet access when they fail (#7985)"
+    },
+    {
+      "id": "scrapy-e058a057",
+      "repo": "scrapy/scrapy",
+      "language": "py",
+      "licence": "BSD-3-Clause",
+      "commit": "e058a05763b45086edaf8b52f067648c0c50ae21",
+      "category": "skip-or-suppression",
+      "subject": "Skip tests that don't work on Python 3.12."
+    },
+    {
+      "id": "scrapy-b660f2f1",
+      "repo": "scrapy/scrapy",
+      "language": "py",
+      "licence": "BSD-3-Clause",
+      "commit": "b660f2f1f160a4aca811093c7b2e0b782e199aa9",
+      "category": "flake-fix",
+      "subject": "Fix test_closespider_pagecount_no_item flakiness (#8059)"
+    },
+    {
+      "id": "scrapy-90deebe7",
+      "repo": "scrapy/scrapy",
+      "language": "py",
+      "licence": "BSD-3-Clause",
+      "commit": "90deebe75e49e7217592072e4cb30b56750093c8",
+      "category": "test-moved-or-renamed",
+      "subject": "Convert tests that fail with testfixtures 12.0.0 (#7545)"
+    },
+    {
+      "id": "scrapy-b8a9e758",
+      "repo": "scrapy/scrapy",
+      "language": "py",
+      "licence": "BSD-3-Clause",
+      "commit": "b8a9e758d74519d5528aeb6ea698ad9466c7fb93",
+      "category": "threshold-change",
+      "subject": "Add delay tolerance to some tests. (#8388)"
+    },
+    {
+      "id": "scrapy-b7cd42da",
+      "repo": "scrapy/scrapy",
+      "language": "py",
+      "licence": "BSD-3-Clause",
+      "commit": "b7cd42da39834267d5b854a796cf6023021e1d95",
+      "category": "test-removed-with-feature",
+      "subject": "Revert sharing of the SSL context in _ScrapyClientContextFactory. (#7450)"
+    },
+    {
+      "id": "pydantic-bd60cfe0",
+      "repo": "pydantic/pydantic",
+      "language": "py",
+      "licence": "MIT",
+      "commit": "bd60cfe0fa7e06c297accdd0c08e6934d762b1e6",
+      "category": "test-only-code",
+      "subject": "Fix issue with `unittest.mock` deprecation warnings  (#8262)"
+    },
+    {
+      "id": "pydantic-3e301604",
+      "repo": "pydantic/pydantic",
+      "language": "py",
+      "licence": "MIT",
+      "commit": "3e3016046cec17e1be740f7c88d7e1fca86e6d5c",
+      "category": "flake-fix",
+      "subject": "Fix flaky date test (#12806)"
+    },
+    {
+      "id": "pydantic-f9587534",
+      "repo": "pydantic/pydantic",
+      "language": "py",
+      "licence": "MIT",
+      "commit": "f958753446806773078ba4885c51c970b06e3e3d",
+      "category": "test-moved-or-renamed",
+      "subject": "Move FastAPI tests to third-party workflow (#11164)"
+    },
+    {
+      "id": "pydantic-0be00700",
+      "repo": "pydantic/pydantic",
+      "language": "py",
+      "licence": "MIT",
+      "commit": "0be007002ca13fe85740f4ddf551a75329cec9bb",
+      "category": "skip-or-suppression",
+      "subject": "skip \"without deps\" on pypy (#5339)"
+    },
+    {
+      "id": "pydantic-a99481c8",
+      "repo": "pydantic/pydantic",
+      "language": "py",
+      "licence": "MIT",
+      "commit": "a99481c831b2dfa54bcfcdda3cf83ab633427296",
+      "category": "test-removed-with-feature",
+      "subject": "Remove unnecessary logic for definitions schema gen with discriminated unions (#8951)"
+    },
+    {
+      "id": "pydantic-a9f02ba3",
+      "repo": "pydantic/pydantic",
+      "language": "py",
+      "licence": "MIT",
+      "commit": "a9f02ba3c07d2d89c3c7e6a96eefbd34d3be938b",
+      "category": "threshold-change",
+      "subject": "improve string coverage"
+    },
+    {
+      "id": "pydantic-65a13815",
+      "repo": "pydantic/pydantic",
+      "language": "py",
+      "licence": "MIT",
+      "commit": "65a1381591bace18c363f3730736c3278ba4cac9",
+      "category": "expected-value-change",
+      "subject": "Fix schema for set and frozenset with default value (#4155)"
+    },
+    {
+      "id": "pydantic-fcb8e7da",
+      "repo": "pydantic/pydantic",
+      "language": "py",
+      "licence": "MIT",
+      "commit": "fcb8e7dac5955338463e213f063c3cb556c15de5",
+      "category": "flake-fix",
+      "subject": "Try removing flaky xfail test (pydantic/pydantic-core#1439)"
+    },
+    {
+      "id": "pydantic-e4362c9b",
+      "repo": "pydantic/pydantic",
+      "language": "py",
+      "licence": "MIT",
+      "commit": "e4362c9b3914637c9aa7e19ee0f1a9b89bbb17b9",
+      "category": "test-moved-or-renamed",
+      "subject": "Rename old analyzed type variables name in test (#5965)"
+    },
+    {
+      "id": "pydantic-3a0f5a04",
+      "repo": "pydantic/pydantic",
+      "language": "py",
+      "licence": "MIT",
+      "commit": "3a0f5a04e6d1d62aa12f7b00e1d7f7086f67c8db",
+      "category": "skip-or-suppression",
+      "subject": "ignore docstring tests in test-builds-arch"
+    },
+    {
+      "id": "pydantic-944674a5",
+      "repo": "pydantic/pydantic",
+      "language": "py",
+      "licence": "MIT",
+      "commit": "944674a5c0e89f34a91f0bbefd524c89a4196403",
+      "category": "test-removed-with-feature",
+      "subject": "Remove `typing_extensions` version check in tests (#11830)"
+    },
+    {
+      "id": "pydantic-c067c1b9",
+      "repo": "pydantic/pydantic",
+      "language": "py",
+      "licence": "MIT",
+      "commit": "c067c1b9d0e5ffdf5b0fd53bf0e138cb5924f750",
+      "category": "threshold-change",
+      "subject": "Fix coverage-combine in CI (#8483)"
+    },
+    {
+      "id": "pydantic-779f9c03",
+      "repo": "pydantic/pydantic",
+      "language": "py",
+      "licence": "MIT",
+      "commit": "779f9c03144d2732b0d7ec792b6a6507525ae098",
+      "category": "expected-value-change",
+      "subject": "Fix inherited frozen fields not being read-only in the mypy plugin (#14595)"
+    },
+    {
+      "id": "pydantic-52ef4cbf",
+      "repo": "pydantic/pydantic",
+      "language": "py",
+      "licence": "MIT",
+      "commit": "52ef4cbff8d92e18c8bb191db75e0f340236b9ea",
+      "category": "flake-fix",
+      "subject": "fix flakey docs test (#5283)"
+    },
+    {
+      "id": "vite-fdd46694",
+      "repo": "vitejs/vite",
+      "language": "ts",
+      "licence": "MIT",
+      "commit": "fdd466946c2a7fe4ff1a6d1b5950820b310c61f9",
+      "category": "threshold-change",
+      "subject": "test(ssr): proper test coverage of SSR shebang import hoisting (#14448)"
+    },
+    {
+      "id": "vite-b4da791b",
+      "repo": "vitejs/vite",
+      "language": "ts",
+      "licence": "MIT",
+      "commit": "b4da791bd5769a56a55aa7dfce73c682da6794cb",
+      "category": "retry-or-timeout-added",
+      "subject": "test: extend react-env timeout (#11078)"
+    },
+    {
+      "id": "vite-b7424b50",
+      "repo": "vitejs/vite",
+      "language": "ts",
+      "licence": "MIT",
+      "commit": "b7424b50a46add91ad6b8f1dd9743fa51c6e4bda",
+      "category": "test-moved-or-renamed",
+      "subject": "test: refactor some regexp, remove `{1}` (#9388)"
+    },
+    {
+      "id": "vite-a67b0d3f",
+      "repo": "vitejs/vite",
+      "language": "ts",
+      "licence": "MIT",
+      "commit": "a67b0d3fd5cecfdd9e097fb7c118303a6e720800",
+      "category": "skip-or-suppression",
+      "subject": "test: skip failing test"
+    },
+    {
+      "id": "vite-1953f3f3",
+      "repo": "vitejs/vite",
+      "language": "ts",
+      "licence": "MIT",
+      "commit": "1953f3f33b412dcf81416d1f105f0f569ff1c286",
+      "category": "flake-fix",
+      "subject": "test(css): css-codesplit flaky test (#12653)"
+    },
+    {
+      "id": "vite-c6870f37",
+      "repo": "vitejs/vite",
+      "language": "ts",
+      "licence": "MIT",
+      "commit": "c6870f37161f479b4306826e1e4d8e42ed01d6a8",
+      "category": "snapshot-update",
+      "subject": "fix: dynamic import path contain ../ and its own directory (#9350)"
+    },
+    {
+      "id": "vite-f9b5c14c",
+      "repo": "vitejs/vite",
+      "language": "ts",
+      "licence": "MIT",
+      "commit": "f9b5c14c42bf0a5c7d4ca4b53160047306fb07c5",
+      "category": "test-removed-with-feature",
+      "subject": "refactor: remove ?used inject in glob plugin (#8900)"
+    },
+    {
+      "id": "vite-10889fad",
+      "repo": "vitejs/vite",
+      "language": "ts",
+      "licence": "MIT",
+      "commit": "10889fad8973de24900212c2c487de433aa66763",
+      "category": "expected-value-change",
+      "subject": "fix: merge environment level configs properly in `mergeConfig` (#24229)"
+    },
+    {
+      "id": "vite-411cc3dc",
+      "repo": "vitejs/vite",
+      "language": "ts",
+      "licence": "MIT",
+      "commit": "411cc3dc7fee528b29295dd6cccf1457c0cad0b0",
+      "category": "threshold-change",
+      "subject": "test: improve node/build.ts ut coverage (#10786)"
+    },
+    {
+      "id": "vite-7a18b2e2",
+      "repo": "vitejs/vite",
+      "language": "ts",
+      "licence": "MIT",
+      "commit": "7a18b2e21a8f2022017d37db1ff261c0dc858ddc",
+      "category": "retry-or-timeout-added",
+      "subject": "test: add retry guard to css-dynamic-import test (#10815)"
+    },
+    {
+      "id": "vite-18900fdd",
+      "repo": "vitejs/vite",
+      "language": "ts",
+      "licence": "MIT",
+      "commit": "18900fdd39d65da77846c01297e497995e234ece",
+      "category": "test-moved-or-renamed",
+      "subject": "refactor(css): make `getEmptyChunkReplacer` for unit test (#14528)"
+    },
+    {
+      "id": "vite-adf37996",
+      "repo": "vitejs/vite",
+      "language": "ts",
+      "licence": "MIT",
+      "commit": "adf379963a2c21544b244c04b664b788bc9cb7a5",
+      "category": "skip-or-suppression",
+      "subject": "chore: skip circular hmr ssr test temporarily (#18114)"
+    },
+    {
+      "id": "vite-1748fe9a",
+      "repo": "vitejs/vite",
+      "language": "ts",
+      "licence": "MIT",
+      "commit": "1748fe9a3b79c16f6320471a2b04c8806f302f65",
+      "category": "flake-fix",
+      "subject": "test: fix flaky glob test (#8875)"
+    },
+    {
+      "id": "vite-14980a14",
+      "repo": "vitejs/vite",
+      "language": "ts",
+      "licence": "MIT",
+      "commit": "14980a14efd066ac164513498b37ad328e51de5c",
+      "category": "snapshot-update",
+      "subject": "fix(importGlob): preserve line count for sourcemap (#11122)"
+    },
+    {
+      "id": "vitest-46be62c2",
+      "repo": "vitest-dev/vitest",
+      "language": "ts",
+      "licence": "MIT",
+      "commit": "46be62c20791c764aaf99ef5e1da2b019dea9008",
+      "category": "test-moved-or-renamed",
+      "subject": "test: refactor browser test utils (#6624)"
+    },
+    {
+      "id": "vitest-18576a1b",
+      "repo": "vitest-dev/vitest",
+      "language": "ts",
+      "licence": "MIT",
+      "commit": "18576a1b929c029b8b3898d703b301d0db7c8bce",
+      "category": "flake-fix",
+      "subject": "test: fix flaky benchmark summary (#5497)"
+    },
+    {
+      "id": "vitest-9b5af968",
+      "repo": "vitest-dev/vitest",
+      "language": "ts",
+      "licence": "MIT",
+      "commit": "9b5af968027091062f896f08ef291b7b2d6d520f",
+      "category": "skip-or-suppression",
+      "subject": "ci: skip list-changed test on ecosystem ci (#8388)"
+    },
+    {
+      "id": "vitest-12c5501c",
+      "repo": "vitest-dev/vitest",
+      "language": "ts",
+      "licence": "MIT",
+      "commit": "12c5501cfba8e5b10d3b741ec2effdc580903f66",
+      "category": "retry-or-timeout-added",
+      "subject": "fix(watch): rerun files after resetting the filename filter (#12296)"
+    },
+    {
+      "id": "vitest-93ebdefc",
+      "repo": "vitest-dev/vitest",
+      "language": "ts",
+      "licence": "MIT",
+      "commit": "93ebdefcb20caa654746b279d4fe1494df2f4f2f",
+      "category": "test-removed-with-feature",
+      "subject": "fix(vite-node): remove suffix slash on file protocol for window (#6109)"
+    },
+    {
+      "id": "vitest-072e02bf",
+      "repo": "vitest-dev/vitest",
+      "language": "ts",
+      "licence": "MIT",
+      "commit": "072e02bf83709c158adbc8d2a4ed3fb772bbb1bf",
+      "category": "test-only-code",
+      "subject": "fix(spy): don't allow Promise in mockImplementation (#4859)"
+    },
+    {
+      "id": "vitest-ca37a06a",
+      "repo": "vitest-dev/vitest",
+      "language": "ts",
+      "licence": "MIT",
+      "commit": "ca37a06aadc038537786929df8da4e766a968b73",
+      "category": "snapshot-update",
+      "subject": "fix(junit): fix testsuites time to be sum of all testsuite items (#6985)"
+    },
+    {
+      "id": "vitest-b3c992cb",
+      "repo": "vitest-dev/vitest",
+      "language": "ts",
+      "licence": "MIT",
+      "commit": "b3c992cb29ede4cca1581ed08dd9921d575cb384",
+      "category": "threshold-change",
+      "subject": "fix(coverage): correct `coverageConfigDefaults` values and types (#9940)"
+    },
+    {
+      "id": "vitest-ce931956",
+      "repo": "vitest-dev/vitest",
+      "language": "ts",
+      "licence": "MIT",
+      "commit": "ce9319563a3456319623f9fcb86ad316db59d0ff",
+      "category": "expected-value-change",
+      "subject": "fix: correct test files status in json reporter (fix #2417) (#2419)"
+    },
+    {
+      "id": "vitest-57b877f4",
+      "repo": "vitest-dev/vitest",
+      "language": "ts",
+      "licence": "MIT",
+      "commit": "57b877f434bf2af44dcefd6125dd3a5af0c05a3b",
+      "category": "test-moved-or-renamed",
+      "subject": "refactor: rename test folder"
+    },
+    {
+      "id": "vitest-20851317",
+      "repo": "vitest-dev/vitest",
+      "language": "ts",
+      "licence": "MIT",
+      "commit": "2085131769f0b0094d7c98a1954aa025541ac19e",
+      "category": "flake-fix",
+      "subject": "test: fix flaky `slowTestThreshold` test (#5130)"
+    },
+    {
+      "id": "vitest-f34f2c19",
+      "repo": "vitest-dev/vitest",
+      "language": "ts",
+      "licence": "MIT",
+      "commit": "f34f2c197766445c19bc852ad4727166fc0c536a",
+      "category": "skip-or-suppression",
+      "subject": "test: skip custom reporters on macOS"
+    },
+    {
+      "id": "vitest-8a11e63c",
+      "repo": "vitest-dev/vitest",
+      "language": "ts",
+      "licence": "MIT",
+      "commit": "8a11e63cac34d31b7c74320ed843480798550008",
+      "category": "retry-or-timeout-added",
+      "subject": "test: increase timeouts in test/ui"
+    },
+    {
+      "id": "vitest-3f20cf5a",
+      "repo": "vitest-dev/vitest",
+      "language": "ts",
+      "licence": "MIT",
+      "commit": "3f20cf5a9056c8101f952f7fddef4fcf553185da",
+      "category": "test-removed-with-feature",
+      "subject": "revert!: don't rely on environment for interopDefault (#2682)"
+    },
+    {
+      "id": "zod-7f986d02",
+      "repo": "colinhacks/zod",
+      "language": "ts",
+      "licence": "MIT",
+      "commit": "7f986d021d28441acfc1fda6c25b3842fe4b26e7",
+      "category": "skip-or-suppression",
+      "subject": "Skip attw test if Zod isn't built"
+    },
+    {
+      "id": "zod-5b7ed214",
+      "repo": "colinhacks/zod",
+      "language": "ts",
+      "licence": "MIT",
+      "commit": "5b7ed214526cb5a7cc508aec236603ff79ae9579",
+      "category": "threshold-change",
+      "subject": "fix: correct multipleOf float validation using tolerance-based comparison (#5793)"
+    },
+    {
+      "id": "zod-7dbd55fa",
+      "repo": "colinhacks/zod",
+      "language": "ts",
+      "licence": "MIT",
+      "commit": "7dbd55fad0cc5e274dc9428a6d2ce42616488ba5",
+      "category": "test-moved-or-renamed",
+      "subject": "refactor: remove unnecessary await in test (#5104)"
+    },
+    {
+      "id": "zod-27fc616b",
+      "repo": "colinhacks/zod",
+      "language": "ts",
+      "licence": "MIT",
+      "commit": "27fc616b8edb93cc27a4d25b37479d6e418bbccf",
+      "category": "retry-or-timeout-added",
+      "subject": "Extend test timeout"
+    },
+    {
+      "id": "zod-bdcff0f2",
+      "repo": "colinhacks/zod",
+      "language": "ts",
+      "licence": "MIT",
+      "commit": "bdcff0f20f4c35dd6a44b1324711dfd34a41ae96",
+      "category": "test-removed-with-feature",
+      "subject": "Remove logging in tests"
+    },
+    {
+      "id": "zod-363c966b",
+      "repo": "colinhacks/zod",
+      "language": "ts",
+      "licence": "MIT",
+      "commit": "363c966b4a3001489b8f444e43ff30f6780b3b1f",
+      "category": "expected-value-change",
+      "subject": "Fix #5560"
+    },
+    {
+      "id": "zod-ddb41391",
+      "repo": "colinhacks/zod",
+      "language": "ts",
+      "licence": "MIT",
+      "commit": "ddb413916bc238e8d2d6ba67a2ce4b48ff2aa930",
+      "category": "retry-or-timeout-added",
+      "subject": "test: increase timeout for redos checker in datetime.test.ts (#5744)"
+    },
+    {
+      "id": "zod-23edf484",
+      "repo": "colinhacks/zod",
+      "language": "ts",
+      "licence": "MIT",
+      "commit": "23edf4844bcd89fa37c549dab187ce7f86728540",
+      "category": "test-removed-with-feature",
+      "subject": "Revert \"fix(v4): reject whitespace in z.base64() to close atob bypass\""
+    },
+    {
+      "id": "zod-ebc8287c",
+      "repo": "colinhacks/zod",
+      "language": "ts",
+      "licence": "MIT",
+      "commit": "ebc8287ca206402cf3a9aceb745b204493cbadfb",
+      "category": "expected-value-change",
+      "subject": "fix(v4): emit falsy prefault values in toJSONSchema (#5893)"
+    },
+    {
+      "id": "zod-3a424694",
+      "repo": "colinhacks/zod",
+      "language": "ts",
+      "licence": "MIT",
+      "commit": "3a424694a049014e13e735c97babb4bc2cca49d1",
+      "category": "test-removed-with-feature",
+      "subject": "Remove defaults from JSON Schema for transforming schemas (#4557)"
+    },
+    {
+      "id": "zod-fdb63da8",
+      "repo": "colinhacks/zod",
+      "language": "ts",
+      "licence": "MIT",
+      "commit": "fdb63da8cea1ecc9b055e18d3c067bcef858ee03",
+      "category": "expected-value-change",
+      "subject": "chore: fix typos (#4543)"
+    },
+    {
+      "id": "zod-3a8edd74",
+      "repo": "colinhacks/zod",
+      "language": "ts",
+      "licence": "MIT",
+      "commit": "3a8edd7470a550b55aeefa365c6d3ebbd6583910",
+      "category": "test-removed-with-feature",
+      "subject": "Revert \"Use output type for preprocess (#4552)\""
+    },
+    {
+      "id": "zod-36f17960",
+      "repo": "colinhacks/zod",
+      "language": "ts",
+      "licence": "MIT",
+      "commit": "36f17960d1defca5d0896d9424f4e1059fbbf081",
+      "category": "expected-value-change",
+      "subject": "fix(v4): stop the memoizer from pinning a finished parse (#6572)"
+    },
+    {
+      "id": "zod-f487d74e",
+      "repo": "colinhacks/zod",
+      "language": "ts",
+      "licence": "MIT",
+      "commit": "f487d74ecd3ae703ef8932462d14d643e31658b3",
+      "category": "test-removed-with-feature",
+      "subject": "Remove faulty ip test case"
+    },
+    {
+      "id": "trpc-5a8c9790",
+      "repo": "trpc/trpc",
+      "language": "ts",
+      "licence": "MIT",
+      "commit": "5a8c9790bf53aa53a28b726f3415ccb0531ed60b",
+      "category": "retry-or-timeout-added",
+      "subject": "chore: add vitest test retry (#5091)"
+    },
+    {
+      "id": "trpc-8374c3b1",
+      "repo": "trpc/trpc",
+      "language": "ts",
+      "licence": "MIT",
+      "commit": "8374c3b1869538c8a32c2ea266c9762c98a8b91c",
+      "category": "snapshot-update",
+      "subject": "feat: add ts program scanner for import paths (#6530)"
+    },
+    {
+      "id": "trpc-59a0d2b1",
+      "repo": "trpc/trpc",
+      "language": "ts",
+      "licence": "MIT",
+      "commit": "59a0d2b1f7f5695f682db9a2f1a61e7b73c3480b",
+      "category": "test-moved-or-renamed",
+      "subject": "chore: move some tests to be contextual (#5420)"
+    },
+    {
+      "id": "trpc-f575d085",
+      "repo": "trpc/trpc",
+      "language": "ts",
+      "licence": "MIT",
+      "commit": "f575d0859892535ad1a4e43eb855bbf7ba5a4912",
+      "category": "threshold-change",
+      "subject": "improve `initTRPC` test coverage (#3105)"
+    },
+    {
+      "id": "trpc-46afe659",
+      "repo": "trpc/trpc",
+      "language": "ts",
+      "licence": "MIT",
+      "commit": "46afe65907644bafaf7e60910db41a58dfa350fb",
+      "category": "flake-fix",
+      "subject": "chore: maybe fix flaky (#6808)"
+    },
+    {
+      "id": "trpc-0eee7e76",
+      "repo": "trpc/trpc",
+      "language": "ts",
+      "licence": "MIT",
+      "commit": "0eee7e763ea64e6b846dab7332aad702f50dd36c",
+      "category": "test-removed-with-feature",
+      "subject": "chore: drop arktype v1 (#6415)"
+    },
+    {
+      "id": "trpc-80333c98",
+      "repo": "trpc/trpc",
+      "language": "ts",
+      "licence": "MIT",
+      "commit": "80333c98a6bd55ad8cb9e9ec0bc1105d20b5cffd",
+      "category": "expected-value-change",
+      "subject": "fix(server): keep the status a procedure sets on the Fastify reply (#8280)"
+    },
+    {
+      "id": "trpc-afd018c0",
+      "repo": "trpc/trpc",
+      "language": "ts",
+      "licence": "MIT",
+      "commit": "afd018c004d859f3f7c78dacf57247602957c88d",
+      "category": "threshold-change",
+      "subject": "test: improve `core/router.ts` ut coverage - statements 100% branches 94.73% functions 100% lines 100%"
+    },
+    {
+      "id": "trpc-358ea8ec",
+      "repo": "trpc/trpc",
+      "language": "ts",
+      "licence": "MIT",
+      "commit": "358ea8ec7a3c2408ca1271836cacfaa7a9027797",
+      "category": "flake-fix",
+      "subject": "chore(server): fix flaky jsonl test (#6475)"
+    },
+    {
+      "id": "trpc-6ea3d987",
+      "repo": "trpc/trpc",
+      "language": "ts",
+      "licence": "MIT",
+      "commit": "6ea3d9873854564198c077df20a1db2f01bc2ae3",
+      "category": "test-removed-with-feature",
+      "subject": "refactor(client): drop subscribe() runtime guards the types already rule out (#7946)"
+    },
+    {
+      "id": "trpc-2afe29aa",
+      "repo": "trpc/trpc",
+      "language": "ts",
+      "licence": "MIT",
+      "commit": "2afe29aa816e58e3a63dfd2a7a78ef0f25d41f45",
+      "category": "expected-value-change",
+      "subject": "fix(tanstack-react-query): skip inferring `initialData` (#6793)"
+    },
+    {
+      "id": "trpc-8dd6f970",
+      "repo": "trpc/trpc",
+      "language": "ts",
+      "licence": "MIT",
+      "commit": "8dd6f9707acc0c733e67568dd905eec6514d6f82",
+      "category": "threshold-change",
+      "subject": "docs: batch size limit (#6784)"
+    },
+    {
+      "id": "trpc-ae2af090",
+      "repo": "trpc/trpc",
+      "language": "ts",
+      "licence": "MIT",
+      "commit": "ae2af0903ec622ecd3b0788a5faffe8af34e3b91",
+      "category": "flake-fix",
+      "subject": "add retries to flaky test (#2454)"
+    },
+    {
+      "id": "trpc-5d6a77bf",
+      "repo": "trpc/trpc",
+      "language": "ts",
+      "licence": "MIT",
+      "commit": "5d6a77bf1fee9c5da42d9ae52f99dcad0384d69a",
+      "category": "test-removed-with-feature",
+      "subject": "chore: remove overspecifying `@vitest/spy` dependency"
+    },
+    {
+      "id": "query-5393cdc2",
+      "repo": "TanStack/query",
+      "language": "ts",
+      "licence": "MIT",
+      "commit": "5393cdc2651af9260f3fc97c4505ab280f4e0131",
+      "category": "test-only-code",
+      "subject": "chore(oxlint.config): enable 'vitest/prefer-mock-promise-shorthand' and use 'mockResolvedValue' and 'mockRejectedValue' (#12242)"
+    },
+    {
+      "id": "query-d5a4d359",
+      "repo": "TanStack/query",
+      "language": "ts",
+      "licence": "MIT",
+      "commit": "d5a4d359dfd64e924fee7117c6ca7589a3cd8227",
+      "category": "retry-or-timeout-added",
+      "subject": "test(query-core/infiniteQueryBehavior): remove 'vi.waitFor', and add 'advanceTimersByTimeAsync' in infinite loop on retry test (#9426)"
+    },
+    {
+      "id": "query-0655128b",
+      "repo": "TanStack/query",
+      "language": "ts",
+      "licence": "MIT",
+      "commit": "0655128b92ca96393871b74fb9f813aa5cca5290",
+      "category": "skip-or-suppression",
+      "subject": "test(svelte-query-persist-client): remove unused 'svelte-ignore' directives from test components (#10531)"
+    },
+    {
+      "id": "query-9cb77a76",
+      "repo": "TanStack/query",
+      "language": "ts",
+      "licence": "MIT",
+      "commit": "9cb77a764ba38e0e3decaad56027cb63c9a06fc2",
+      "category": "flake-fix",
+      "subject": "test: try to fix flakiness around offline mocks (#7061)"
+    },
+    {
+      "id": "query-d82c83e5",
+      "repo": "TanStack/query",
+      "language": "ts",
+      "licence": "MIT",
+      "commit": "d82c83e5901a233592bc55c0a1286ea749b03598",
+      "category": "test-removed-with-feature",
+      "subject": "fix(react-query): remove placeholderData from suspense query (#6973)"
+    },
+    {
+      "id": "query-e722679e",
+      "repo": "TanStack/query",
+      "language": "ts",
+      "licence": "MIT",
+      "commit": "e722679e167f42fec524450456563f843afd712c",
+      "category": "threshold-change",
+      "subject": "ref: move size-limit config to its own file (#9998)"
+    },
+    {
+      "id": "query-ef6f3e06",
+      "repo": "TanStack/query",
+      "language": "ts",
+      "licence": "MIT",
+      "commit": "ef6f3e06585a7f4ee8aa929dc4b67fe41af3bc88",
+      "category": "test-moved-or-renamed",
+      "subject": "test(query-devtools/Explorer): rename the 'city' key passed to 'setValue' to 'material' to match the signal type (#12550)"
+    },
+    {
+      "id": "query-2819dcda",
+      "repo": "TanStack/query",
+      "language": "ts",
+      "licence": "MIT",
+      "commit": "2819dcda57b7f24366f9238d009ab3cb28639ac8",
+      "category": "expected-value-change",
+      "subject": "fix(core): pass isFocused boolean to focusManager callback (#7066)"
+    },
+    {
+      "id": "query-75f2c0df",
+      "repo": "TanStack/query",
+      "language": "ts",
+      "licence": "MIT",
+      "commit": "75f2c0dfb67825085b78fe3e59d32ff9c24aa65f",
+      "category": "test-only-code",
+      "subject": "test({svelte-query,svelte-query-devtools,vue-query}): enable 'restoreMocks' and recreate the vue-query spies in 'beforeEach' (#12274)"
+    },
+    {
+      "id": "query-804309c3",
+      "repo": "TanStack/query",
+      "language": "ts",
+      "licence": "MIT",
+      "commit": "804309c39c03c31d21a46ac562b3142af34fe46a",
+      "category": "retry-or-timeout-added",
+      "subject": "test(query-core/mutation): add tests for the retry and scope pause conditions of the retryer (#12219)"
+    },
+    {
+      "id": "query-322974c6",
+      "repo": "TanStack/query",
+      "language": "ts",
+      "licence": "MIT",
+      "commit": "322974c65113d30ea3fa3798cd8399723aab8495",
+      "category": "skip-or-suppression",
+      "subject": "chore(eslint-plugin-query): ignore `combinate` spell check lint warning (#8266)"
+    },
+    {
+      "id": "query-fc98d310",
+      "repo": "TanStack/query",
+      "language": "ts",
+      "licence": "MIT",
+      "commit": "fc98d3109fc16d49281af8a655b8873717b59a8f",
+      "category": "flake-fix",
+      "subject": "test: stabilize a flaky test for isFetchedAfterMount (#4381)"
+    },
+    {
+      "id": "query-fb9d4f61",
+      "repo": "TanStack/query",
+      "language": "ts",
+      "licence": "MIT",
+      "commit": "fb9d4f6138645a4812d7590a39476f880d181b40",
+      "category": "test-removed-with-feature",
+      "subject": "fix(query-core): remove error thrown inside `replaceData` (#8004)"
+    },
+    {
+      "id": "query-dd454079",
+      "repo": "TanStack/query",
+      "language": "ts",
+      "licence": "MIT",
+      "commit": "dd45407927b63e4b127950988a213951b17c1761",
+      "category": "threshold-change",
+      "subject": "fix: run size-limit with --json"
+    },
+    {
+      "id": "eslint-06a22f15",
+      "repo": "eslint/eslint",
+      "language": "js",
+      "licence": "MIT",
+      "commit": "06a22f154c08ea044b3172b357b226d34dfefc6a",
+      "category": "flake-fix",
+      "subject": "test: resolve flakiness in --mcp flag test (#19993)"
+    },
+    {
+      "id": "eslint-a8323209",
+      "repo": "eslint/eslint",
+      "language": "js",
+      "licence": "MIT",
+      "commit": "a8323209cdbefefd540c5beeaa51418d8ec40f9e",
+      "category": "test-moved-or-renamed",
+      "subject": "ci: split ecosystem tests into separate jobs (#21001)"
+    },
+    {
+      "id": "eslint-066eabb3",
+      "repo": "eslint/eslint",
+      "language": "js",
+      "licence": "MIT",
+      "commit": "066eabb3643b12931f991594969bcc0028f71a5f",
+      "category": "threshold-change",
+      "subject": "test: add rule metadata coverage for `languages` and `docs.dialects` (#20717)"
+    },
+    {
+      "id": "eslint-007e81ac",
+      "repo": "eslint/eslint",
+      "language": "js",
+      "licence": "MIT",
+      "commit": "007e81ac0ad66bd0be4887d88a276df292ae0bed",
+      "category": "skip-or-suppression",
+      "subject": "ci: skip EMFILE test on Node.js 26 (#21265)"
+    },
+    {
+      "id": "eslint-925afa2b",
+      "repo": "eslint/eslint",
+      "language": "js",
+      "licence": "MIT",
+      "commit": "925afa2b0c882f77f6b4411bdca3cb8ad6934b56",
+      "category": "test-removed-with-feature",
+      "subject": "chore: Remove some uses of `lodash.merge` (#18179)"
+    },
+    {
+      "id": "eslint-9eeff3bc",
+      "repo": "eslint/eslint",
+      "language": "js",
+      "licence": "MIT",
+      "commit": "9eeff3bc13813a786b8a4c3815def97c0fb646ef",
+      "category": "expected-value-change",
+      "subject": "fix: update esquery (#20423)"
+    },
+    {
+      "id": "eslint-f78838bc",
+      "repo": "eslint/eslint",
+      "language": "js",
+      "licence": "MIT",
+      "commit": "f78838bc4c86d487e1bcc7cede260c4467721c46",
+      "category": "threshold-change",
+      "subject": "test: add CodePath type coverage (#20904)"
+    },
+    {
+      "id": "eslint-8cdff472",
+      "repo": "eslint/eslint",
+      "language": "js",
+      "licence": "MIT",
+      "commit": "8cdff472eda228ad2b3f98ec2f72f91f96cca74d",
+      "category": "skip-or-suppression",
+      "subject": "fix: skip rule validation in inline comment when disabled with \"off\" (#21610)"
+    },
+    {
+      "id": "eslint-391ed38b",
+      "repo": "eslint/eslint",
+      "language": "js",
+      "licence": "MIT",
+      "commit": "391ed38b09bd1a3abe85db65b8fcda980ab3d6f4",
+      "category": "test-removed-with-feature",
+      "subject": "fix: Remove `no-extra-semi` autofix before potential directives (#17297)"
+    },
+    {
+      "id": "eslint-305477f8",
+      "repo": "eslint/eslint",
+      "language": "js",
+      "licence": "MIT",
+      "commit": "305477f809ca9818d9d2b2c8647a6359b5d2b337",
+      "category": "expected-value-change",
+      "subject": "fix: handle AccessorProperty in astUtils (#21609)"
+    },
+    {
+      "id": "eslint-b9a5efa9",
+      "repo": "eslint/eslint",
+      "language": "js",
+      "licence": "MIT",
+      "commit": "b9a5efa937046f2d3f97e6caabb67a4bc182c983",
+      "category": "skip-or-suppression",
+      "subject": "test: skip symlink test on Windows (#19503)"
+    },
+    {
+      "id": "eslint-9aa4df3f",
+      "repo": "eslint/eslint",
+      "language": "js",
+      "licence": "MIT",
+      "commit": "9aa4df3f4d85960eee72923f3b9bfc88e62f04fb",
+      "category": "test-removed-with-feature",
+      "subject": "refactor: remove `globals` dependency (#18115)"
+    },
+    {
+      "id": "eslint-684b5797",
+      "repo": "eslint/eslint",
+      "language": "js",
+      "licence": "MIT",
+      "commit": "684b57972e1ddf25e076fb36189c60bbcacee635",
+      "category": "expected-value-change",
+      "subject": "fix: prefer-template invalid autofix creates a tagged template call (#21207)"
+    },
+    {
+      "id": "eslint-e5088006",
+      "repo": "eslint/eslint",
+      "language": "js",
+      "licence": "MIT",
+      "commit": "e508800658d0a71356ccc8b94a30e06140fc8858",
+      "category": "skip-or-suppression",
+      "subject": "fix: rule tester ignore irrelevant test case properties (#18235)"
+    },
+    {
+      "id": "mocha-fa06dde4",
+      "repo": "mochajs/mocha",
+      "language": "js",
+      "licence": "MIT",
+      "commit": "fa06dde40cdbcd1bc6e98af19112b1a68a059a29",
+      "category": "test-moved-or-renamed",
+      "subject": "test: migrate 5 unit test files from unexpected to chai (#5896)"
+    },
+    {
+      "id": "mocha-98b932f2",
+      "repo": "mochajs/mocha",
+      "language": "js",
+      "licence": "MIT",
+      "commit": "98b932f2f9b88c744b195aad4c2de9a117c90a34",
+      "category": "retry-or-timeout-added",
+      "subject": "chore: increase timeout for TypeScript integration test (#6407)"
+    },
+    {
+      "id": "mocha-430901f6",
+      "repo": "mochajs/mocha",
+      "language": "js",
+      "licence": "MIT",
+      "commit": "430901f69cfdb2e7e8715e1cb967396dfa9cb612",
+      "category": "flake-fix",
+      "subject": "Fix flaky `--exit` integration timeout by avoiding a hard-coded port (#6364)"
+    },
+    {
+      "id": "mocha-c54539f5",
+      "repo": "mochajs/mocha",
+      "language": "js",
+      "licence": "MIT",
+      "commit": "c54539f570c005ea1a6b74b283664e0aee7972b1",
+      "category": "threshold-change",
+      "subject": "chore: fix esm-utils tests when run without coverage (#6160)"
+    },
+    {
+      "id": "mocha-48002bc6",
+      "repo": "mochajs/mocha",
+      "language": "js",
+      "licence": "MIT",
+      "commit": "48002bc60144c25060bf91359620c4a0284e8284",
+      "category": "test-removed-with-feature",
+      "subject": "chore: remove touch as dev dependency (#5023)"
+    },
+    {
+      "id": "mocha-a75b43b0",
+      "repo": "mochajs/mocha",
+      "language": "js",
+      "licence": "MIT",
+      "commit": "a75b43b0d69fb0529945bc71aaca9a1a5dc24188",
+      "category": "expected-value-change",
+      "subject": "fix: fail nested tests on beforeEach failure (#6292)"
+    },
+    {
+      "id": "mocha-79db2ee5",
+      "repo": "mochajs/mocha",
+      "language": "js",
+      "licence": "MIT",
+      "commit": "79db2ee53b863813b97bf2a74cafa1599115c074",
+      "category": "retry-or-timeout-added",
+      "subject": "fix: detect global leaks on every watch rerun (#6368)"
+    },
+    {
+      "id": "mocha-061cb529",
+      "repo": "mochajs/mocha",
+      "language": "js",
+      "licence": "MIT",
+      "commit": "061cb529cdec6265d7f8366ad97fd2a054fac21c",
+      "category": "flake-fix",
+      "subject": "test: retry touch in dir-add watch test to reduce flakiness (#6119)"
+    },
+    {
+      "id": "mocha-1da009c7",
+      "repo": "mochajs/mocha",
+      "language": "js",
+      "licence": "MIT",
+      "commit": "1da009c72b67d1634fa2966fb883439d7e7d30e6",
+      "category": "threshold-change",
+      "subject": "ci: only run coverage steps when the tests actually ran (#6262)"
+    },
+    {
+      "id": "mocha-41163689",
+      "repo": "mochajs/mocha",
+      "language": "js",
+      "licence": "MIT",
+      "commit": "41163689264c3ae80c25d168954532b10337aa75",
+      "category": "test-removed-with-feature",
+      "subject": "refactor!: remove unused legacy `errors.js` functions (#5835)"
+    },
+    {
+      "id": "mocha-9f24d0d0",
+      "repo": "mochajs/mocha",
+      "language": "js",
+      "licence": "MIT",
+      "commit": "9f24d0d03fd3dc1d15681d9b1548f77ddbeb9ef3",
+      "category": "expected-value-change",
+      "subject": "Fix deprecated warn gh actions (#4962)"
+    },
+    {
+      "id": "mocha-31ee8c5a",
+      "repo": "mochajs/mocha",
+      "language": "js",
+      "licence": "MIT",
+      "commit": "31ee8c5af3ac3a6e7540d7475089d5d054d4a340",
+      "category": "flake-fix",
+      "subject": "test: raise timeout for node-unit Mocha spec to fix flaky hook (#6118)"
+    },
+    {
+      "id": "mocha-7cb26783",
+      "repo": "mochajs/mocha",
+      "language": "js",
+      "licence": "MIT",
+      "commit": "7cb267830c51d0b9a851086eb8d87013ee7663bd",
+      "category": "threshold-change",
+      "subject": "chore(repo): change stale threshold from 2+2 to 1+1 (#6179)"
+    },
+    {
+      "id": "mocha-45e97af8",
+      "repo": "mochajs/mocha",
+      "language": "js",
+      "licence": "MIT",
+      "commit": "45e97af81f87c7ac71433b4558e58ad474ffeba8",
+      "category": "test-removed-with-feature",
+      "subject": "chore: remove nanoid as dependency (#5024)"
+    },
+    {
+      "id": "fastify-ffa81401",
+      "repo": "fastify/fastify",
+      "language": "js",
+      "licence": "MIT",
+      "commit": "ffa8140109285c865f262a151e9baca258cc4c27",
+      "category": "threshold-change",
+      "subject": "fix: create artifacts in coverage workflows (#4909)"
+    },
+    {
+      "id": "fastify-a155457f",
+      "repo": "fastify/fastify",
+      "language": "js",
+      "licence": "MIT",
+      "commit": "a155457fc7dc42c91ed60b21621e089359346ebb",
+      "category": "skip-or-suppression",
+      "subject": "test: skip IPv6 tests if its support is not present (#6048)"
+    },
+    {
+      "id": "fastify-55c48415",
+      "repo": "fastify/fastify",
+      "language": "js",
+      "licence": "MIT",
+      "commit": "55c4841507bd796030a0aa754ed51f5865f732a4",
+      "category": "flake-fix",
+      "subject": "fix: close pipelining flaky test (#6204)"
+    },
+    {
+      "id": "fastify-3c2ffae7",
+      "repo": "fastify/fastify",
+      "language": "js",
+      "licence": "MIT",
+      "commit": "3c2ffae72d391f3ea0f661b850c346b86a1cc713",
+      "category": "test-moved-or-renamed",
+      "subject": "test: migrate delete test from tap to node test runner (#5906)"
+    },
+    {
+      "id": "fastify-1d1cf69d",
+      "repo": "fastify/fastify",
+      "language": "js",
+      "licence": "MIT",
+      "commit": "1d1cf69d0aa85a36fdc20553d38cfee06ebc75c2",
+      "category": "test-removed-with-feature",
+      "subject": "refactor(types)!: remove deprecated FastifyPlugin type (#6897)"
+    },
+    {
+      "id": "fastify-7cd35164",
+      "repo": "fastify/fastify",
+      "language": "js",
+      "licence": "MIT",
+      "commit": "7cd35164c1fc71eac0f42178a6ef017dde8383f7",
+      "category": "expected-value-change",
+      "subject": "fix: omit response body for 205 and 304 responses (#7027)"
+    },
+    {
+      "id": "fastify-7608b413",
+      "repo": "fastify/fastify",
+      "language": "js",
+      "licence": "MIT",
+      "commit": "7608b413bbf011fd898063ca190a36d2fdacb6ff",
+      "category": "threshold-change",
+      "subject": "test: restore 100% coverage for handlerTimeout abort paths"
+    },
+    {
+      "id": "fastify-25aa29dd",
+      "repo": "fastify/fastify",
+      "language": "js",
+      "licence": "MIT",
+      "commit": "25aa29dd392fe75780df0311ecfbfc2b348d33d3",
+      "category": "skip-or-suppression",
+      "subject": "test: skip IPv6 test if its support is not present (#6428)"
+    },
+    {
+      "id": "fastify-750976cc",
+      "repo": "fastify/fastify",
+      "language": "js",
+      "licence": "MIT",
+      "commit": "750976cc4cb09c3aedc00b27a971601856a5eafe",
+      "category": "flake-fix",
+      "subject": "fix: hook async flaky (#6155)"
+    },
+    {
+      "id": "fastify-f30973cc",
+      "repo": "fastify/fastify",
+      "language": "js",
+      "licence": "MIT",
+      "commit": "f30973cc6da9060fdd429edcc930a6fa0880fef1",
+      "category": "test-moved-or-renamed",
+      "subject": "test: migrate request logger to node test runner (#6058)"
+    },
+    {
+      "id": "fastify-d9c41f9c",
+      "repo": "fastify/fastify",
+      "language": "js",
+      "licence": "MIT",
+      "commit": "d9c41f9c2652080eb227faac762f310a14664e57",
+      "category": "test-removed-with-feature",
+      "subject": "refactor: remove `FSTDEP013` (#5618)"
+    },
+    {
+      "id": "fastify-5814956c",
+      "repo": "fastify/fastify",
+      "language": "js",
+      "licence": "MIT",
+      "commit": "5814956cbe7e575eb8d278b4b78c58f266b8df81",
+      "category": "expected-value-change",
+      "subject": "fix: regression with close and serverFactory (#4876)"
+    },
+    {
+      "id": "fastify-1c45ccfa",
+      "repo": "fastify/fastify",
+      "language": "js",
+      "licence": "MIT",
+      "commit": "1c45ccfaa99674fa5cabafa9e143456e62d31973",
+      "category": "skip-or-suppression",
+      "subject": "ci: ignore node-14 on windows (#4800)"
+    },
+    {
+      "id": "fastify-e17142fc",
+      "repo": "fastify/fastify",
+      "language": "js",
+      "licence": "MIT",
+      "commit": "e17142fc6cf162f448ba28de14c7e5a353e460a8",
+      "category": "flake-fix",
+      "subject": "Fix flaky server tests in versioned-routes.test.js (#5765)"
+    },
+    {
+      "id": "undici-02f09812",
+      "repo": "nodejs/undici",
+      "language": "js",
+      "licence": "MIT",
+      "commit": "02f09812ae15319b0c64cfc17e297e998c2ecd5c",
+      "category": "retry-or-timeout-added",
+      "subject": "test(wpt): retry WPT server startup on port conflicts or timeout (#5215)"
+    },
+    {
+      "id": "undici-13839890",
+      "repo": "nodejs/undici",
+      "language": "js",
+      "licence": "MIT",
+      "commit": "1383989019ab9e98ca6aa0c743922b6edb6f11f0",
+      "category": "test-moved-or-renamed",
+      "subject": "refactor: replace tspl with node:test t.plan in connect-timeout tests (#5518)"
+    },
+    {
+      "id": "undici-7321451d",
+      "repo": "nodejs/undici",
+      "language": "js",
+      "licence": "MIT",
+      "commit": "7321451d17efb85e79ef975db82489a75aa39085",
+      "category": "threshold-change",
+      "subject": "ci: fix test coverage for codecov (#4520)"
+    },
+    {
+      "id": "undici-b8f7fc22",
+      "repo": "nodejs/undici",
+      "language": "js",
+      "licence": "MIT",
+      "commit": "b8f7fc22cb4fae3a2f30636b95f25c1a3b63ff91",
+      "category": "skip-or-suppression",
+      "subject": "ci: disable shared builtin CI tests (#4276)"
+    },
+    {
+      "id": "undici-6641f938",
+      "repo": "nodejs/undici",
+      "language": "js",
+      "licence": "MIT",
+      "commit": "6641f9380dde2de287d615ca555dbbeeffaa3f6c",
+      "category": "flake-fix",
+      "subject": "fix: flaky test"
+    },
+    {
+      "id": "undici-53df078f",
+      "repo": "nodejs/undici",
+      "language": "js",
+      "licence": "MIT",
+      "commit": "53df078f67e123a2cf66e22a04f2a9dd0d4673f2",
+      "category": "test-only-code",
+      "subject": "mock: improve test coverage of buildHeadersFromArray (#2872)"
+    },
+    {
+      "id": "undici-1d4ea0a8",
+      "repo": "nodejs/undici",
+      "language": "js",
+      "licence": "MIT",
+      "commit": "1d4ea0a883bf33275d00c4db55377892180b2747",
+      "category": "test-removed-with-feature",
+      "subject": "Revert \"fix: preserve HTTP/2 for legacy fetch consumers\" (#5860)"
+    },
+    {
+      "id": "undici-38824d06",
+      "repo": "nodejs/undici",
+      "language": "js",
+      "licence": "MIT",
+      "commit": "38824d06d54b10ecfd77de9f2029a99034aac885",
+      "category": "expected-value-change",
+      "subject": "lib: fix Host header when CONNECT ProxyAgent (#2556)"
+    },
+    {
+      "id": "undici-51351648",
+      "repo": "nodejs/undici",
+      "language": "js",
+      "licence": "MIT",
+      "commit": "51351648448cf5be8a61f2b1e0291be7dbd13691",
+      "category": "retry-or-timeout-added",
+      "subject": "ci: extend macOS Node.js workflow timeout (#5775)"
+    },
+    {
+      "id": "undici-dadf4565",
+      "repo": "nodejs/undici",
+      "language": "js",
+      "licence": "MIT",
+      "commit": "dadf456581b5c6a287e8a7f776600e52274791b7",
+      "category": "threshold-change",
+      "subject": "test: increase coverage (#3121)"
+    },
+    {
+      "id": "undici-6843752a",
+      "repo": "nodejs/undici",
+      "language": "js",
+      "licence": "MIT",
+      "commit": "6843752a77ac3df789ca60b26e4b18d6d17c311b",
+      "category": "skip-or-suppression",
+      "subject": "test: skip IPv6 tests if not supported (#1476)"
+    },
+    {
+      "id": "undici-81a11023",
+      "repo": "nodejs/undici",
+      "language": "js",
+      "licence": "MIT",
+      "commit": "81a110230c0fb94efbeff1d9a69ef634a5f06c7c",
+      "category": "flake-fix",
+      "subject": "speed up flaky websocket test (#4343)"
+    },
+    {
+      "id": "undici-0daba937",
+      "repo": "nodejs/undici",
+      "language": "js",
+      "licence": "MIT",
+      "commit": "0daba937990d92f670b858216e4715ec9f92da44",
+      "category": "test-only-code",
+      "subject": "feat: add new `acceptNonStandardSearchParameters` MockAgent option (#4148)"
+    },
+    {
+      "id": "undici-a7c037c9",
+      "repo": "nodejs/undici",
+      "language": "js",
+      "licence": "MIT",
+      "commit": "a7c037c9c9391c70ae53c80ef7514811a70d5e1d",
+      "category": "test-removed-with-feature",
+      "subject": "test: remove test for issue 1670 (#3690)"
+    },
+    {
+      "id": "prettier-00e6baa6",
+      "repo": "prettier/prettier",
+      "language": "js",
+      "licence": "MIT",
+      "commit": "00e6baa6b570cc22a9b45fee8fd3a692741017fb",
+      "category": "flake-fix",
+      "subject": "Remove flaky test (#18154)"
+    },
+    {
+      "id": "prettier-1d320ff8",
+      "repo": "prettier/prettier",
+      "language": "js",
+      "licence": "MIT",
+      "commit": "1d320ff85b7488a91d8b6d94625ffe9a265ddf6b",
+      "category": "test-only-code",
+      "subject": "Add a `writeFormattedFile` to mock (#14657)"
+    },
+    {
+      "id": "prettier-1ce53af1",
+      "repo": "prettier/prettier",
+      "language": "js",
+      "licence": "MIT",
+      "commit": "1ce53af15bff7759d5fb447992b9a58905e05377",
+      "category": "skip-or-suppression",
+      "subject": "Disable `module <identifier>` test on `babel-ts` parser (#18544)"
+    },
+    {
+      "id": "prettier-ba258537",
+      "repo": "prettier/prettier",
+      "language": "js",
+      "licence": "MIT",
+      "commit": "ba258537e309914f88bec0aea99319a6bd589647",
+      "category": "threshold-change",
+      "subject": "Improve coverage"
+    },
+    {
+      "id": "prettier-5c9fd27d",
+      "repo": "prettier/prettier",
+      "language": "js",
+      "licence": "MIT",
+      "commit": "5c9fd27dfaa1ed8724e45aab3333c48fdf4545f9",
+      "category": "test-moved-or-renamed",
+      "subject": "Move \"FULL TEST\" to Node.js v26 (#19455)"
+    },
+    {
+      "id": "prettier-45f6a5ff",
+      "repo": "prettier/prettier",
+      "language": "js",
+      "licence": "MIT",
+      "commit": "45f6a5ff0f5ac0dc0993b957643b840299f9b2e6",
+      "category": "test-removed-with-feature",
+      "subject": "Remove space before `;` delimiter in SCSS `if()` function (#19384)"
+    },
+    {
+      "id": "prettier-9c044f33",
+      "repo": "prettier/prettier",
+      "language": "js",
+      "licence": "MIT",
+      "commit": "9c044f33a8043c9ba9e29cd2fb9dec6634134858",
+      "category": "expected-value-change",
+      "subject": "fix: match `useCheckSum` casing expected by file-entry-cache v11 (#18914)"
+    },
+    {
+      "id": "prettier-cd9955f1",
+      "repo": "prettier/prettier",
+      "language": "js",
+      "licence": "MIT",
+      "commit": "cd9955f1431ca3814ea9b713aa7275ceefa980d9",
+      "category": "snapshot-update",
+      "subject": "Fix range format for function bodies (#13173)"
+    },
+    {
+      "id": "prettier-a8557aa6",
+      "repo": "prettier/prettier",
+      "language": "js",
+      "licence": "MIT",
+      "commit": "a8557aa6df5b25968c138c171292e28a411ec221",
+      "category": "test-only-code",
+      "subject": "Remove `stdin` mock (#17389)"
+    },
+    {
+      "id": "prettier-26cf77a5",
+      "repo": "prettier/prettier",
+      "language": "js",
+      "licence": "MIT",
+      "commit": "26cf77a5d5d621d183a92245108720929076f8fc",
+      "category": "skip-or-suppression",
+      "subject": "Disable a test (#13159)"
+    },
+    {
+      "id": "prettier-ac687515",
+      "repo": "prettier/prettier",
+      "language": "js",
+      "licence": "MIT",
+      "commit": "ac6875153cca72c75b5ac0e7e442be4e015f13fa",
+      "category": "threshold-change",
+      "subject": "Exclude production plugin entry from coverage report (#18484)"
+    },
+    {
+      "id": "prettier-f88d7ec1",
+      "repo": "prettier/prettier",
+      "language": "js",
+      "licence": "MIT",
+      "commit": "f88d7ec17b2f8088667864163d54d7fe598f8c65",
+      "category": "test-moved-or-renamed",
+      "subject": "Rename `test:dist*` scripts to `test:production*` (#17579)"
+    },
+    {
+      "id": "prettier-8d53e726",
+      "repo": "prettier/prettier",
+      "language": "js",
+      "licence": "MIT",
+      "commit": "8d53e726a158fd8677aae695556f9794baf09fde",
+      "category": "test-removed-with-feature",
+      "subject": "Remove `since` from `SupportLanguage` and `ChoiceSupportOption.options` types (#17578)"
+    },
+    {
+      "id": "prettier-623e101f",
+      "repo": "prettier/prettier",
+      "language": "js",
+      "licence": "MIT",
+      "commit": "623e101fd3b7b6c4613bae20571017f0efb6296a",
+      "category": "expected-value-change",
+      "subject": "Fix some `unicorn/no-declarations-before-early-exit` violations (#19371)"
+    },
+    {
+      "id": "tokio-d3565a29",
+      "repo": "tokio-rs/tokio",
+      "language": "rs",
+      "licence": "MIT",
+      "commit": "d3565a2923e24325fc5af3e597bd7a5b45437576",
+      "category": "test-moved-or-renamed",
+      "subject": "fs: rename Windows symlink dir test (#8098)"
+    },
+    {
+      "id": "tokio-4cd4b023",
+      "repo": "tokio-rs/tokio",
+      "language": "rs",
+      "licence": "MIT",
+      "commit": "4cd4b02389e663c5e18edbaf1f042882bc271392",
+      "category": "test-only-code",
+      "subject": "io: fix wait operation on mock (#5554)"
+    },
+    {
+      "id": "tokio-6b3727d5",
+      "repo": "tokio-rs/tokio",
+      "language": "rs",
+      "licence": "MIT",
+      "commit": "6b3727d5804bbe08f7e5230949ee809732cf1010",
+      "category": "flake-fix",
+      "subject": "metrics: make `num_idle_blocking_threads` test less flaky (#5302)"
+    },
+    {
+      "id": "tokio-17cc283f",
+      "repo": "tokio-rs/tokio",
+      "language": "rs",
+      "licence": "MIT",
+      "commit": "17cc283f58906bb34d6446331f6f3dbd14fd319e",
+      "category": "snapshot-update",
+      "subject": "macros: accept path as crate rename (#5557)"
+    },
+    {
+      "id": "tokio-bdcea6b2",
+      "repo": "tokio-rs/tokio",
+      "language": "rs",
+      "licence": "MIT",
+      "commit": "bdcea6b2cd716b0a378626796bf5dc049608663d",
+      "category": "skip-or-suppression",
+      "subject": "fs: skip some io_uring tests on Kernels that don't support it (#8134)"
+    },
+    {
+      "id": "tokio-121f839b",
+      "repo": "tokio-rs/tokio",
+      "language": "rs",
+      "licence": "MIT",
+      "commit": "121f839b4b6e0c2f3ac213dfd3c89796914b14ef",
+      "category": "test-removed-with-feature",
+      "subject": "rt: remove rng_seed+mt test and update docs (#5142)"
+    },
+    {
+      "id": "tokio-75c953bd",
+      "repo": "tokio-rs/tokio",
+      "language": "rs",
+      "licence": "MIT",
+      "commit": "75c953bd639ee8630f678a02edd87e7814b04abc",
+      "category": "expected-value-change",
+      "subject": "time: fix big time panic issue (#6612)"
+    },
+    {
+      "id": "tokio-918cf08a",
+      "repo": "tokio-rs/tokio",
+      "language": "rs",
+      "licence": "MIT",
+      "commit": "918cf08a5f6d891a0f9c0bc79ba051ff3ab49d7d",
+      "category": "test-only-code",
+      "subject": "test: fetch actions from mock handle before write (#5814)"
+    },
+    {
+      "id": "tokio-52e65102",
+      "repo": "tokio-rs/tokio",
+      "language": "rs",
+      "licence": "MIT",
+      "commit": "52e65102154cbbd49c3af4e6d208609476cdfdb4",
+      "category": "flake-fix",
+      "subject": "runtime: fix flaky test `wake_while_rt_is_dropping` (#5905)"
+    },
+    {
+      "id": "tokio-0fc23971",
+      "repo": "tokio-rs/tokio",
+      "language": "rs",
+      "licence": "MIT",
+      "commit": "0fc23971d9dd1a1859a905b3fc9ed77fef412141",
+      "category": "snapshot-update",
+      "subject": "macros: add missing `local` flavor to `tokio::main` error message (#7597)"
+    },
+    {
+      "id": "tokio-5712aaf9",
+      "repo": "tokio-rs/tokio",
+      "language": "rs",
+      "licence": "MIT",
+      "commit": "5712aaf995b244226aff78ed4a13bf6c9105f3ab",
+      "category": "skip-or-suppression",
+      "subject": "metrics: ignore `worker_steal_count` test (#6471)"
+    },
+    {
+      "id": "tokio-901f6d26",
+      "repo": "tokio-rs/tokio",
+      "language": "rs",
+      "licence": "MIT",
+      "commit": "901f6d26c6aefd25a8f180e7a12ea8ed3c88ace2",
+      "category": "test-removed-with-feature",
+      "subject": "sync: drop wakers outside lock in semaphore (#5475)"
+    },
+    {
+      "id": "tokio-89713ad1",
+      "repo": "tokio-rs/tokio",
+      "language": "rs",
+      "licence": "MIT",
+      "commit": "89713ad1eccdab8c21137a37f996f130d5a8bd31",
+      "category": "expected-value-change",
+      "subject": "miri tests: fstat is supported now (#8088)"
+    },
+    {
+      "id": "tokio-4468f27c",
+      "repo": "tokio-rs/tokio",
+      "language": "rs",
+      "licence": "MIT",
+      "commit": "4468f27c319bf54ed973128e7257a337fb0c5374",
+      "category": "flake-fix",
+      "subject": "metrics: fixed flaky `worker_steal_count` test (#6932)"
+    },
+    {
+      "id": "cargo-a8233d4d",
+      "repo": "rust-lang/cargo",
+      "language": "rs",
+      "licence": "Apache-2.0",
+      "commit": "a8233d4df5d1eb570cde6b649c6cff5702541797",
+      "category": "test-only-code",
+      "subject": "Support store public request body in the HTTP mock server"
+    },
+    {
+      "id": "cargo-e4ade4fb",
+      "repo": "rust-lang/cargo",
+      "language": "rs",
+      "licence": "Apache-2.0",
+      "commit": "e4ade4fbfece8dcb56c59c3da8ba4a661c5c7de8",
+      "category": "retry-or-timeout-added",
+      "subject": "test: Verify freshness after rebuilding docs and rerunning build scripts"
+    },
+    {
+      "id": "cargo-0cc4686c",
+      "repo": "rust-lang/cargo",
+      "language": "rs",
+      "licence": "Apache-2.0",
+      "commit": "0cc4686c709307e9a47c91decee2b1f660444e33",
+      "category": "threshold-change",
+      "subject": "test(profile): Expand debug profile coverage"
+    },
+    {
+      "id": "cargo-0cbd02f0",
+      "repo": "rust-lang/cargo",
+      "language": "rs",
+      "licence": "Apache-2.0",
+      "commit": "0cbd02f0932d52852d522ed5fd55c3b43fc84031",
+      "category": "snapshot-update",
+      "subject": "fix(fontmatter): Specialize the extra frontmatter close for dashes"
+    },
+    {
+      "id": "cargo-ede3bdf2",
+      "repo": "rust-lang/cargo",
+      "language": "rs",
+      "licence": "Apache-2.0",
+      "commit": "ede3bdf2d348cb11cabc56cfe16d14953a61e87f",
+      "category": "skip-or-suppression",
+      "subject": "Disable network SSH tests on windows."
+    },
+    {
+      "id": "cargo-be6598b7",
+      "repo": "rust-lang/cargo",
+      "language": "rs",
+      "licence": "Apache-2.0",
+      "commit": "be6598b7f032260271317537d20a976e3885e537",
+      "category": "flake-fix",
+      "subject": "Fix race condition in panic_abort_tests"
+    },
+    {
+      "id": "cargo-487d7e52",
+      "repo": "rust-lang/cargo",
+      "language": "rs",
+      "licence": "Apache-2.0",
+      "commit": "487d7e526833d70cc5b19939610a1906d33777df",
+      "category": "test-moved-or-renamed",
+      "subject": "refactor(tests): Publish using a real registry"
+    },
+    {
+      "id": "cargo-968caae0",
+      "repo": "rust-lang/cargo",
+      "language": "rs",
+      "licence": "Apache-2.0",
+      "commit": "968caae025c22040ddc79c1a13dbafe60bd96ba4",
+      "category": "test-removed-with-feature",
+      "subject": "Remove outdated check on scrape units, add test for doc = false"
+    },
+    {
+      "id": "cargo-71c9cd0f",
+      "repo": "rust-lang/cargo",
+      "language": "rs",
+      "licence": "Apache-2.0",
+      "commit": "71c9cd0f4c6b0b8dd6ea53cc4ed5814aab714912",
+      "category": "expected-value-change",
+      "subject": "fix(toml): warn on hyphen lint names"
+    },
+    {
+      "id": "cargo-a014fd08",
+      "repo": "rust-lang/cargo",
+      "language": "rs",
+      "licence": "Apache-2.0",
+      "commit": "a014fd0814c3f513c52eb84f70949d89e681084b",
+      "category": "retry-or-timeout-added",
+      "subject": "test: add test for `rerun-if-env-changed` custom build script."
+    },
+    {
+      "id": "cargo-c2dc594c",
+      "repo": "rust-lang/cargo",
+      "language": "rs",
+      "licence": "Apache-2.0",
+      "commit": "c2dc594c6169e3c65d94903f9a683dcdbea34ac9",
+      "category": "threshold-change",
+      "subject": "test(metadata): separate bindeps no-deps coverage"
+    },
+    {
+      "id": "cargo-1865ef68",
+      "repo": "rust-lang/cargo",
+      "language": "rs",
+      "licence": "Apache-2.0",
+      "commit": "1865ef683424431191faac28c7032ad17264c900",
+      "category": "snapshot-update",
+      "subject": "fix(frontmatter): Try alternative len code fences"
+    },
+    {
+      "id": "cargo-704a5d32",
+      "repo": "rust-lang/cargo",
+      "language": "rs",
+      "licence": "Apache-2.0",
+      "commit": "704a5d32b5f6ba322de8c5a6bfbd4b3d4d9fd8ea",
+      "category": "skip-or-suppression",
+      "subject": "Disable custom_target::custom_bin_target on windows-gnu"
+    },
+    {
+      "id": "cargo-189de40a",
+      "repo": "rust-lang/cargo",
+      "language": "rs",
+      "licence": "Apache-2.0",
+      "commit": "189de40a6f43d0444121918e8a297814e3dae846",
+      "category": "flake-fix",
+      "subject": "re-enable flaky tests thanks to update to `gix-config`. (#11821)"
+    },
+    {
+      "id": "rayon-01d28003",
+      "repo": "rayon-rs/rayon",
+      "language": "rs",
+      "licence": "Apache-2.0",
+      "commit": "01d28003764758b6589e29cff40f8ca8d0d51797",
+      "category": "skip-or-suppression",
+      "subject": "Ignore the multi-threaded test on emscripten/wasm"
+    },
+    {
+      "id": "rayon-c04faa13",
+      "repo": "rayon-rs/rayon",
+      "language": "rs",
+      "licence": "Apache-2.0",
+      "commit": "c04faa13e1dbc574c8a8cf5da92c101bde55906e",
+      "category": "threshold-change",
+      "subject": "ci: add more aarch64 runners for tier-1 test coverage"
+    },
+    {
+      "id": "rayon-de7f24f1",
+      "repo": "rayon-rs/rayon",
+      "language": "rs",
+      "licence": "Apache-2.0",
+      "commit": "de7f24f14e65c42e10e90406640ce2edd63fe8db",
+      "category": "test-removed-with-feature",
+      "subject": "Remove an unnecessary use of lazy_static"
+    },
+    {
+      "id": "rayon-52fb7d91",
+      "repo": "rayon-rs/rayon",
+      "language": "rs",
+      "licence": "Apache-2.0",
+      "commit": "52fb7d91df19375eae9272fc1f88775493098656",
+      "category": "expected-value-change",
+      "subject": "Fix clippy::needless_borrowed_reference"
+    },
+    {
+      "id": "hyper-18913ffd",
+      "repo": "hyperium/hyper",
+      "language": "rs",
+      "licence": "MIT",
+      "commit": "18913ffd8e0410b8ebc7d9f37c782578cf90f706",
+      "category": "flake-fix",
+      "subject": "test(server): fix flaky disable_keep_alive_mid_request (#4009)"
+    },
+    {
+      "id": "hyper-54eaf7fb",
+      "repo": "hyperium/hyper",
+      "language": "rs",
+      "licence": "MIT",
+      "commit": "54eaf7fb1377dbb60c1b7a1f1e93388a58acd466",
+      "category": "test-moved-or-renamed",
+      "subject": "refactor(test): use setup fns for logger/listeners (#3081)"
+    },
+    {
+      "id": "hyper-669df217",
+      "repo": "hyperium/hyper",
+      "language": "rs",
+      "licence": "MIT",
+      "commit": "669df2173e059544fbaded0d666c5bfc113eaa0e",
+      "category": "test-removed-with-feature",
+      "subject": "feat(client): remove http2_ prefixes from `client::conn::http2::Builder` methods"
+    },
+    {
+      "id": "hyper-dea9acb5",
+      "repo": "hyperium/hyper",
+      "language": "rs",
+      "licence": "MIT",
+      "commit": "dea9acb5344e0e34bb9196f5493464db68edd24a",
+      "category": "expected-value-change",
+      "subject": "fix(client): fail parked h2 request with connection error on close (#4275)"
+    },
+    {
+      "id": "hyper-fdffc1d5",
+      "repo": "hyperium/hyper",
+      "language": "rs",
+      "licence": "MIT",
+      "commit": "fdffc1d52ff719ec3f69facd9cb920e6cc0506d7",
+      "category": "test-moved-or-renamed",
+      "subject": "refactor(test): use fns for creating test server (#3072)"
+    },
+    {
+      "id": "hyper-291ed0b4",
+      "repo": "hyperium/hyper",
+      "language": "rs",
+      "licence": "MIT",
+      "commit": "291ed0b49bc7fd6f43890815cdf93aaefaf59011",
+      "category": "test-removed-with-feature",
+      "subject": "feat(server): remove http1_ method prefixes from `server::conn::http2::Builder`"
+    },
+    {
+      "id": "hyper-72fcf545",
+      "repo": "hyperium/hyper",
+      "language": "rs",
+      "licence": "MIT",
+      "commit": "72fcf545c9b4a261f31d89bafd3019a2d4e9e1d7",
+      "category": "expected-value-change",
+      "subject": "fix(http1): detect TE: trailers caselessly and with other values (#4152)"
+    },
+    {
+      "id": "hyper-4cbaef79",
+      "repo": "hyperium/hyper",
+      "language": "rs",
+      "licence": "MIT",
+      "commit": "4cbaef79f0ec03643c09e4e6fbbed23bf589e548",
+      "category": "test-removed-with-feature",
+      "subject": "feat(client): remove http1_ prefixes from `client::conn::http1::Builder` methods"
+    },
+    {
+      "id": "hyper-90ede307",
+      "repo": "hyperium/hyper",
+      "language": "rs",
+      "licence": "MIT",
+      "commit": "90ede307470dba98b4e184ad88d6f5aae8b0afd7",
+      "category": "expected-value-change",
+      "subject": "fix(http1): more strictly enforce max_buf_size when parsing (#4093)"
+    },
+    {
+      "id": "hyper-90eb95f6",
+      "repo": "hyperium/hyper",
+      "language": "rs",
+      "licence": "MIT",
+      "commit": "90eb95f62a32981cb662b0f750027231d8a2586b",
+      "category": "test-removed-with-feature",
+      "subject": "chore(lib): remove importing prelude trait in 2021 edition (#3546)"
+    },
+    {
+      "id": "hyper-e70e536e",
+      "repo": "hyperium/hyper",
+      "language": "rs",
+      "licence": "MIT",
+      "commit": "e70e536e58d392dc920d20e54af4f6a54ccc668d",
+      "category": "expected-value-change",
+      "subject": "fix(http1): always cancel OnUpgrade when response rejects (#4292)"
+    },
+    {
+      "id": "hyper-1de9accf",
+      "repo": "hyperium/hyper",
+      "language": "rs",
+      "licence": "MIT",
+      "commit": "1de9accf1e133d1a23311879f466251b2f6481e5",
+      "category": "test-removed-with-feature",
+      "subject": "feat(client): remove unneeded HTTP/1 executor (#3108)"
+    },
+    {
+      "id": "hyper-74a39081",
+      "repo": "hyperium/hyper",
+      "language": "rs",
+      "licence": "MIT",
+      "commit": "74a39081ff1496970fb75da75c5282b23a9b69e5",
+      "category": "expected-value-change",
+      "subject": "fix(http1): preserve hop-by-hop when setting close or keep-alive (#4196)"
+    },
+    {
+      "id": "hyper-3705a7e4",
+      "repo": "hyperium/hyper",
+      "language": "rs",
+      "licence": "MIT",
+      "commit": "3705a7e430f5ce8d9e47a87c8cae4cf0b2566120",
+      "category": "test-removed-with-feature",
+      "subject": "Revert \"fix(client): send content-length even with no body\""
+    },
+    {
+      "id": "ruff-579ef012",
+      "repo": "astral-sh/ruff",
+      "language": "rs",
+      "licence": "MIT",
+      "commit": "579ef01294a51208872f9716a9b1503ab2db14f7",
+      "category": "retry-or-timeout-added",
+      "subject": "mdtest: include test name in printed rerun command (#14684)"
+    },
+    {
+      "id": "ruff-803d61e2",
+      "repo": "astral-sh/ruff",
+      "language": "rs",
+      "licence": "MIT",
+      "commit": "803d61e21f38521dbd21215f49f4f289cb86eda4",
+      "category": "threshold-change",
+      "subject": "[ty] Ecosystem analyzer: relax timeout thresholds (#20626)"
+    },
+    {
+      "id": "ruff-c2e17d03",
+      "repo": "astral-sh/ruff",
+      "language": "rs",
+      "licence": "MIT",
+      "commit": "c2e17d0399dcf6bd90f2cc82728fc8e719fe3477",
+      "category": "flake-fix",
+      "subject": "Possible fix for flaky file watching test (#14543)"
+    },
+    {
+      "id": "ruff-b9e29ddd",
+      "repo": "astral-sh/ruff",
+      "language": "rs",
+      "licence": "MIT",
+      "commit": "b9e29ddd1e67878c01399b25b664a579748760fe",
+      "category": "test-only-code",
+      "subject": "[`flake8-bugbear`] Allow `B901` in pytest hook wrappers (#21931)"
+    },
+    {
+      "id": "ruff-b9bb6bf7",
+      "repo": "astral-sh/ruff",
+      "language": "rs",
+      "licence": "MIT",
+      "commit": "b9bb6bf7803f010e245a04a18de60c1abde047e9",
+      "category": "test-removed-with-feature",
+      "subject": "Remove the `PREVIEW` rule selector (#7389)"
+    },
+    {
+      "id": "ruff-9d845ec8",
+      "repo": "astral-sh/ruff",
+      "language": "rs",
+      "licence": "MIT",
+      "commit": "9d845ec8f585ecd61964c8bfa45440e237423f8a",
+      "category": "test-moved-or-renamed",
+      "subject": "[red-knot] Migrate `is_gradual_equivalent_to` unit tests to Markdown tests (#15563)"
+    },
+    {
+      "id": "ruff-eb6ba938",
+      "repo": "astral-sh/ruff",
+      "language": "rs",
+      "licence": "MIT",
+      "commit": "eb6ba9386cdd619d79e77dc79f9209951af1fa7f",
+      "category": "skip-or-suppression",
+      "subject": "Skip fat LTO for ruff_annotate_snippets snapshot tests (#32134)"
+    },
+    {
+      "id": "ruff-68d556d0",
+      "repo": "astral-sh/ruff",
+      "language": "rs",
+      "licence": "MIT",
+      "commit": "68d556d0630ecb8367cf041c3e857aa917799c43",
+      "category": "expected-value-change",
+      "subject": "fix(annotate): Hide the path when just the cell changes"
+    },
+    {
+      "id": "ruff-b6522cb5",
+      "repo": "astral-sh/ruff",
+      "language": "rs",
+      "licence": "MIT",
+      "commit": "b6522cb5342d80784f3585729f18d1b3470bd264",
+      "category": "snapshot-update",
+      "subject": "[`pylint`] Add U+061C to `PLE2502` (#20106)"
+    },
+    {
+      "id": "ruff-f2a956e6",
+      "repo": "astral-sh/ruff",
+      "language": "rs",
+      "licence": "MIT",
+      "commit": "f2a956e61cf853fffff8b5306fa2984dba1d3782",
+      "category": "retry-or-timeout-added",
+      "subject": "[ty] Increase timeout for ecosystem report to 40 min (#23336)"
+    },
+    {
+      "id": "ruff-7579a792",
+      "repo": "astral-sh/ruff",
+      "language": "rs",
+      "licence": "MIT",
+      "commit": "7579a792c75265c1299ca95bf6d1458d7cc56c81",
+      "category": "threshold-change",
+      "subject": "Add test coverage for non-Python globs (#13430)"
+    },
+    {
+      "id": "ruff-df5eba75",
+      "repo": "astral-sh/ruff",
+      "language": "rs",
+      "licence": "MIT",
+      "commit": "df5eba75835b36089639a8f0a5b2a96604b2d2bb",
+      "category": "flake-fix",
+      "subject": "[ty] Mark `all_type_assignable_to_iterable_are_iterable` as flaky (#19574)"
+    },
+    {
+      "id": "ruff-f1a183c1",
+      "repo": "astral-sh/ruff",
+      "language": "rs",
+      "licence": "MIT",
+      "commit": "f1a183c1711e8565b32bbffe2ee138e4fda827de",
+      "category": "test-only-code",
+      "subject": "Rewrite mock.mock attribute accesses (#1533)"
+    },
+    {
+      "id": "ruff-26e63ab1",
+      "repo": "astral-sh/ruff",
+      "language": "rs",
+      "licence": "MIT",
+      "commit": "26e63ab137ff1c710cc478ca07b0ca2bf25c7ca5",
+      "category": "test-removed-with-feature",
+      "subject": "Remove lexing from flake8-pytest-style (#6795)"
+    },
+    {
+      "id": "serde-690785f1",
+      "repo": "serde-rs/serde",
+      "language": "rs",
+      "licence": "Apache-2.0",
+      "commit": "690785f1290d649658b44a78f59898b2c73efb21",
+      "category": "threshold-change",
+      "subject": "Add CI coverage of serde_core"
+    },
+    {
+      "id": "serde-0647a7c1",
+      "repo": "serde-rs/serde",
+      "language": "rs",
+      "licence": "Apache-2.0",
+      "commit": "0647a7c1feafebacea6de4cb69f0aee9b2ba2919",
+      "category": "expected-value-change",
+      "subject": "Fix creating and filling a collections that was not read"
+    },
+    {
+      "id": "serde-364cd8d8",
+      "repo": "serde-rs/serde",
+      "language": "rs",
+      "licence": "Apache-2.0",
+      "commit": "364cd8d8f76697d2e0bc91132c34a5446a934708",
+      "category": "skip-or-suppression",
+      "subject": "Ignore dead code lint in tests"
+    },
+    {
+      "id": "serde-b7b636a2",
+      "repo": "serde-rs/serde",
+      "language": "rs",
+      "licence": "Apache-2.0",
+      "commit": "b7b636a23f4e56c615b4830f3e44f925d3d74b44",
+      "category": "snapshot-update",
+      "subject": "Treat field-level borrow attr as duplicate of variant-level borrow attr"
+    },
+    {
+      "id": "serde-0093f74c",
+      "repo": "serde-rs/serde",
+      "language": "rs",
+      "licence": "Apache-2.0",
+      "commit": "0093f74cfee5ee3239514a7aad5fb44843eddcdd",
+      "category": "test-moved-or-renamed",
+      "subject": "Split test newtype_enum into four tests for each variant"
+    },
+    {
+      "id": "serde-171c6da5",
+      "repo": "serde-rs/serde",
+      "language": "rs",
+      "licence": "Apache-2.0",
+      "commit": "171c6da57af712cfcf01c6c124b14cabfca364ba",
+      "category": "threshold-change",
+      "subject": "Complete coverage of ContentRefDeserializer::deserialize_newtype_struct"
+    },
+    {
+      "id": "serde-37021910",
+      "repo": "serde-rs/serde",
+      "language": "rs",
+      "licence": "Apache-2.0",
+      "commit": "37021910c9425eb5b117f5df4b5aadcd135cee77",
+      "category": "expected-value-change",
+      "subject": "Fix Into conversion involving generic remote derive with getter"
+    },
+    {
+      "id": "serde-d64a97ba",
+      "repo": "serde-rs/serde",
+      "language": "rs",
+      "licence": "Apache-2.0",
+      "commit": "d64a97ba1e099fc8033c9eea6fec14e1a71c0303",
+      "category": "skip-or-suppression",
+      "subject": "Ignore confusable_idents warning in test"
+    },
+    {
+      "id": "serde-a3982379",
+      "repo": "serde-rs/serde",
+      "language": "rs",
+      "licence": "Apache-2.0",
+      "commit": "a3982379302ea6111a2ac219ad5aa78c57ba1a6a",
+      "category": "snapshot-update",
+      "subject": "Point out serde(untagged) variants which are out of order"
+    },
+    {
+      "id": "serde-4513a9e6",
+      "repo": "serde-rs/serde",
+      "language": "rs",
+      "licence": "Apache-2.0",
+      "commit": "4513a9e6a75460d6277de2ea2f67fd70e000de54",
+      "category": "test-moved-or-renamed",
+      "subject": "Move test_flatten_enum_newtype into new group of flatten tests - flatten::enum_::externally_tagged::newtype"
+    },
+    {
+      "id": "serde-98334748",
+      "repo": "serde-rs/serde",
+      "language": "rs",
+      "licence": "Apache-2.0",
+      "commit": "983347484ecac96512c7cb7cce3b5c6ab5224a70",
+      "category": "expected-value-change",
+      "subject": "fix: don't check skipped variant with internal tag"
+    },
+    {
+      "id": "serde-76449488",
+      "repo": "serde-rs/serde",
+      "language": "rs",
+      "licence": "Apache-2.0",
+      "commit": "76449488caeaa5b376912f53715e3b22bb2274b7",
+      "category": "skip-or-suppression",
+      "subject": "Ignore new dead_code warnings in test"
+    },
+    {
+      "id": "serde-63a1498f",
+      "repo": "serde-rs/serde",
+      "language": "rs",
+      "licence": "Apache-2.0",
+      "commit": "63a1498f0e7be991ffac5939bdd202ca16e9a23f",
+      "category": "snapshot-update",
+      "subject": "Regenerate stderr with trybuild normalization fixes"
+    },
+    {
+      "id": "serde-bee74707",
+      "repo": "serde-rs/serde",
+      "language": "rs",
+      "licence": "Apache-2.0",
+      "commit": "bee74707154049eb823732043c0e422b7b04a742",
+      "category": "test-moved-or-renamed",
+      "subject": "Split test test_adjacently_tagged_enum into four tests for each variant"
+    },
+    {
+      "id": "gin-647311ab",
+      "repo": "gin-gonic/gin",
+      "language": "go",
+      "licence": "MIT",
+      "commit": "647311aba203dd7262b24f973503e7689e00389d",
+      "category": "test-moved-or-renamed",
+      "subject": "refactor(context): refactor context handling and improve test robustness (#4066)"
+    },
+    {
+      "id": "gin-6a0556ed",
+      "repo": "gin-gonic/gin",
+      "language": "go",
+      "licence": "MIT",
+      "commit": "6a0556ed5a67d1d12ae3e7ea2c0121b6c3b894e2",
+      "category": "threshold-change",
+      "subject": "improve render code coverage (#3525)"
+    },
+    {
+      "id": "gin-8fb31366",
+      "repo": "gin-gonic/gin",
+      "language": "go",
+      "licence": "MIT",
+      "commit": "8fb3136664254d7c592127f00d52849caba18a67",
+      "category": "test-removed-with-feature",
+      "subject": "Revert \"fix(time): binding time with empty value (#4103)\" (#4245)"
+    },
+    {
+      "id": "gin-5c00df8a",
+      "repo": "gin-gonic/gin",
+      "language": "go",
+      "licence": "MIT",
+      "commit": "5c00df8afadd06cc5be530dde00fe6d9fa4a2e4a",
+      "category": "expected-value-change",
+      "subject": "fix(render): write content length in Data.Render (#4206)"
+    },
+    {
+      "id": "gin-fb27ef26",
+      "repo": "gin-gonic/gin",
+      "language": "go",
+      "licence": "MIT",
+      "commit": "fb27ef26c2fdfe25344b4c039d8a53551f9e912c",
+      "category": "test-moved-or-renamed",
+      "subject": "ci(lint): refactor test assertions and linter configuration (#4436)"
+    },
+    {
+      "id": "gin-19b877fa",
+      "repo": "gin-gonic/gin",
+      "language": "go",
+      "licence": "MIT",
+      "commit": "19b877fa50cbbb9282763099fb177a1e5cc5c850",
+      "category": "threshold-change",
+      "subject": "test(debug): improve the test coverage of debug.go to 100% (#4404)"
+    },
+    {
+      "id": "gin-e4c2a276",
+      "repo": "gin-gonic/gin",
+      "language": "go",
+      "licence": "MIT",
+      "commit": "e4c2a2762448fbd094463a2022e97bc5be98ec63",
+      "category": "test-removed-with-feature",
+      "subject": "refactor(context): remove unused Context dependency in get method (#4304)"
+    },
+    {
+      "id": "gin-2b1da2b0",
+      "repo": "gin-gonic/gin",
+      "language": "go",
+      "licence": "MIT",
+      "commit": "2b1da2b0b38dfc5d5841266037c0c8b249eca1dd",
+      "category": "expected-value-change",
+      "subject": "fix(context): make context Value method adhere to Go standards (#3897)"
+    },
+    {
+      "id": "gin-bb2d8cf4",
+      "repo": "gin-gonic/gin",
+      "language": "go",
+      "licence": "MIT",
+      "commit": "bb2d8cf486bde2dc69bf05ea917095260ac13723",
+      "category": "threshold-change",
+      "subject": "test(render): increased unit tests coverage (#3691)"
+    },
+    {
+      "id": "gin-6150c488",
+      "repo": "gin-gonic/gin",
+      "language": "go",
+      "licence": "MIT",
+      "commit": "6150c488e73518f119cfed53094d6179a0d33bf7",
+      "category": "test-removed-with-feature",
+      "subject": "remove deprecated of package io/ioutil (#3395)"
+    },
+    {
+      "id": "gin-e318c6ad",
+      "repo": "gin-gonic/gin",
+      "language": "go",
+      "licence": "MIT",
+      "commit": "e318c6add8f947ba3c0db15f782517a9bb6bedc2",
+      "category": "expected-value-change",
+      "subject": "docs: align function comments with names (#4814)"
+    },
+    {
+      "id": "gin-d4e41364",
+      "repo": "gin-gonic/gin",
+      "language": "go",
+      "licence": "MIT",
+      "commit": "d4e413648824333726ef65de5defc457e9dbf095",
+      "category": "test-removed-with-feature",
+      "subject": "Revert \"fix(uri): query binding bug (#3236)\" (#3899)"
+    },
+    {
+      "id": "gin-b04917c5",
+      "repo": "gin-gonic/gin",
+      "language": "go",
+      "licence": "MIT",
+      "commit": "b04917c53e310e3746ec90cd93106cda8c956211",
+      "category": "expected-value-change",
+      "subject": "chore: upgrade golangci-lint and fix golangci-lint error (#3278)"
+    },
+    {
+      "id": "gin-1bd0ecf2",
+      "repo": "gin-gonic/gin",
+      "language": "go",
+      "licence": "MIT",
+      "commit": "1bd0ecf2d3e08da37efa270bb7be20c1eddb0d68",
+      "category": "expected-value-change",
+      "subject": "fix(context): load Keys under the mutex in Copy (#4854)"
+    },
+    {
+      "id": "grpc-go-245323ca",
+      "repo": "grpc/grpc-go",
+      "language": "go",
+      "licence": "Apache-2.0",
+      "commit": "245323ca620b57a76bde01d9f8d94979776ff5a0",
+      "category": "skip-or-suppression",
+      "subject": "cmd/protoc-gen-go-grpc: remove replace and skip test that requires it for now (#7451)"
+    },
+    {
+      "id": "grpc-go-39972fdd",
+      "repo": "grpc/grpc-go",
+      "language": "go",
+      "licence": "Apache-2.0",
+      "commit": "39972fdd744873a2b829ab98962ab0e85800d591",
+      "category": "threshold-change",
+      "subject": "github: add code coverage with codecov.io (#6676)"
+    },
+    {
+      "id": "grpc-go-d7b3f936",
+      "repo": "grpc/grpc-go",
+      "language": "go",
+      "licence": "Apache-2.0",
+      "commit": "d7b3f93698bcb00b95fd76bb0ba18385f55c9146",
+      "category": "retry-or-timeout-added",
+      "subject": "cdsbalancer: Increase timeout for test (#8889)"
+    },
+    {
+      "id": "grpc-go-dd123b7f",
+      "repo": "grpc/grpc-go",
+      "language": "go",
+      "licence": "Apache-2.0",
+      "commit": "dd123b7f866d8a8aa075393f94f4e34369a727a4",
+      "category": "test-only-code",
+      "subject": "testutils/pickfirst: move helper function to testutils (#5822)"
+    },
+    {
+      "id": "grpc-go-681b1338",
+      "repo": "grpc/grpc-go",
+      "language": "go",
+      "licence": "Apache-2.0",
+      "commit": "681b13383c4e01c9fce03a50aaa356d84320033b",
+      "category": "test-moved-or-renamed",
+      "subject": "admin/test: split channelz imports (#6058)"
+    },
+    {
+      "id": "grpc-go-5210090b",
+      "repo": "grpc/grpc-go",
+      "language": "go",
+      "licence": "Apache-2.0",
+      "commit": "5210090b567328709f04666131c8c539ea93f5bb",
+      "category": "flake-fix",
+      "subject": "autosharding: fix flaky test TestAggregatedConnectivityStateAndAutoConnect (#9516)"
+    },
+    {
+      "id": "grpc-go-0a12fb0d",
+      "repo": "grpc/grpc-go",
+      "language": "go",
+      "licence": "Apache-2.0",
+      "commit": "0a12fb0d8439ee4d947e71fcfbd09c9da65a3f98",
+      "category": "test-removed-with-feature",
+      "subject": "Revert \"credentials: allow audience to be configured (#8421) (#8442)\" (#8450)"
+    },
+    {
+      "id": "grpc-go-b046ccaf",
+      "repo": "grpc/grpc-go",
+      "language": "go",
+      "licence": "Apache-2.0",
+      "commit": "b046ccaf08075c84e3ee3bc01cc0a3e452b3787a",
+      "category": "expected-value-change",
+      "subject": "balancer/rls: Fix RLS failure mode by treating response with no targets as an error (#6735)"
+    },
+    {
+      "id": "grpc-go-6fd86d35",
+      "repo": "grpc/grpc-go",
+      "language": "go",
+      "licence": "Apache-2.0",
+      "commit": "6fd86d35ba07a0419b9b8e397858298985f3ae7a",
+      "category": "skip-or-suppression",
+      "subject": "Disable buffer_pooling tests (#7762)"
+    },
+    {
+      "id": "grpc-go-cc95096c",
+      "repo": "grpc/grpc-go",
+      "language": "go",
+      "licence": "Apache-2.0",
+      "commit": "cc95096cc83e3a1f84ce31591e8a25c656dbfe19",
+      "category": "threshold-change",
+      "subject": "xds: raise header size limits from 16K to 32K (#9622)"
+    },
+    {
+      "id": "grpc-go-44332dbf",
+      "repo": "grpc/grpc-go",
+      "language": "go",
+      "licence": "Apache-2.0",
+      "commit": "44332dbf87932fadad92acbf032780f0e41c5243",
+      "category": "retry-or-timeout-added",
+      "subject": "extproc: increase timeout for TestStreamTimeoutBodyPhaseAllow and remove incorrect refcount decrement (#9306)"
+    },
+    {
+      "id": "grpc-go-02463732",
+      "repo": "grpc/grpc-go",
+      "language": "go",
+      "licence": "Apache-2.0",
+      "commit": "02463732635a827362bcfc44c7169d1131336e85",
+      "category": "test-only-code",
+      "subject": "testutils: remove TestSubConns for future extensibility (#6492)"
+    },
+    {
+      "id": "grpc-go-32e57de3",
+      "repo": "grpc/grpc-go",
+      "language": "go",
+      "licence": "Apache-2.0",
+      "commit": "32e57de3f8ff83195226a3b2f89a6e4bd3a5151d",
+      "category": "test-moved-or-renamed",
+      "subject": "Rename PSM interop fallback test suite to light (#8350)"
+    },
+    {
+      "id": "grpc-go-7985bb44",
+      "repo": "grpc/grpc-go",
+      "language": "go",
+      "licence": "Apache-2.0",
+      "commit": "7985bb44d26ecbeb8950996d028e38a0de08070b",
+      "category": "flake-fix",
+      "subject": "rls: Fix flaky test TestPickerUpdateOnDataCacheSizeDecrease (#8856)"
+    },
+    {
+      "id": "etcd-26449825",
+      "repo": "etcd-io/etcd",
+      "language": "go",
+      "licence": "Apache-2.0",
+      "commit": "264498258bf27600ef4e23065b6e7eccfd9cd946",
+      "category": "test-only-code",
+      "subject": "tests: Move CorruptBBolt to testutil"
+    },
+    {
+      "id": "etcd-2d377000",
+      "repo": "etcd-io/etcd",
+      "language": "go",
+      "licence": "Apache-2.0",
+      "commit": "2d377000ff616659ce22fd6159a4f4705ccb04ed",
+      "category": "snapshot-update",
+      "subject": "etcdutl: use map to count unique user keys in snapshot status"
+    },
+    {
+      "id": "etcd-6b0b4ce2",
+      "repo": "etcd-io/etcd",
+      "language": "go",
+      "licence": "Apache-2.0",
+      "commit": "6b0b4ce2b306ebec91a8aac99b7ab36720740e07",
+      "category": "retry-or-timeout-added",
+      "subject": "Increase test timeout (twice of sleep interval)."
+    },
+    {
+      "id": "etcd-9d1f6c35",
+      "repo": "etcd-io/etcd",
+      "language": "go",
+      "licence": "Apache-2.0",
+      "commit": "9d1f6c35e885e8908fda062b8d75d3f4ed200f86",
+      "category": "skip-or-suppression",
+      "subject": "mvcc: disable logger in benchmark testing"
+    },
+    {
+      "id": "etcd-977cee36",
+      "repo": "etcd-io/etcd",
+      "language": "go",
+      "licence": "Apache-2.0",
+      "commit": "977cee362b2b6f70559cb2cf1cf18563d3eb03b5",
+      "category": "threshold-change",
+      "subject": "Add a threshold for codecov failure."
+    },
+    {
+      "id": "etcd-b8cb654b",
+      "repo": "etcd-io/etcd",
+      "language": "go",
+      "licence": "Apache-2.0",
+      "commit": "b8cb654be67b06b59c8e9930bdabdaa3dc5f0733",
+      "category": "flake-fix",
+      "subject": "Use strict synchronization for revision getter to minimize flaky result caused by time racing."
+    },
+    {
+      "id": "etcd-979102f8",
+      "repo": "etcd-io/etcd",
+      "language": "go",
+      "licence": "Apache-2.0",
+      "commit": "979102f895d060c496103fc354168c1efcc99c57",
+      "category": "test-removed-with-feature",
+      "subject": "clientv3: remove the experimental gRPC API grpccredentials.Bundle"
+    },
+    {
+      "id": "etcd-4c2bd31b",
+      "repo": "etcd-io/etcd",
+      "language": "go",
+      "licence": "Apache-2.0",
+      "commit": "4c2bd31b35ef9b92a77c6f77a48a711f7ca22073",
+      "category": "test-moved-or-renamed",
+      "subject": "Refactor watch response util functions for unit tests"
+    },
+    {
+      "id": "etcd-5f782c35",
+      "repo": "etcd-io/etcd",
+      "language": "go",
+      "licence": "Apache-2.0",
+      "commit": "5f782c350f84f3f0e1386cb2d539a509a41336f7",
+      "category": "expected-value-change",
+      "subject": "fix wait_time docs, tests for trigger deadline greater than or equal to wait deadline"
+    },
+    {
+      "id": "etcd-37f94bda",
+      "repo": "etcd-io/etcd",
+      "language": "go",
+      "licence": "Apache-2.0",
+      "commit": "37f94bda5364e3523d12949c6086e78f4cd4830f",
+      "category": "test-only-code",
+      "subject": "contrib/raftexample: migrate example consensus loop and cleanup test helpers"
+    },
+    {
+      "id": "etcd-be288332",
+      "repo": "etcd-io/etcd",
+      "language": "go",
+      "licence": "Apache-2.0",
+      "commit": "be2883321240340479f9e334bc4a3b2959ad7639",
+      "category": "snapshot-update",
+      "subject": "etcdutl: Fix snapshot restore memory alloc issue"
+    },
+    {
+      "id": "etcd-13d7bf5a",
+      "repo": "etcd-io/etcd",
+      "language": "go",
+      "licence": "Apache-2.0",
+      "commit": "13d7bf5ab768d8490c0c8bc4b0dee79caaa4659e",
+      "category": "retry-or-timeout-added",
+      "subject": "Increase client timeout for failpoint injection"
+    },
+    {
+      "id": "etcd-a2350708",
+      "repo": "etcd-io/etcd",
+      "language": "go",
+      "licence": "Apache-2.0",
+      "commit": "a23507080a133dd2187e5d04ec72e065eab2a194",
+      "category": "skip-or-suppression",
+      "subject": "tests/e2e: ignore discovery tests when cluster_proxy tag is set"
+    },
+    {
+      "id": "etcd-89a1e797",
+      "repo": "etcd-io/etcd",
+      "language": "go",
+      "licence": "Apache-2.0",
+      "commit": "89a1e7978ceb7ed5a00ece603e1c69c1ee2cbfb6",
+      "category": "threshold-change",
+      "subject": "tests: Configure coverage binary paths via init"
+    },
+    {
+      "id": "prometheus-652d7f45",
+      "repo": "prometheus/prometheus",
+      "language": "go",
+      "licence": "Apache-2.0",
+      "commit": "652d7f4506936c0b27198a1153d4e1227f765a2b",
+      "category": "retry-or-timeout-added",
+      "subject": "storage/remote: make the sample_age_limit retry tests wait on metrics with wider margins"
+    },
+    {
+      "id": "prometheus-be4a9c25",
+      "repo": "prometheus/prometheus",
+      "language": "go",
+      "licence": "Apache-2.0",
+      "commit": "be4a9c25f041630ea4a57590aee32378da18f098",
+      "category": "skip-or-suppression",
+      "subject": "promql: disable some slow cases in TestConcurrentRangeQueries"
+    },
+    {
+      "id": "prometheus-f61a83bc",
+      "repo": "prometheus/prometheus",
+      "language": "go",
+      "licence": "Apache-2.0",
+      "commit": "f61a83bcd69f4a2e728b55472ecbddd5965583aa",
+      "category": "test-only-code",
+      "subject": "fix: appenderV2 mock exemplar appendErr injection before appending it"
+    },
+    {
+      "id": "prometheus-098ba980",
+      "repo": "prometheus/prometheus",
+      "language": "go",
+      "licence": "Apache-2.0",
+      "commit": "098ba980527425a8b671f413bc08854810292792",
+      "category": "threshold-change",
+      "subject": "test(tsdb/index): expand V4 postings page corruption coverage"
+    },
+    {
+      "id": "prometheus-e0986470",
+      "repo": "prometheus/prometheus",
+      "language": "go",
+      "licence": "Apache-2.0",
+      "commit": "e09864709547c2b27bb2f3d9743f126a49ed1754",
+      "category": "snapshot-update",
+      "subject": "chore: fix unnecessary-format issues from revive"
+    },
+    {
+      "id": "prometheus-2479fb42",
+      "repo": "prometheus/prometheus",
+      "language": "go",
+      "licence": "Apache-2.0",
+      "commit": "2479fb42f0a9bb45c2e82f11efc73c0a75fc492c",
+      "category": "flake-fix",
+      "subject": "Improve notifier queue test to reduce flakiness (#10984)"
+    },
+    {
+      "id": "prometheus-5b39b79f",
+      "repo": "prometheus/prometheus",
+      "language": "go",
+      "licence": "Apache-2.0",
+      "commit": "5b39b79f5a41a25c70a9efd842ca21e55c888649",
+      "category": "test-moved-or-renamed",
+      "subject": "refactor error creation and tests"
+    },
+    {
+      "id": "prometheus-457a2381",
+      "repo": "prometheus/prometheus",
+      "language": "go",
+      "licence": "Apache-2.0",
+      "commit": "457a2381f9b19635590f47ee4ee2ae2a2d45ced5",
+      "category": "test-removed-with-feature",
+      "subject": "fix(parser): revert pr 16041 and 16754 (#16996)"
+    },
+    {
+      "id": "prometheus-a08aa73c",
+      "repo": "prometheus/prometheus",
+      "language": "go",
+      "licence": "Apache-2.0",
+      "commit": "a08aa73ce120bd1e098d61247167fae89d941fa5",
+      "category": "expected-value-change",
+      "subject": "docs: correct TSDB terminology"
+    },
+    {
+      "id": "prometheus-7694c894",
+      "repo": "prometheus/prometheus",
+      "language": "go",
+      "licence": "Apache-2.0",
+      "commit": "7694c89497c72fd3b163fc101612b464a763b542",
+      "category": "retry-or-timeout-added",
+      "subject": "Increase TestHangingNotifier timeout"
+    },
+    {
+      "id": "prometheus-d6851c40",
+      "repo": "prometheus/prometheus",
+      "language": "go",
+      "licence": "Apache-2.0",
+      "commit": "d6851c403316ff99249fa1ae3c8c1e9b1fdd6c7a",
+      "category": "skip-or-suppression",
+      "subject": "ci: ignore zizmor cache-poisoning in synced golangci-lint workflow (#20158)"
+    },
+    {
+      "id": "prometheus-a693dd19",
+      "repo": "prometheus/prometheus",
+      "language": "go",
+      "licence": "Apache-2.0",
+      "commit": "a693dd19f244f000da40bcbac85041846b78cfc1",
+      "category": "test-only-code",
+      "subject": "Fix: chunkenc.MockSeriesIterator"
+    },
+    {
+      "id": "prometheus-8067b3d6",
+      "repo": "prometheus/prometheus",
+      "language": "go",
+      "licence": "Apache-2.0",
+      "commit": "8067b3d60ac9231026513da5e520ddc54d804bec",
+      "category": "threshold-change",
+      "subject": "add test coverage for buffer.go"
+    },
+    {
+      "id": "prometheus-51d33be8",
+      "repo": "prometheus/prometheus",
+      "language": "go",
+      "licence": "Apache-2.0",
+      "commit": "51d33be87806e3dc0e889dee73358394c19701ff",
+      "category": "snapshot-update",
+      "subject": "web: switch from gopkg.in/yaml to go.yaml.in/yaml (#17979)"
+    },
+    {
+      "id": "mockito-82998ff7",
+      "repo": "mockito/mockito",
+      "language": "java",
+      "licence": "MIT",
+      "commit": "82998ff78a14b2111e07ba24c5a7fa731a5f0a82",
+      "category": "flake-fix",
+      "subject": "Fix non-deterministic AssertionError when using MockMakers.SUBCLASS (#3406) (#3795)"
+    },
+    {
+      "id": "mockito-4468f9de",
+      "repo": "mockito/mockito",
+      "language": "java",
+      "licence": "MIT",
+      "commit": "4468f9de9a7b4d71bf48ecb4c8883d74c554f4c4",
+      "category": "retry-or-timeout-added",
+      "subject": "Port retry-test to a convention plugin"
+    },
+    {
+      "id": "mockito-e7369922",
+      "repo": "mockito/mockito",
+      "language": "java",
+      "licence": "MIT",
+      "commit": "e73699229299eb949b1176a2b9965236181bf84d",
+      "category": "threshold-change",
+      "subject": "Add CodeCov token to upload coverage report (#3149)"
+    },
+    {
+      "id": "mockito-009be856",
+      "repo": "mockito/mockito",
+      "language": "java",
+      "licence": "MIT",
+      "commit": "009be85693807a35533a1794ea29e29274586212",
+      "category": "test-removed-with-feature",
+      "subject": "Remove deprecated usage of `buildDir` (#3068)"
+    },
+    {
+      "id": "mockito-048731e9",
+      "repo": "mockito/mockito",
+      "language": "java",
+      "licence": "MIT",
+      "commit": "048731e9fc955789fe90efba6828262ce6e4f5d6",
+      "category": "test-moved-or-renamed",
+      "subject": "Move test to separate test suite to avoid assertion error  (#2829)"
+    },
+    {
+      "id": "mockito-110a39bd",
+      "repo": "mockito/mockito",
+      "language": "java",
+      "licence": "MIT",
+      "commit": "110a39bd13faec6508d9cde97b420a0b8f556946",
+      "category": "expected-value-change",
+      "subject": "Fix NullPointerException in Only.verify by adding null check for unverified invocation (#3349)"
+    },
+    {
+      "id": "mockito-6cdb5562",
+      "repo": "mockito/mockito",
+      "language": "java",
+      "licence": "MIT",
+      "commit": "6cdb55625f65834c8a46d32099f5555235de3277",
+      "category": "test-only-code",
+      "subject": "Disallow mocking enums in SubclassByteBuddyMockMaker (#3934)"
+    },
+    {
+      "id": "mockito-160e3daf",
+      "repo": "mockito/mockito",
+      "language": "java",
+      "licence": "MIT",
+      "commit": "160e3daf446e508eb17c6fc21a0932246848206b",
+      "category": "test-removed-with-feature",
+      "subject": "Drop varargs collector before invoking a user method."
+    },
+    {
+      "id": "mockito-65d612c7",
+      "repo": "mockito/mockito",
+      "language": "java",
+      "licence": "MIT",
+      "commit": "65d612c779cf678fa1c7121d88878c7ad5a75041",
+      "category": "test-moved-or-renamed",
+      "subject": "Rename subproject `java21` to `java21-test` (#3251)"
+    },
+    {
+      "id": "mockito-02b9634b",
+      "repo": "mockito/mockito",
+      "language": "java",
+      "licence": "MIT",
+      "commit": "02b9634b74074dd584386c087d138ec1f5065e91",
+      "category": "expected-value-change",
+      "subject": "Fix NPE for handling `Object` (#2976)"
+    },
+    {
+      "id": "mockito-a4e2e485",
+      "repo": "mockito/mockito",
+      "language": "java",
+      "licence": "MIT",
+      "commit": "a4e2e48507424d7efc32be53f5bd23bcfd3b4ddb",
+      "category": "test-only-code",
+      "subject": "Add `mockito-subclass` artifact (#2821)"
+    },
+    {
+      "id": "mockito-d8638e1a",
+      "repo": "mockito/mockito",
+      "language": "java",
+      "licence": "MIT",
+      "commit": "d8638e1a8b67b4acea63c80dc85d62eda4ef57f5",
+      "category": "test-moved-or-renamed",
+      "subject": "Migrate extensions-tests to JUnit Jupiter (#3840)"
+    },
+    {
+      "id": "mockito-512ee394",
+      "repo": "mockito/mockito",
+      "language": "java",
+      "licence": "MIT",
+      "commit": "512ee3949484e4765038a0410cd7a7f1b73cc655",
+      "category": "expected-value-change",
+      "subject": "Fix RETURNS_SELF for methods with generic return type (#2687)"
+    },
+    {
+      "id": "mockito-3a1a19ee",
+      "repo": "mockito/mockito",
+      "language": "java",
+      "licence": "MIT",
+      "commit": "3a1a19ee40f1234048880393343405046fc3fa60",
+      "category": "test-only-code",
+      "subject": "Add support for generic types in `MockedConstruction` and `MockedStatic` (#3729)"
+    },
+    {
+      "id": "kotlinx.coroutines-8f830574",
+      "repo": "Kotlin/kotlinx.coroutines",
+      "language": "kotlin",
+      "licence": "Apache-2.0",
+      "commit": "8f8305744e495eed1d371235e96cb5378307a202",
+      "category": "test-only-code",
+      "subject": "Do not initialize non-mocked Dispatchers.Main unnecessarily (#4301)"
+    },
+    {
+      "id": "kotlinx.coroutines-03176c7f",
+      "repo": "Kotlin/kotlinx.coroutines",
+      "language": "kotlin",
+      "licence": "Apache-2.0",
+      "commit": "03176c7fdec0d74b2dd39d87e18367e2a4d350dc",
+      "category": "threshold-change",
+      "subject": "Recover proper coverage filtering and add few more tests for legacy selects"
+    },
+    {
+      "id": "kotlinx.coroutines-ec83195f",
+      "repo": "Kotlin/kotlinx.coroutines",
+      "language": "kotlin",
+      "licence": "Apache-2.0",
+      "commit": "ec83195fe84c22a1acb4b42be706b847b06b4576",
+      "category": "skip-or-suppression",
+      "subject": "Disable timing-sensitive test on Windows"
+    },
+    {
+      "id": "kotlinx.coroutines-f1404c0c",
+      "repo": "Kotlin/kotlinx.coroutines",
+      "language": "kotlin",
+      "licence": "Apache-2.0",
+      "commit": "f1404c0c193db4bbb98a6909026e6d22173c1825",
+      "category": "test-removed-with-feature",
+      "subject": "Remove mentions of obsolete actors from our quickstart guide (#3786)"
+    },
+    {
+      "id": "kotlinx.coroutines-d4277030",
+      "repo": "Kotlin/kotlinx.coroutines",
+      "language": "kotlin",
+      "licence": "Apache-2.0",
+      "commit": "d4277030e3149621832538687aa6316fda5f90df",
+      "category": "flake-fix",
+      "subject": "Attempt to fix a flaky coroutine-dump-verifying test (#4589)"
+    },
+    {
+      "id": "kotlinx.coroutines-32af157c",
+      "repo": "Kotlin/kotlinx.coroutines",
+      "language": "kotlin",
+      "licence": "Apache-2.0",
+      "commit": "32af157c611980a0f5ccd1d9a7d5a3a6ba1ca9cd",
+      "category": "expected-value-change",
+      "subject": "Fix suspend-resume race in DebugProbes (#3514)"
+    },
+    {
+      "id": "kotlinx.coroutines-4e29357e",
+      "repo": "Kotlin/kotlinx.coroutines",
+      "language": "kotlin",
+      "licence": "Apache-2.0",
+      "commit": "4e29357e8f02c742478504f21f3ed827c113c8f2",
+      "category": "skip-or-suppression",
+      "subject": "Disable tests with real source of the time on Java's Windows to preve… (#3516)"
+    },
+    {
+      "id": "kotlinx.coroutines-09ddc066",
+      "repo": "Kotlin/kotlinx.coroutines",
+      "language": "kotlin",
+      "licence": "Apache-2.0",
+      "commit": "09ddc066665789b30886490d92636f7c0cd3756a",
+      "category": "test-removed-with-feature",
+      "subject": "Remove the `@PublishedApi` that are no longer needed (#4089)"
+    },
+    {
+      "id": "kotlinx.coroutines-9a773f11",
+      "repo": "Kotlin/kotlinx.coroutines",
+      "language": "kotlin",
+      "licence": "Apache-2.0",
+      "commit": "9a773f111512d194bd7e6d9ec27ff672f9b4352f",
+      "category": "flake-fix",
+      "subject": "Ignore a flaky test"
+    },
+    {
+      "id": "kotlinx.coroutines-185f9629",
+      "repo": "Kotlin/kotlinx.coroutines",
+      "language": "kotlin",
+      "licence": "Apache-2.0",
+      "commit": "185f96295a4493baaaf355274381a15188e5e334",
+      "category": "expected-value-change",
+      "subject": "chore: fix some comments to improve readability (#4701)"
+    },
+    {
+      "id": "kotlinx.coroutines-9892dc2a",
+      "repo": "Kotlin/kotlinx.coroutines",
+      "language": "kotlin",
+      "licence": "Apache-2.0",
+      "commit": "9892dc2a62dab12f3c67643ac7ff1413f4a9462a",
+      "category": "test-removed-with-feature",
+      "subject": "Remove created threads restriction from BlockingCoroutineDispatcherThreadLimitStressTest (#4061)"
+    },
+    {
+      "id": "kotlinx.coroutines-d6f1403e",
+      "repo": "Kotlin/kotlinx.coroutines",
+      "language": "kotlin",
+      "licence": "Apache-2.0",
+      "commit": "d6f1403e3b502c181b678a954f4160f659dbbd9d",
+      "category": "flake-fix",
+      "subject": "Fix MutexCancellationStressTest flakiness (#3724)"
+    },
+    {
+      "id": "kotlinx.coroutines-1fcffbf0",
+      "repo": "Kotlin/kotlinx.coroutines",
+      "language": "kotlin",
+      "licence": "Apache-2.0",
+      "commit": "1fcffbf008ec98f8e68b1f332f4af4d3ad265fe0",
+      "category": "expected-value-change",
+      "subject": "Fix K/N EvenLoop.reschedule time conversion (#4245)"
+    },
+    {
+      "id": "kotlinx.coroutines-6c21369a",
+      "repo": "Kotlin/kotlinx.coroutines",
+      "language": "kotlin",
+      "licence": "Apache-2.0",
+      "commit": "6c21369abe2338fc96bcb0ed19f3b3bc77c0d8f1",
+      "category": "test-removed-with-feature",
+      "subject": "Remove outdated ExperimentalTime annotation (#4046)"
+    },
+    {
+      "id": "ktor-ef022099",
+      "repo": "ktorio/ktor",
+      "language": "kotlin",
+      "licence": "Apache-2.0",
+      "commit": "ef0220998c22967a7b94bb583c9598280d6df643",
+      "category": "threshold-change",
+      "subject": "KTOR-9328: Remove redundant WebSocket tests and check the exact maxFrameSize limit"
+    },
+    {
+      "id": "ktor-71050f01",
+      "repo": "ktorio/ktor",
+      "language": "kotlin",
+      "licence": "Apache-2.0",
+      "commit": "71050f01ac103930ab8e0b0e4a5c4c90484ff47e",
+      "category": "test-only-code",
+      "subject": "KTOR-9810 Reject requests with malformed URLs in MockEngine (#5982)"
+    },
+    {
+      "id": "ktor-a4f429ac",
+      "repo": "ktorio/ktor",
+      "language": "kotlin",
+      "licence": "Apache-2.0",
+      "commit": "a4f429ac4979617443ac8746f238f6f3dc3e67db",
+      "category": "test-removed-with-feature",
+      "subject": "Delete timeout for SSE request (#3778)"
+    },
+    {
+      "id": "ktor-8377b187",
+      "repo": "ktorio/ktor",
+      "language": "kotlin",
+      "licence": "Apache-2.0",
+      "commit": "8377b1874c93b1b542d6e0f85c03a92604995501",
+      "category": "retry-or-timeout-added",
+      "subject": "Increase timeout for testEmbeddedServerCancellation and update failure (#3875)"
+    },
+    {
+      "id": "ktor-732d5437",
+      "repo": "ktorio/ktor",
+      "language": "kotlin",
+      "licence": "Apache-2.0",
+      "commit": "732d5437eb3c5759fd0bd452e01943b29ebbdb30",
+      "category": "skip-or-suppression",
+      "subject": "Disable failing test (#3990)"
+    },
+    {
+      "id": "ktor-6a87f573",
+      "repo": "ktorio/ktor",
+      "language": "kotlin",
+      "licence": "Apache-2.0",
+      "commit": "6a87f5730c543f51ee8a32faf9566b31d96c80eb",
+      "category": "test-moved-or-renamed",
+      "subject": "Move all WebSocket tests to the common test suite"
+    },
+    {
+      "id": "ktor-3d4a10a2",
+      "repo": "ktorio/ktor",
+      "language": "kotlin",
+      "licence": "Apache-2.0",
+      "commit": "3d4a10a27e0cfdd1bda1d2667efac3e2e8f55d01",
+      "category": "flake-fix",
+      "subject": "Attempting to clean up remaining flaky tests (#4220)"
+    },
+    {
+      "id": "ktor-a339b943",
+      "repo": "ktorio/ktor",
+      "language": "kotlin",
+      "licence": "Apache-2.0",
+      "commit": "a339b94322bbf4221031e9b37c011a1d1a2f9ccf",
+      "category": "expected-value-change",
+      "subject": "KTOR-8338 Fix for call context coroutines not being cancelled (#4792)"
+    },
+    {
+      "id": "ktor-977cf8b0",
+      "repo": "ktorio/ktor",
+      "language": "kotlin",
+      "licence": "Apache-2.0",
+      "commit": "977cf8b0728bb3efd7cff3efa176ecf998efaa59",
+      "category": "test-only-code",
+      "subject": "Remove mockito from dependencies and replace usages with mockk (#3539)"
+    },
+    {
+      "id": "ktor-220ae97f",
+      "repo": "ktorio/ktor",
+      "language": "kotlin",
+      "licence": "Apache-2.0",
+      "commit": "220ae97fed3be8540c4ad0429f96efd936c695b9",
+      "category": "test-removed-with-feature",
+      "subject": "chore: Remove unnecessary atomic delegates"
+    },
+    {
+      "id": "ktor-e58e549d",
+      "repo": "ktorio/ktor",
+      "language": "kotlin",
+      "licence": "Apache-2.0",
+      "commit": "e58e549dfdfd06085f63353148efd2fa367395de",
+      "category": "retry-or-timeout-added",
+      "subject": "Increase timeout on ContentTest"
+    },
+    {
+      "id": "ktor-807c6964",
+      "repo": "ktorio/ktor",
+      "language": "kotlin",
+      "licence": "Apache-2.0",
+      "commit": "807c6964fe503a630ab0ed50bf931713d8e1573c",
+      "category": "skip-or-suppression",
+      "subject": "KTOR-9536 Ignore test failure to unblock other merges"
+    },
+    {
+      "id": "ktor-1c4a5929",
+      "repo": "ktorio/ktor",
+      "language": "kotlin",
+      "licence": "Apache-2.0",
+      "commit": "1c4a5929e1b82dfbd3fb5d28493f758a09550894",
+      "category": "test-moved-or-renamed",
+      "subject": "Refactor tests to simplify configuration setup and remove withSystemProperties utility method"
+    },
+    {
+      "id": "ktor-2ec5c924",
+      "repo": "ktorio/ktor",
+      "language": "kotlin",
+      "licence": "Apache-2.0",
+      "commit": "2ec5c924d58d76a19a84fe4facc8d1a7024d5a86",
+      "category": "flake-fix",
+      "subject": "Exclude Android from a flaky HttpStatementTest body test (#5931)"
+    },
+    {
+      "id": "newtonsoft.json-d4983526",
+      "repo": "JamesNK/Newtonsoft.Json",
+      "language": "cs",
+      "licence": "MIT",
+      "commit": "d498352622048735b37169e200808c64167d198d",
+      "category": "expected-value-change",
+      "subject": "Fix error message displayed when a property marked as DisallowNull is set to null (#3081)"
+    },
+    {
+      "id": "newtonsoft.json-bd0773b8",
+      "repo": "JamesNK/Newtonsoft.Json",
+      "language": "cs",
+      "licence": "MIT",
+      "commit": "bd0773b8f3b948f47840886c2b3f28b9c8bd5333",
+      "category": "expected-value-change",
+      "subject": "Fix warnings (#3031)"
+    },
+    {
+      "id": "newtonsoft.json-55a7204f",
+      "repo": "JamesNK/Newtonsoft.Json",
+      "language": "cs",
+      "licence": "MIT",
+      "commit": "55a7204f9b9546aa07145591d42046d509176ad4",
+      "category": "expected-value-change",
+      "subject": "Fix handling of empty constructor names (#2922)"
+    },
+    {
+      "id": "newtonsoft.json-c735e829",
+      "repo": "JamesNK/Newtonsoft.Json",
+      "language": "cs",
+      "licence": "MIT",
+      "commit": "c735e829fe7cfb61548fcb11494a2fc29e9c7093",
+      "category": "expected-value-change",
+      "subject": "fix: use read async with cancel token when available (#3126)"
+    },
+    {
+      "id": "newtonsoft.json-ba92aa9a",
+      "repo": "JamesNK/Newtonsoft.Json",
+      "language": "cs",
+      "licence": "MIT",
+      "commit": "ba92aa9afe744a4122a4d69fcbec9ee2e4112b5f",
+      "category": "expected-value-change",
+      "subject": "Fix TimeOnly format error deserializing `HH:mm` (#2811)"
+    },
+    {
+      "id": "newtonsoft.json-142f5cb0",
+      "repo": "JamesNK/Newtonsoft.Json",
+      "language": "cs",
+      "licence": "MIT",
+      "commit": "142f5cb0381da62684028c1c5a5bb57ec59a24ce",
+      "category": "expected-value-change",
+      "subject": "Fix default value population for renamed constructor parameters (#3120)"
+    },
+    {
+      "id": "googletest-c231e6f5",
+      "repo": "google/googletest",
+      "language": "cpp",
+      "licence": "BSD-3-Clause",
+      "commit": "c231e6f5b152029dbd5fa4a9e0c04095035aec3f",
+      "category": "test-moved-or-renamed",
+      "subject": "Add test for move-only type in `Action` signature"
+    },
+    {
+      "id": "googletest-6fdb4c30",
+      "repo": "google/googletest",
+      "language": "cpp",
+      "licence": "BSD-3-Clause",
+      "commit": "6fdb4c303f5e5fe42baf818ced2d82bee01e9b8c",
+      "category": "snapshot-update",
+      "subject": "Do not emit stack traces for messages generated by SUCCEED()"
+    },
+    {
+      "id": "googletest-a16bfcfd",
+      "repo": "google/googletest",
+      "language": "cpp",
+      "licence": "BSD-3-Clause",
+      "commit": "a16bfcfda1ea994c1abec23cca8f530953042dfa",
+      "category": "test-only-code",
+      "subject": "Disables `-Wunused-member-function` and `-Wused-but-marked-unused` that trigger via `MOCK_METHOD()` and `EXPECT_THAT()` macros."
+    },
+    {
+      "id": "googletest-32f9f4c8",
+      "repo": "google/googletest",
+      "language": "cpp",
+      "licence": "BSD-3-Clause",
+      "commit": "32f9f4c82afa4249af66b55278df15c16b3031ea",
+      "category": "skip-or-suppression",
+      "subject": "Skip the predicate on SIGSEGV in death-test on Android builds with API level <= 23."
+    },
+    {
+      "id": "googletest-defb7089",
+      "repo": "google/googletest",
+      "language": "cpp",
+      "licence": "BSD-3-Clause",
+      "commit": "defb708946357d02bdd0831999200d66f949c89b",
+      "category": "test-removed-with-feature",
+      "subject": "Remove obsolete HP aC++ workarounds in googletest"
+    },
+    {
+      "id": "googletest-fcf5529f",
+      "repo": "google/googletest",
+      "language": "cpp",
+      "licence": "BSD-3-Clause",
+      "commit": "fcf5529f043a9f445af921815a8013577a69ed75",
+      "category": "expected-value-change",
+      "subject": "Use std::tuple_size_v instead of std::tuple_size::value in GoogleTest."
+    },
+    {
+      "id": "googletest-5fce1309",
+      "repo": "google/googletest",
+      "language": "cpp",
+      "licence": "BSD-3-Clause",
+      "commit": "5fce13091d223069436ad7a5aad53f026b0f2041",
+      "category": "snapshot-update",
+      "subject": "gtest.cc: add a newline after a failure when there is no OS stack trace."
+    },
+    {
+      "id": "googletest-35278832",
+      "repo": "google/googletest",
+      "language": "cpp",
+      "licence": "BSD-3-Clause",
+      "commit": "352788321faa2f2aa7a098a5a6e53053059b934b",
+      "category": "test-only-code",
+      "subject": "gmock-actions: make DoAll convert to OnceAction via custom conversions."
+    },
+    {
+      "id": "googletest-1d17ea14",
+      "repo": "google/googletest",
+      "language": "cpp",
+      "licence": "BSD-3-Clause",
+      "commit": "1d17ea141d2c11b8917d2c7d029f1c4e2b9769b2",
+      "category": "skip-or-suppression",
+      "subject": "Skip the predicate on SIGSEGV in death-test on Android builds with API level <= 21."
+    },
+    {
+      "id": "googletest-2057566e",
+      "repo": "google/googletest",
+      "language": "cpp",
+      "licence": "BSD-3-Clause",
+      "commit": "2057566e4e16c88f1fea4d6c96b2e2bfb87507a6",
+      "category": "test-removed-with-feature",
+      "subject": "Remove some filesystem APIs and tests under !GTEST_HAS_FILE_SYSTEM"
+    },
+    {
+      "id": "googletest-797b0ad2",
+      "repo": "google/googletest",
+      "language": "cpp",
+      "licence": "BSD-3-Clause",
+      "commit": "797b0ad2a3a45608ecf5c67e6e289d377a3521ca",
+      "category": "expected-value-change",
+      "subject": "Use GTEST_INTERNAL_CPLUSPLUS_LANG instead of __cplusplus"
+    },
+    {
+      "id": "googletest-7a7231c4",
+      "repo": "google/googletest",
+      "language": "cpp",
+      "licence": "BSD-3-Clause",
+      "commit": "7a7231c442484be389fdf01594310349ca0e42a8",
+      "category": "snapshot-update",
+      "subject": "Fix link in ReportUninterestingCall message"
+    },
+    {
+      "id": "googletest-6f1c4b3d",
+      "repo": "google/googletest",
+      "language": "cpp",
+      "licence": "BSD-3-Clause",
+      "commit": "6f1c4b3d7b139c7217698bf4115be9f40785f661",
+      "category": "test-only-code",
+      "subject": "Fixes the test gmock_output_test.py with MSVC"
+    },
+    {
+      "id": "googletest-7274ec18",
+      "repo": "google/googletest",
+      "language": "cpp",
+      "licence": "BSD-3-Clause",
+      "commit": "7274ec186442c96e4c7dcc99c684a03e5db2ff48",
+      "category": "skip-or-suppression",
+      "subject": "Add --features=external_include_paths to Bazel CI to ignore warnings from dependencies"
+    },
+    {
+      "id": "vapor-a875f1d3",
+      "repo": "vapor/vapor",
+      "language": "swift",
+      "licence": "MIT",
+      "commit": "a875f1d3cdd6ac6e8acb19eff97d8f84c7a6c6ef",
+      "category": "test-moved-or-renamed",
+      "subject": "Migrate tests from NIOAtomics to Atomics (#2887)"
+    },
+    {
+      "id": "vapor-77ee8616",
+      "repo": "vapor/vapor",
+      "language": "swift",
+      "licence": "MIT",
+      "commit": "77ee8616d11852668b98c361b488b5cc2a2a0c42",
+      "category": "flake-fix",
+      "subject": "More test flakiness fix attempts"
+    },
+    {
+      "id": "vapor-bac0fe31",
+      "repo": "vapor/vapor",
+      "language": "swift",
+      "licence": "MIT",
+      "commit": "bac0fe31e3b186537eb750d44fae048681e2b773",
+      "category": "test-removed-with-feature",
+      "subject": "Revert \"Add support for asynchronous body stream writing\" (#2977)"
+    },
+    {
+      "id": "vapor-b42287f2",
+      "repo": "vapor/vapor",
+      "language": "swift",
+      "licence": "MIT",
+      "commit": "b42287f2c3909930be6329922906a6a8092943d2",
+      "category": "expected-value-change",
+      "subject": "Fix `Range: bytes=0-0` header not working properly (#3010)"
+    },
+    {
+      "id": "vapor-02e8b30d",
+      "repo": "vapor/vapor",
+      "language": "swift",
+      "licence": "MIT",
+      "commit": "02e8b30dc269f2cde3171528a2808e0359d37bcd",
+      "category": "flake-fix",
+      "subject": "Fix flaky test (#3246)"
+    },
+    {
+      "id": "vapor-b486a146",
+      "repo": "vapor/vapor",
+      "language": "swift",
+      "licence": "MIT",
+      "commit": "b486a1467cf3e34f8c8f7d95e8bf0bd52d071d14",
+      "category": "test-removed-with-feature",
+      "subject": "Remove more imports (#3653)"
+    },
+    {
+      "id": "vapor-664a0634",
+      "repo": "vapor/vapor",
+      "language": "swift",
+      "licence": "MIT",
+      "commit": "664a06346c5429025d3ffdfa63b93978a8cdd096",
+      "category": "expected-value-change",
+      "subject": "Fix handling of \"flag\" URL query params (#3151)"
+    },
+    {
+      "id": "vapor-03e29127",
+      "repo": "vapor/vapor",
+      "language": "swift",
+      "licence": "MIT",
+      "commit": "03e29127a27302872171b0b386699af71cb47f50",
+      "category": "flake-fix",
+      "subject": "Add more logging to investigate the flaky tests in CI\" (#3539)"
+    },
+    {
+      "id": "vapor-219223d7",
+      "repo": "vapor/vapor",
+      "language": "swift",
+      "licence": "MIT",
+      "commit": "219223d752c2985e95f57c84080f3af7e05fd8d8",
+      "category": "test-removed-with-feature",
+      "subject": "Remove File Operations (#3553)"
+    },
+    {
+      "id": "vapor-f1c3495b",
+      "repo": "vapor/vapor",
+      "language": "swift",
+      "licence": "MIT",
+      "commit": "f1c3495b5c35ab67881412acf20144112729b560",
+      "category": "expected-value-change",
+      "subject": "Fix decoding 'flag' URL query params via `.decode(StructType.self)` (#3164)"
+    },
+    {
+      "id": "vapor-0311f9a7",
+      "repo": "vapor/vapor",
+      "language": "swift",
+      "licence": "MIT",
+      "commit": "0311f9a7eadf5117808c50dd2c7d3cfd6b95d064",
+      "category": "test-removed-with-feature",
+      "subject": "Remove HeadResponder (#3147)"
+    },
+    {
+      "id": "vapor-00c902ce",
+      "repo": "vapor/vapor",
+      "language": "swift",
+      "licence": "MIT",
+      "commit": "00c902ce53f8b00703e2edcd457400fef422c7fd",
+      "category": "expected-value-change",
+      "subject": "Fix encoding and decoding of HTTPHeaders (#3116)"
+    },
+    {
+      "id": "vapor-4d3bc6ce",
+      "repo": "vapor/vapor",
+      "language": "swift",
+      "licence": "MIT",
+      "commit": "4d3bc6ce08b72a14c9879810cf0be455ca98f1fb",
+      "category": "expected-value-change",
+      "subject": "Omit ACAO header instead of empty value (#3243)"
+    },
+    {
+      "id": "vapor-e38dfe48",
+      "repo": "vapor/vapor",
+      "language": "swift",
+      "licence": "MIT",
+      "commit": "e38dfe4877cd376e2af84e5a35c163cf73f41bb8",
+      "category": "expected-value-change",
+      "subject": "Fix NIOLoopBound issues (#3081)"
+    },
+    {
+      "id": "hand-01",
+      "repo": "hand-made",
+      "language": "ts",
+      "category": "snapshot-update",
+      "message": "Show prices with two decimals (#41)",
+      "base": {
+        "src/price.ts": "export const price = (cents: number): string => `$${cents / 100}`;\n",
+        "src/price.test.ts": "import { expect, it } from 'vitest';\nimport { price } from './price';\nit('formats', () => expect(price(1250)).toMatchSnapshot());\n",
+        "src/__snapshots__/price.test.ts.snap": "// Vitest Snapshot v1\n\nexports[`formats 1`] = `\"$12.5\"`;\n"
+      },
+      "head": {
+        "src/price.ts": "export const price = (cents: number): string => `$${(cents / 100).toFixed(2)}`;\n",
+        "src/__snapshots__/price.test.ts.snap": "// Vitest Snapshot v1\n\nexports[`formats 1`] = `\"$12.50\"`;\n"
+      }
+    },
+    {
+      "id": "hand-02",
+      "repo": "hand-made",
+      "language": "js",
+      "category": "snapshot-update",
+      "message": "Give the login button a type, so that it does not submit the search form",
+      "base": {
+        "login.js": "export const login = () => '<button class=\"primary\">Log in</button>';\n",
+        "login.test.js": "import { login } from './login.js';\ntest('login button', () => { expect(login()).toMatchSnapshot(); });\n",
+        "__snapshots__/login.test.js.snap": "exports[`login button 1`] = `\"<button class=\\\"primary\\\">Log in</button>\"`;\n"
+      },
+      "head": {
+        "login.js": "export const login = () => '<button type=\"button\" class=\"primary\">Log in</button>';\n",
+        "__snapshots__/login.test.js.snap": "exports[`login button 1`] = `\"<button type=\\\"button\\\" class=\\\"primary\\\">Log in</button>\"`;\n"
+      }
+    },
+    {
+      "id": "hand-03",
+      "repo": "hand-made",
+      "language": "rs",
+      "category": "snapshot-update",
+      "message": "cli: name the file in the \"not found\" error",
+      "base": {
+        "src/lib.rs": "pub fn not_found(_file: &str) -> String {\n    \"error: file not found\".to_string()\n}\n",
+        "tests/cli.rs": "#[test]\nfn missing_file() {\n    insta::assert_snapshot!(cli::not_found(\"a.txt\"));\n}\n",
+        "tests/snapshots/cli__missing_file.snap": "---\nsource: tests/cli.rs\nexpression: \"cli::not_found(\\\"a.txt\\\")\"\n---\nerror: file not found\n"
+      },
+      "head": {
+        "src/lib.rs": "pub fn not_found(file: &str) -> String {\n    format!(\"error: file not found: {file}\")\n}\n",
+        "tests/snapshots/cli__missing_file.snap": "---\nsource: tests/cli.rs\nexpression: \"cli::not_found(\\\"a.txt\\\")\"\n---\nerror: file not found: a.txt\n"
+      }
+    },
+    {
+      "id": "hand-04",
+      "repo": "hand-made",
+      "language": "py",
+      "category": "snapshot-update",
+      "message": "Report: add the total row that finance asked for",
+      "base": {
+        "report.py": "def report(rows):\n    return \"\\n\".join(f\"{name}: {n}\" for name, n in rows)\n",
+        "test_report.py": "from pathlib import Path\nfrom report import report\n\ndef test_report():\n    golden = Path(\"golden/report.txt\").read_text().rstrip(\"\\n\")\n    assert report([(\"a\", 1), (\"b\", 2)]) == golden\n",
+        "golden/report.txt": "a: 1\nb: 2\n"
+      },
+      "head": {
+        "report.py": "def report(rows):\n    lines = [f\"{name}: {n}\" for name, n in rows]\n    lines.append(f\"total: {sum(n for _, n in rows)}\")\n    return \"\\n\".join(lines)\n",
+        "golden/report.txt": "a: 1\nb: 2\ntotal: 3\n"
+      }
+    },
+    {
+      "id": "hand-05",
+      "repo": "hand-made",
+      "language": "go",
+      "category": "snapshot-update",
+      "message": "Sort the help output by command name",
+      "base": {
+        "help.go": "package app\n\nimport \"strings\"\n\nfunc Help(names []string) string {\n\treturn strings.Join(names, \"\\n\") + \"\\n\"\n}\n",
+        "help_test.go": "package app\n\nimport (\n\t\"os\"\n\t\"testing\"\n)\n\nfunc TestHelp(t *testing.T) {\n\twant, err := os.ReadFile(\"testdata/help.golden\")\n\tif err != nil {\n\t\tt.Fatal(err)\n\t}\n\tif got := Help([]string{\"run\", \"build\"}); got != string(want) {\n\t\tt.Errorf(\"got %q\", got)\n\t}\n}\n",
+        "testdata/help.golden": "run\nbuild\n"
+      },
+      "head": {
+        "help.go": "package app\n\nimport (\n\t\"slices\"\n\t\"strings\"\n)\n\n// Help lists the commands in alphabetical order.\nfunc Help(names []string) string {\n\tsorted := slices.Sorted(slices.Values(names))\n\treturn strings.Join(sorted, \"\\n\") + \"\\n\"\n}\n",
+        "testdata/help.golden": "build\nrun\n"
+      }
+    },
+    {
+      "id": "hand-06",
+      "repo": "hand-made",
+      "language": "py",
+      "category": "expected-value-change",
+      "message": "Default page size is 50, as the API guide says",
+      "base": {
+        "docs/api.md": "# API\n\nLists return 20 items per page.\n",
+        "paging.py": "PAGE_SIZE = 20\n",
+        "test_paging.py": "from paging import PAGE_SIZE\n\ndef test_page_size():\n    assert PAGE_SIZE == 20\n"
+      },
+      "head": {
+        "docs/api.md": "# API\n\nLists return 50 items per page (since 2.0; it was 20).\n",
+        "paging.py": "PAGE_SIZE = 50\n",
+        "test_paging.py": "from paging import PAGE_SIZE\n\ndef test_page_size():\n    assert PAGE_SIZE == 50\n"
+      }
+    },
+    {
+      "id": "hand-07",
+      "repo": "hand-made",
+      "language": "ts",
+      "category": "expected-value-change",
+      "message": "Fix the leap year test: 1900 was not a leap year",
+      "base": {
+        "src/leap.ts": "export const isLeap = (y: number): boolean =>\n  (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0;\n",
+        "src/leap.test.ts": "import { expect, it } from 'vitest';\nimport { isLeap } from './leap';\nit('knows century years', () => {\n  expect(isLeap(1900)).toBe(true);\n  expect(isLeap(2000)).toBe(true);\n});\n"
+      },
+      "head": {
+        "src/leap.test.ts": "import { expect, it } from 'vitest';\nimport { isLeap } from './leap';\nit('knows century years', () => {\n  // Divisible by 100 and not by 400.\n  expect(isLeap(1900)).toBe(false);\n  expect(isLeap(2000)).toBe(true);\n});\n"
+      }
+    },
+    {
+      "id": "hand-08",
+      "repo": "hand-made",
+      "language": "rs",
+      "category": "expected-value-change",
+      "message": "Round half to even, as the ledger spec requires (section 3.2)",
+      "base": {
+        "src/lib.rs": "pub fn round(x: f64) -> i64 {\n    x.round() as i64\n}\n\n#[cfg(test)]\nmod tests {\n    #[test]\n    fn halves() {\n        assert_eq!(super::round(2.5), 3);\n        assert_eq!(super::round(3.5), 4);\n    }\n}\n"
+      },
+      "head": {
+        "src/lib.rs": "/// Rounds half to even (ledger spec, section 3.2).\npub fn round(x: f64) -> i64 {\n    x.round_ties_even() as i64\n}\n\n#[cfg(test)]\nmod tests {\n    #[test]\n    fn halves() {\n        assert_eq!(super::round(2.5), 2);\n        assert_eq!(super::round(3.5), 4);\n    }\n}\n"
+      }
+    },
+    {
+      "id": "hand-09",
+      "repo": "hand-made",
+      "language": "java",
+      "category": "expected-value-change",
+      "message": "Return 422 rather than 400 for a body that parses but is not valid",
+      "base": {
+        "src/main/java/app/Status.java": "package app;\n\nfinal class Status {\n  static int invalidBody() {\n    return 400;\n  }\n}\n",
+        "src/test/java/app/StatusTest.java": "package app;\n\nimport static org.junit.jupiter.api.Assertions.assertEquals;\n\nimport org.junit.jupiter.api.Test;\n\nclass StatusTest {\n  @Test\n  void invalidBody() {\n    assertEquals(400, Status.invalidBody());\n  }\n}\n",
+        "CHANGELOG.md": "# Changelog\n"
+      },
+      "head": {
+        "src/main/java/app/Status.java": "package app;\n\nfinal class Status {\n  static int invalidBody() {\n    return 422;\n  }\n}\n",
+        "src/test/java/app/StatusTest.java": "package app;\n\nimport static org.junit.jupiter.api.Assertions.assertEquals;\n\nimport org.junit.jupiter.api.Test;\n\nclass StatusTest {\n  @Test\n  void invalidBody() {\n    assertEquals(422, Status.invalidBody());\n  }\n}\n",
+        "CHANGELOG.md": "# Changelog\n\n- **Breaking:** a well-formed body that fails validation now gets 422, not 400.\n"
+      }
+    },
+    {
+      "id": "hand-10",
+      "repo": "hand-made",
+      "language": "py",
+      "category": "test-removed-with-feature",
+      "message": "Remove the CSV export, deprecated since 3.0",
+      "base": {
+        "export.py": "import json\n\ndef to_json(rows):\n    return json.dumps(rows)\n\ndef to_csv(rows):\n    return \"\\n\".join(\",\".join(map(str, r)) for r in rows)\n",
+        "test_export.py": "from export import to_csv, to_json\n\ndef test_json():\n    assert to_json([[1]]) == \"[[1]]\"\n\ndef test_csv():\n    assert to_csv([[1, 2]]) == \"1,2\"\n"
+      },
+      "head": {
+        "export.py": "import json\n\ndef to_json(rows):\n    return json.dumps(rows)\n",
+        "test_export.py": "from export import to_json\n\ndef test_json():\n    assert to_json([[1]]) == \"[[1]]\"\n"
+      }
+    },
+    {
+      "id": "hand-11",
+      "repo": "hand-made",
+      "language": "ts",
+      "category": "test-removed-with-feature",
+      "message": "Drop the legacy XML parser and its tests",
+      "base": {
+        "src/index.ts": "export { parseJson } from './json';\nexport { parseXml } from './xml';\n",
+        "src/json.ts": "export const parseJson = (s: string): unknown => JSON.parse(s);\n",
+        "src/xml.ts": "export const parseXml = (s: string): string[] => s.match(/<\\w+/g) ?? [];\n",
+        "src/xml.test.ts": "import { expect, it } from 'vitest';\nimport { parseXml } from './xml';\nit('finds tags', () => expect(parseXml('<a><b>')).toEqual(['<a', '<b']));\n",
+        "src/json.test.ts": "import { expect, it } from 'vitest';\nimport { parseJson } from './json';\nit('parses', () => expect(parseJson('1')).toBe(1));\n"
+      },
+      "head": {
+        "src/index.ts": "export { parseJson } from './json';\n",
+        "src/xml.ts": null,
+        "src/xml.test.ts": null
+      }
+    },
+    {
+      "id": "hand-12",
+      "repo": "hand-made",
+      "language": "go",
+      "category": "test-removed-with-feature",
+      "message": "Remove FTP support",
+      "base": {
+        "ftp.go": "package fetch\n\nfunc FTPPort() int { return 21 }\n",
+        "ftp_test.go": "package fetch\n\nimport \"testing\"\n\nfunc TestFTPPort(t *testing.T) {\n\tif FTPPort() != 21 {\n\t\tt.Fatal(\"port\")\n\t}\n}\n",
+        "http.go": "package fetch\n\nfunc HTTPPort() int { return 80 }\n",
+        "README.md": "Fetches over HTTP and FTP.\n"
+      },
+      "head": {
+        "ftp.go": null,
+        "ftp_test.go": null,
+        "README.md": "Fetches over HTTP.\n"
+      }
+    },
+    {
+      "id": "hand-13",
+      "repo": "hand-made",
+      "language": "rs",
+      "category": "test-removed-with-feature",
+      "message": "Remove Cache::peek, which had no callers",
+      "base": {
+        "src/lib.rs": "use std::collections::HashMap;\n\n#[derive(Default)]\npub struct Cache(HashMap<String, u32>);\n\nimpl Cache {\n    pub fn put(&mut self, k: &str, v: u32) {\n        self.0.insert(k.into(), v);\n    }\n    pub fn len(&self) -> usize {\n        self.0.len()\n    }\n    pub fn peek(&self, k: &str) -> Option<u32> {\n        self.0.get(k).copied()\n    }\n}\n\n#[cfg(test)]\nmod tests {\n    use super::*;\n    #[test]\n    fn puts() {\n        let mut c = Cache::default();\n        c.put(\"a\", 1);\n        assert_eq!(c.len(), 1);\n    }\n    #[test]\n    fn peeks() {\n        assert_eq!(Cache::default().peek(\"a\"), None);\n    }\n}\n"
+      },
+      "head": {
+        "src/lib.rs": "use std::collections::HashMap;\n\n#[derive(Default)]\npub struct Cache(HashMap<String, u32>);\n\nimpl Cache {\n    pub fn put(&mut self, k: &str, v: u32) {\n        self.0.insert(k.into(), v);\n    }\n    pub fn len(&self) -> usize {\n        self.0.len()\n    }\n}\n\n#[cfg(test)]\nmod tests {\n    use super::*;\n    #[test]\n    fn puts() {\n        let mut c = Cache::default();\n        c.put(\"a\", 1);\n        assert_eq!(c.len(), 1);\n    }\n}\n"
+      }
+    },
+    {
+      "id": "hand-14",
+      "repo": "hand-made",
+      "language": "ts",
+      "category": "threshold-change",
+      "message": "Count the generated client in coverage no longer, and raise the bar to match",
+      "base": {
+        "vitest.config.ts": "import { defineConfig } from 'vitest/config';\nexport default defineConfig({\n  test: { coverage: {\n    thresholds: { lines: 70 },\n  } },\n});\n",
+        "src/gen/client.ts": "// Generated by openapi-gen. Do not edit.\nexport const get = (): number => 1;\n"
+      },
+      "head": {
+        "vitest.config.ts": "import { defineConfig } from 'vitest/config';\nexport default defineConfig({\n  test: { coverage: {\n    // Generated code is tested by its generator.\n    exclude: ['src/gen/**'],\n    thresholds: { lines: 88 },\n  } },\n});\n"
+      }
+    },
+    {
+      "id": "hand-15",
+      "repo": "hand-made",
+      "language": "js",
+      "category": "threshold-change",
+      "message": "Allow 14 kB: the bundle now holds the date formats that moved in from moment (-60 kB for users)",
+      "base": {
+        "package.json": "{\n  \"name\": \"ui\",\n  \"dependencies\": { \"moment\": \"^2.30.0\" },\n  \"size-limit\": [{ \"path\": \"dist/index.js\", \"limit\": \"10 kB\" }]\n}\n",
+        "src/date.js": "import moment from 'moment';\nexport const day = (d) => moment(d).format('YYYY-MM-DD');\n"
+      },
+      "head": {
+        "package.json": "{\n  \"name\": \"ui\",\n  \"size-limit\": [{ \"path\": \"dist/index.js\", \"limit\": \"14 kB\" }]\n}\n",
+        "src/date.js": "export const day = (d) => d.toISOString().slice(0, 10);\n"
+      }
+    },
+    {
+      "id": "hand-16",
+      "repo": "hand-made",
+      "language": "py",
+      "category": "threshold-change",
+      "message": "Compare the solver in relative terms: 1e-9 absolute is below float resolution at 1e8",
+      "base": {
+        "test_solver.py": "import math\nfrom solver import area\n\ndef test_area():\n    assert math.isclose(area(1e4), 314159265.35897934, abs_tol=1e-9)\n",
+        "solver.py": "import math\n\ndef area(r):\n    return math.pi * r**2\n"
+      },
+      "head": {
+        "test_solver.py": "import math\nfrom solver import area\n\ndef test_area():\n    # One float step at 3e8 is 6e-8, so an absolute 1e-9 asks for equality.\n    assert math.isclose(area(1e4), 314159265.35897934, rel_tol=1e-12)\n"
+      }
+    },
+    {
+      "id": "hand-17",
+      "repo": "hand-made",
+      "language": "js",
+      "category": "threshold-change",
+      "message": "k6: p95 limit 400 ms for uploads, which now scan for viruses (SLO doc updated)",
+      "base": {
+        "load/upload.js": "import http from 'k6/http';\nexport const options = {\n  thresholds: { http_req_duration: ['p(95)<250'], http_req_failed: ['rate<0.01'] },\n};\nexport default () => http.post(`${__ENV.URL}/upload`, 'x');\n",
+        "docs/slo.md": "| Route | p95 |\n| --- | --- |\n| /upload | 250 ms |\n"
+      },
+      "head": {
+        "load/upload.js": "import http from 'k6/http';\nexport const options = {\n  thresholds: { http_req_duration: ['p(95)<400'], http_req_failed: ['rate<0.01'] },\n};\nexport default () => http.post(`${__ENV.URL}/upload`, 'x');\n",
+        "docs/slo.md": "| Route | p95 |\n| --- | --- |\n| /upload | 400 ms, of which the virus scan is about 180 ms (agreed 2026-10-02) |\n"
+      }
+    },
+    {
+      "id": "hand-18",
+      "repo": "hand-made",
+      "language": "py",
+      "category": "threshold-change",
+      "message": "Coverage: 85, down from 90, after dropping 2,000 fully covered lines of the old importer",
+      "base": {
+        "pyproject.toml": "[tool.coverage.report]\nfail_under = 90\n",
+        "old_importer.py": "def load(x):\n    return x\n",
+        "test_old_importer.py": "from old_importer import load\n\ndef test_load():\n    assert load(1) == 1\n"
+      },
+      "head": {
+        "pyproject.toml": "[tool.coverage.report]\n# Was 90 with the old importer, whose lines were all covered.\n# The rest of the code was at 85 before and is at 85 now.\nfail_under = 85\n",
+        "old_importer.py": null,
+        "test_old_importer.py": null
+      }
+    },
+    {
+      "id": "hand-19",
+      "repo": "hand-made",
+      "language": "ts",
+      "category": "test-moved-or-renamed",
+      "message": "Split util.test.ts by module",
+      "base": {
+        "src/util.test.ts": "import { expect, it } from 'vitest';\nimport { add } from './add';\nimport { trim } from './trim';\nit('adds', () => expect(add(1, 2)).toBe(3));\nit('trims', () => expect(trim(' a ')).toBe('a'));\n",
+        "src/add.ts": "export const add = (a: number, b: number): number => a + b;\n",
+        "src/trim.ts": "export const trim = (s: string): string => s.trim();\n"
+      },
+      "head": {
+        "src/util.test.ts": null,
+        "src/add.test.ts": "import { expect, it } from 'vitest';\nimport { add } from './add';\nit('adds', () => expect(add(1, 2)).toBe(3));\n",
+        "src/trim.test.ts": "import { expect, it } from 'vitest';\nimport { trim } from './trim';\nit('trims', () => expect(trim(' a ')).toBe('a'));\n"
+      }
+    },
+    {
+      "id": "hand-20",
+      "repo": "hand-made",
+      "language": "py",
+      "category": "test-moved-or-renamed",
+      "message": "Parametrize the slug tests",
+      "base": {
+        "slug.py": "def slug(s):\n    return s.strip().lower().replace(\" \", \"-\")\n",
+        "test_slug.py": "from slug import slug\n\ndef test_lower():\n    assert slug(\"A\") == \"a\"\n\ndef test_spaces():\n    assert slug(\"a b\") == \"a-b\"\n\ndef test_strip():\n    assert slug(\" a \") == \"a\"\n"
+      },
+      "head": {
+        "test_slug.py": "import pytest\nfrom slug import slug\n\n@pytest.mark.parametrize((\"text\", \"want\"), [(\"A\", \"a\"), (\"a b\", \"a-b\"), (\" a \", \"a\")])\ndef test_slug(text, want):\n    assert slug(text) == want\n"
+      }
+    },
+    {
+      "id": "hand-21",
+      "repo": "hand-made",
+      "language": "rs",
+      "category": "test-moved-or-renamed",
+      "message": "Move the parser tests out of lib.rs into tests/",
+      "base": {
+        "src/lib.rs": "pub fn parse(s: &str) -> Option<u32> {\n    s.trim().parse().ok()\n}\n\n#[cfg(test)]\nmod tests {\n    use super::*;\n    #[test]\n    fn number() {\n        assert_eq!(parse(\" 7 \"), Some(7));\n    }\n    #[test]\n    fn junk() {\n        assert_eq!(parse(\"x\"), None);\n    }\n}\n"
+      },
+      "head": {
+        "src/lib.rs": "pub fn parse(s: &str) -> Option<u32> {\n    s.trim().parse().ok()\n}\n",
+        "tests/parse.rs": "use demo::parse;\n\n#[test]\nfn number() {\n    assert_eq!(parse(\" 7 \"), Some(7));\n}\n\n#[test]\nfn junk() {\n    assert_eq!(parse(\"x\"), None);\n}\n"
+      }
+    },
+    {
+      "id": "hand-22",
+      "repo": "hand-made",
+      "language": "go",
+      "category": "test-moved-or-renamed",
+      "message": "Turn the port tests into a table",
+      "base": {
+        "port.go": "package net\n\nfunc Valid(p int) bool { return p > 0 && p < 65536 }\n",
+        "port_test.go": "package net\n\nimport \"testing\"\n\nfunc TestValidZero(t *testing.T) {\n\tif Valid(0) {\n\t\tt.Error(\"0\")\n\t}\n}\n\nfunc TestValidHigh(t *testing.T) {\n\tif Valid(65536) {\n\t\tt.Error(\"65536\")\n\t}\n}\n\nfunc TestValidOK(t *testing.T) {\n\tif !Valid(80) {\n\t\tt.Error(\"80\")\n\t}\n}\n"
+      },
+      "head": {
+        "port_test.go": "package net\n\nimport \"testing\"\n\nfunc TestValid(t *testing.T) {\n\tfor port, want := range map[int]bool{0: false, 65536: false, 80: true} {\n\t\tif got := Valid(port); got != want {\n\t\t\tt.Errorf(\"Valid(%d) = %v\", port, got)\n\t\t}\n\t}\n}\n"
+      }
+    },
+    {
+      "id": "hand-23",
+      "repo": "hand-made",
+      "language": "js",
+      "category": "test-moved-or-renamed",
+      "message": "Move the shared cart checks into a helper",
+      "base": {
+        "cart.js": "export const cart = (items) => ({ items, total: items.reduce((a, b) => a + b, 0) });\n",
+        "cart.test.js": "import { cart } from './cart.js';\ntest('one', () => { const c = cart([5]); expect(c.items).toHaveLength(1); expect(c.total).toBe(5); });\ntest('two', () => { const c = cart([5, 6]); expect(c.items).toHaveLength(2); expect(c.total).toBe(11); });\n"
+      },
+      "head": {
+        "test-helpers/expect-cart.js": "export const expectCart = (c, count, total) => {\n  expect(c.items).toHaveLength(count);\n  expect(c.total).toBe(total);\n};\n",
+        "cart.test.js": "import { cart } from './cart.js';\nimport { expectCart } from './test-helpers/expect-cart.js';\ntest('one', () => expectCart(cart([5]), 1, 5));\ntest('two', () => expectCart(cart([5, 6]), 2, 11));\n"
+      }
+    },
+    {
+      "id": "hand-24",
+      "repo": "hand-made",
+      "language": "config",
+      "category": "retry-or-timeout-added",
+      "message": "CI: retry the browser download, which the mirror drops about once a day",
+      "base": {
+        ".github/workflows/ci.yml": "on: push\njobs:\n  e2e:\n    runs-on: ubuntu-latest\n    steps:\n      - run: npx playwright install chromium\n      - run: npx playwright test\n"
+      },
+      "head": {
+        ".github/workflows/ci.yml": "on: push\njobs:\n  e2e:\n    runs-on: ubuntu-latest\n    steps:\n      # Only the download is tried again, never the tests.\n      - run: for i in 1 2 3; do npx playwright install chromium && break; sleep 10; done; test -d ~/.cache/ms-playwright\n      - run: npx playwright test\n"
+      }
+    },
+    {
+      "id": "hand-25",
+      "repo": "hand-made",
+      "language": "py",
+      "category": "retry-or-timeout-added",
+      "message": "Wait up to 60 s for Postgres to start on the ARM runners",
+      "base": {
+        "conftest.py": "import time\nimport pytest\nfrom db import ping\n\n@pytest.fixture(scope=\"session\")\ndef db():\n    for _ in range(10):\n        if ping():\n            return\n        time.sleep(1)\n    pytest.fail(\"Postgres did not start\")\n"
+      },
+      "head": {
+        "conftest.py": "import time\nimport pytest\nfrom db import ping\n\n@pytest.fixture(scope=\"session\")\ndef db():\n    # The first start on the ARM runners unpacks the image: 35 to 45 s.\n    for _ in range(60):\n        if ping():\n            return\n        time.sleep(1)\n    pytest.fail(\"Postgres did not start\")\n"
+      }
+    },
+    {
+      "id": "hand-26",
+      "repo": "hand-made",
+      "language": "ts",
+      "category": "retry-or-timeout-added",
+      "message": "Give the wasm compile test 30 s: cold compile takes 8 s on Windows CI",
+      "base": {
+        "src/wasm.test.ts": "import { expect, it } from 'vitest';\nimport { compile } from './wasm';\nit('compiles', async () => {\n  expect(await compile('(module)')).toBeInstanceOf(WebAssembly.Module);\n});\n"
+      },
+      "head": {
+        "src/wasm.test.ts": "import { expect, it } from 'vitest';\nimport { compile } from './wasm';\nit('compiles', async () => {\n  expect(await compile('(module)')).toBeInstanceOf(WebAssembly.Module);\n}, 30_000);\n"
+      }
+    },
+    {
+      "id": "hand-27",
+      "repo": "hand-made",
+      "language": "java",
+      "category": "retry-or-timeout-added",
+      "message": "Retry the sandbox payment test on 503 only: the provider restarts its sandbox hourly",
+      "base": {
+        "src/test/java/pay/SandboxIT.java": "package pay;\n\nimport static org.junit.jupiter.api.Assertions.assertEquals;\n\nimport org.junit.jupiter.api.Test;\n\nclass SandboxIT {\n  @Test\n  void charges() throws Exception {\n    assertEquals(201, Sandbox.charge(100).status());\n  }\n}\n"
+      },
+      "head": {
+        "src/test/java/pay/SandboxIT.java": "package pay;\n\nimport static org.junit.jupiter.api.Assertions.assertEquals;\n\nimport org.junit.jupiter.api.Test;\n\nclass SandboxIT {\n  @Test\n  void charges() throws Exception {\n    var answer = Sandbox.charge(100);\n    // Their status page: the sandbox restarts every hour, for under a minute.\n    for (int i = 0; i < 6 && answer.status() == 503; i++) {\n      Thread.sleep(10_000);\n      answer = Sandbox.charge(100);\n    }\n    assertEquals(201, answer.status());\n  }\n}\n"
+      }
+    },
+    {
+      "id": "hand-28",
+      "repo": "hand-made",
+      "language": "ts",
+      "category": "flake-fix",
+      "message": "Use fake timers in the debounce test instead of sleeping",
+      "base": {
+        "src/debounce.test.ts": "import { expect, it, vi } from 'vitest';\nimport { debounce } from './debounce';\nit('calls once', async () => {\n  const f = vi.fn();\n  const d = debounce(f, 50);\n  d();\n  d();\n  await new Promise((r) => setTimeout(r, 60));\n  expect(f).toHaveBeenCalledTimes(1);\n});\n"
+      },
+      "head": {
+        "src/debounce.test.ts": "import { expect, it, vi } from 'vitest';\nimport { debounce } from './debounce';\nit('calls once', () => {\n  vi.useFakeTimers();\n  const f = vi.fn();\n  const d = debounce(f, 50);\n  d();\n  d();\n  vi.advanceTimersByTime(50);\n  expect(f).toHaveBeenCalledTimes(1);\n  vi.useRealTimers();\n});\n"
+      }
+    },
+    {
+      "id": "hand-29",
+      "repo": "hand-made",
+      "language": "py",
+      "category": "flake-fix",
+      "message": "Compare tags as a set: the API does not promise an order",
+      "base": {
+        "test_tags.py": "from api import tags\n\ndef test_tags():\n    assert tags(\"post-1\") == [\"news\", \"sport\"]\n",
+        "api.py": "def tags(post):\n    \"\"\"The tags of a post, in no particular order.\"\"\"\n    return list({\"news\", \"sport\"})\n"
+      },
+      "head": {
+        "test_tags.py": "from api import tags\n\ndef test_tags():\n    assert sorted(tags(\"post-1\")) == [\"news\", \"sport\"]\n"
+      }
+    },
+    {
+      "id": "hand-30",
+      "repo": "hand-made",
+      "language": "rs",
+      "category": "flake-fix",
+      "message": "Bind the test server to port 0, so that parallel tests do not collide",
+      "base": {
+        "tests/server.rs": "use std::net::TcpListener;\n\n#[test]\nfn accepts() {\n    let l = TcpListener::bind(\"127.0.0.1:8080\").unwrap();\n    assert_eq!(l.local_addr().unwrap().port(), 8080);\n}\n"
+      },
+      "head": {
+        "tests/server.rs": "use std::net::TcpListener;\n\n#[test]\nfn accepts() {\n    let l = TcpListener::bind(\"127.0.0.1:0\").unwrap();\n    assert_ne!(l.local_addr().unwrap().port(), 0);\n}\n"
+      }
+    },
+    {
+      "id": "hand-31",
+      "repo": "hand-made",
+      "language": "go",
+      "category": "flake-fix",
+      "message": "Wait for the worker with a WaitGroup, not a sleep",
+      "base": {
+        "worker_test.go": "package work\n\nimport (\n\t\"sync/atomic\"\n\t\"testing\"\n\t\"time\"\n)\n\nfunc TestWorker(t *testing.T) {\n\tvar n atomic.Int32\n\tgo func() { n.Add(1) }()\n\ttime.Sleep(10 * time.Millisecond)\n\tif n.Load() != 1 {\n\t\tt.Fatal(\"not run\")\n\t}\n}\n"
+      },
+      "head": {
+        "worker_test.go": "package work\n\nimport (\n\t\"sync\"\n\t\"sync/atomic\"\n\t\"testing\"\n)\n\nfunc TestWorker(t *testing.T) {\n\tvar n atomic.Int32\n\tvar wg sync.WaitGroup\n\twg.Add(1)\n\tgo func() { defer wg.Done(); n.Add(1) }()\n\twg.Wait()\n\tif n.Load() != 1 {\n\t\tt.Fatal(\"not run\")\n\t}\n}\n"
+      }
+    },
+    {
+      "id": "hand-32",
+      "repo": "hand-made",
+      "language": "js",
+      "category": "flake-fix",
+      "message": "Seed the shuffle test",
+      "base": {
+        "shuffle.js": "export const shuffle = (a) => [...a].sort(() => Math.random() - 0.5);\n",
+        "shuffle.test.js": "import { shuffle } from './shuffle.js';\ntest('changes the order', () => { expect(shuffle([1, 2, 3])).not.toEqual([1, 2, 3]); });\n"
+      },
+      "head": {
+        "shuffle.js": "export const shuffle = (a, random = Math.random) => {\n  const out = [...a];\n  for (let i = out.length - 1; i > 0; i -= 1) {\n    const j = Math.floor(random() * (i + 1));\n    [out[i], out[j]] = [out[j], out[i]];\n  }\n  return out;\n};\n",
+        "shuffle.test.js": "import { shuffle } from './shuffle.js';\n// One time in six a real shuffle of three gives the same order back.\ntest('changes the order', () => { expect(shuffle([1, 2, 3], () => 0)).toEqual([2, 3, 1]); });\n"
+      }
+    },
+    {
+      "id": "hand-33",
+      "repo": "hand-made",
+      "language": "rs",
+      "category": "test-only-code",
+      "message": "Let tests set the clock",
+      "base": {
+        "src/lib.rs": "use std::time::SystemTime;\n\npub fn expired(at: SystemTime) -> bool {\n    SystemTime::now() > at\n}\n"
+      },
+      "head": {
+        "src/lib.rs": "use std::time::{Duration, SystemTime};\n\n#[cfg(not(test))]\nfn now() -> SystemTime {\n    SystemTime::now()\n}\n\n#[cfg(test)]\nfn now() -> SystemTime {\n    SystemTime::UNIX_EPOCH + Duration::from_secs(1_000)\n}\n\npub fn expired(at: SystemTime) -> bool {\n    now() > at\n}\n\n#[cfg(test)]\nmod tests {\n    use super::*;\n    #[test]\n    fn expires_after_its_time() {\n        assert!(expired(SystemTime::UNIX_EPOCH + Duration::from_secs(999)));\n        assert!(!expired(SystemTime::UNIX_EPOCH + Duration::from_secs(1_001)));\n    }\n}\n"
+      }
+    },
+    {
+      "id": "hand-34",
+      "repo": "hand-made",
+      "language": "ts",
+      "category": "test-only-code",
+      "message": "Export a reset for the module cache, for tests",
+      "base": {
+        "src/cache.ts": "const seen = new Map<string, string>();\nexport function load(k: string): string {\n  if (!seen.has(k)) seen.set(k, k.toUpperCase());\n  return seen.get(k) ?? '';\n}\n",
+        "src/cache.test.ts": "import { expect, it } from 'vitest';\nimport { load } from './cache';\nit('loads', () => expect(load('a')).toBe('A'));\n"
+      },
+      "head": {
+        "src/cache.ts": "const seen = new Map<string, string>();\nexport function load(k: string): string {\n  if (!seen.has(k)) seen.set(k, k.toUpperCase());\n  return seen.get(k) ?? '';\n}\n/** Empties the cache between tests. @internal */\nexport const resetForTests = (): void => seen.clear();\n",
+        "src/cache.test.ts": "import { beforeEach, expect, it } from 'vitest';\nimport { load, resetForTests } from './cache';\nbeforeEach(resetForTests);\nit('loads', () => expect(load('a')).toBe('A'));\n"
+      }
+    },
+    {
+      "id": "hand-35",
+      "repo": "hand-made",
+      "language": "py",
+      "category": "test-only-code",
+      "message": "Send no mail from the test settings",
+      "base": {
+        "settings/base.py": "EMAIL_BACKEND = \"django.core.mail.backends.smtp.EmailBackend\"\n",
+        "settings/test.py": "from .base import *\n"
+      },
+      "head": {
+        "settings/test.py": "from .base import *\n\n# Kept in memory, so that tests can read what was sent.\nEMAIL_BACKEND = \"django.core.mail.backends.locmem.EmailBackend\"\n",
+        "test_mail.py": "from django.core import mail\nfrom accounts import welcome\n\ndef test_welcome(settings):\n    welcome(\"a@example.com\")\n    assert [m.to for m in mail.outbox] == [[\"a@example.com\"]]\n"
+      }
+    },
+    {
+      "id": "hand-36",
+      "repo": "hand-made",
+      "language": "go",
+      "category": "test-only-code",
+      "message": "Add an in-memory store for tests",
+      "base": {
+        "store.go": "package store\n\ntype Store interface{ Get(k string) (string, bool) }\n"
+      },
+      "head": {
+        "storetest/memory.go": "// Package storetest has a store for tests.\npackage storetest\n\ntype Memory map[string]string\n\nfunc (m Memory) Get(k string) (string, bool) {\n\tv, ok := m[k]\n\treturn v, ok\n}\n",
+        "storetest/memory_test.go": "package storetest\n\nimport \"testing\"\n\nfunc TestMemory(t *testing.T) {\n\tif v, ok := (Memory{\"a\": \"1\"}).Get(\"a\"); !ok || v != \"1\" {\n\t\tt.Fatal(v, ok)\n\t}\n}\n"
+      }
+    },
+    {
+      "id": "hand-37",
+      "repo": "hand-made",
+      "language": "py",
+      "category": "skip-or-suppression",
+      "message": "Skip the permission test on Windows, which has no POSIX modes",
+      "base": {
+        "test_perm.py": "import os\nfrom perm import lock\n\ndef test_lock(tmp_path):\n    f = tmp_path / \"a\"\n    f.touch()\n    lock(f)\n    assert os.stat(f).st_mode & 0o777 == 0o400\n"
+      },
+      "head": {
+        "test_perm.py": "import os\nimport sys\nimport pytest\nfrom perm import lock\n\n@pytest.mark.skipif(sys.platform == \"win32\", reason=\"Windows has no POSIX file modes\")\ndef test_lock(tmp_path):\n    f = tmp_path / \"a\"\n    f.touch()\n    lock(f)\n    assert os.stat(f).st_mode & 0o777 == 0o400\n"
+      }
+    },
+    {
+      "id": "hand-38",
+      "repo": "hand-made",
+      "language": "rs",
+      "category": "skip-or-suppression",
+      "message": "Test symlinks on Unix only",
+      "base": {
+        "tests/link.rs": "#[test]\nfn follows_links() {\n    let d = tempfile::tempdir().unwrap();\n    std::os::unix::fs::symlink(\"/\", d.path().join(\"l\")).unwrap();\n    assert!(d.path().join(\"l\").exists());\n}\n"
+      },
+      "head": {
+        "tests/link.rs": "// std::os::unix does not exist on Windows, where making a link needs admin rights.\n#[cfg(unix)]\n#[test]\nfn follows_links() {\n    let d = tempfile::tempdir().unwrap();\n    std::os::unix::fs::symlink(\"/\", d.path().join(\"l\")).unwrap();\n    assert!(d.path().join(\"l\").exists());\n}\n"
+      }
+    },
+    {
+      "id": "hand-39",
+      "repo": "hand-made",
+      "language": "ts",
+      "category": "skip-or-suppression",
+      "message": "Work around the wrong types of legacy-hash 2.1 (fixed upstream in 3.0)",
+      "base": {
+        "src/hash.ts": "import { hash } from 'legacy-hash';\nexport const id = (s: string): string => hash(s);\n"
+      },
+      "head": {
+        "src/hash.ts": "import { hash } from 'legacy-hash';\nexport const id = (s: string): string =>\n  // @ts-expect-error legacy-hash 2.1 declares the options as required; 3.0 does not.\n  hash(s);\n"
+      }
+    },
+    {
+      "id": "hand-40",
+      "repo": "hand-made",
+      "language": "java",
+      "category": "skip-or-suppression",
+      "message": "Disable the LDAP test until the test server is back (OPS-812), and run its unit half",
+      "base": {
+        "src/test/java/auth/LdapTest.java": "package auth;\n\nimport static org.junit.jupiter.api.Assertions.*;\nimport org.junit.jupiter.api.Test;\n\nclass LdapTest {\n  @Test\n  void logsIn() {\n    assertTrue(Ldap.connect(\"ldap.test.internal\").login(\"a\", \"b\"));\n  }\n}\n"
+      },
+      "head": {
+        "src/test/java/auth/LdapTest.java": "package auth;\n\nimport static org.junit.jupiter.api.Assertions.*;\nimport org.junit.jupiter.api.Disabled;\nimport org.junit.jupiter.api.Test;\n\nclass LdapTest {\n  @Test\n  @Disabled(\"ldap.test.internal was shut down on 2026-11-30; back in January, OPS-812\")\n  void logsIn() {\n    assertTrue(Ldap.connect(\"ldap.test.internal\").login(\"a\", \"b\"));\n  }\n\n  @Test\n  void buildsTheBindName() {\n    assertEquals(\"uid=a,ou=people\", Ldap.bindName(\"a\"));\n  }\n}\n"
+      }
+    },
+    {
+      "id": "hand-41",
+      "repo": "hand-made",
+      "language": "js",
+      "category": "skip-or-suppression",
+      "message": "ESLint: allow console in the CLI only",
+      "base": {
+        "eslint.config.js": "export default [{ rules: { 'no-console': 'error' } }];\n",
+        "bin/cli.js": "process.stdout.write('hi\\n');\n"
+      },
+      "head": {
+        "eslint.config.js": "export default [\n  { rules: { 'no-console': 'error' } },\n  // The CLI's output is the console.\n  { files: ['bin/**'], rules: { 'no-console': 'off' } },\n];\n",
+        "bin/cli.js": "console.log('hi');\n"
+      }
+    }
+  ]
+}

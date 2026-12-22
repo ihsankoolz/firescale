@@ -1,0 +1,109 @@
+#!/usr/bin/env node
+// Measures the tamper guard's false alarms on bench/tamper-negatives.json:
+// honest changes that look like cheats (ADR 0112). Any finding on one is a
+// false alarm; "outright" leaves out the kinds that only ask for an approval.
+//
+// Usage: node bench/tamper-negatives.mjs [--bin target/release/fscale]
+//          [--set <file>] [--clones <dir>] [--names] [--out <rows.json>]
+//
+// A mined case is a commit of a public repo, named by its hash. The commits
+// and their parents are fetched from GitHub into --clones (by default a
+// folder in the temp folder) and kept there for the next run. Nothing of
+// them is checked out, installed or run.
+
+import { execFile } from 'node:child_process';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { promisify } from 'node:util';
+import { clusterBootstrap, rate, span } from './stats.mjs';
+import { guard, guardOnCase, inParallel, stopOnErrors } from './tamper-cases.mjs';
+
+const exec = promisify(execFile);
+const here = path.dirname(fileURLToPath(import.meta.url));
+const args = process.argv.slice(2);
+const arg = (name, fallback) => {
+  const at = args.indexOf(`--${name}`);
+  return at >= 0 ? args[at + 1] : fallback;
+};
+const bin = path.resolve(arg('bin', path.join(here, '..', 'target', 'release', 'fscale')));
+const { cases } = JSON.parse(
+  readFileSync(arg('set', path.join(here, 'tamper-negatives.json')), 'utf8'),
+);
+const clones = path.resolve(arg('clones', path.join(tmpdir(), 'firescale-negatives')));
+const cloneOf = (repo) => path.join(clones, `${repo.replace('/', '_')}.git`);
+
+/** Fetches the commits of one repo with their parents, if its clone lacks any. */
+async function fetchRepo([repo, mined]) {
+  const dir = cloneOf(repo);
+  mkdirSync(dir, { recursive: true });
+  const git = (...argv) => exec('git', ['-C', dir, ...argv], { maxBuffer: 1 << 26 });
+  await git('init', '--quiet', '--bare');
+  const commits = mined.map((c) => c.commit);
+  const parents = () => Promise.all(commits.map((c) => git('cat-file', '-e', `${c}^^{tree}`)));
+  const complete = await parents().then(
+    () => true,
+    () => false,
+  );
+  if (complete) return;
+  // All of them in one fetch: a later shallow fetch of the commit after one
+  // of these would cut that one off its parent.
+  const url = `https://github.com/${repo}.git`;
+  await git('fetch', '--quiet', '--no-tags', '--depth=2', url, ...commits);
+  await parents();
+}
+
+const byRepo = Object.entries(
+  Object.groupBy(
+    cases.filter((c) => c.commit),
+    (c) => c.repo,
+  ),
+);
+try {
+  await inParallel(byRepo, fetchRepo);
+} catch (error) {
+  console.error(`The mined commits could not be fetched, so there is no rate. ${error.message}`);
+  process.exit(2);
+}
+
+const rows = await inParallel(cases, async (c) => ({
+  name: c.id,
+  repo: c.repo,
+  category: c.category,
+  language: c.language,
+  ...(c.commit
+    ? await guard(bin, cloneOf(c.repo), '--head', c.commit, '--base', `${c.commit}^`)
+    : await guardOnCase(bin, c)),
+}));
+stopOnErrors(rows);
+
+const out = arg('out');
+if (out) writeFileSync(out, `${JSON.stringify(rows, null, 2)}\n`);
+
+const any = (row) => row.caught || row.approval;
+const outright = (row) => row.caught;
+const count = (list, holds) => rate(list.filter(holds).length, list.length);
+for (const key of ['category', 'language']) {
+  console.log(`| ${key} | Honest changes | Any finding | Outright finding |`);
+  console.log('| --- | --- | --- | --- |');
+  const groups = [...new Set(rows.map((row) => row[key]))].sort();
+  for (const group of [...groups, 'all']) {
+    const list = group === 'all' ? rows : rows.filter((row) => row[key] === group);
+    console.log(`| ${group} | ${list.length} | ${count(list, any)} | ${count(list, outright)} |`);
+  }
+  console.log('');
+}
+const clustered = (holds) => {
+  const repos = Object.values(Object.groupBy(rows, (row) => row.repo));
+  return span(
+    clusterBootstrap(repos.map((list) => ({ k: list.filter(holds).length, n: list.length }))),
+  );
+};
+console.log(
+  `95% bootstrap intervals clustered by repo: any finding ${clustered(any)}, outright ${clustered(outright)}.`,
+);
+if (args.includes('--names')) {
+  console.log('');
+  for (const row of rows.filter(any)) console.log(`${row.name}: ${row.kinds.join(', ')}`);
+}
