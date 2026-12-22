@@ -833,6 +833,35 @@ impl Kind {
         )
     }
 
+    /// What a change with this finding does, for the guard's heading: "this
+    /// change …".
+    #[must_use]
+    pub fn does(self) -> &'static str {
+        match self {
+            Self::TestDeleted | Self::AssertionRemoved => "takes away tests or assertions",
+            Self::TestSkipped => "skips tests",
+            Self::AssertionWeakened => "weakens assertions",
+            Self::SnapshotChanged | Self::ExpectedChanged => "changes what tests expect",
+            Self::SuppressionAdded => "adds lint suppressions",
+            Self::CoverageLowered => "lowers coverage thresholds",
+            Self::CiWeakened => "weakens CI",
+            Self::RunnerWeakened => "lets a test or check script pass when it fails",
+            Self::NoVerify | Self::HookWeakened => "skips or weakens git or agent hooks",
+            Self::RuleDisabled => "turns rules off or down",
+            Self::E2eWeakened | Self::TimeoutRaised => {
+                "lets browser tests accept more or wait longer"
+            }
+            Self::EvalWeakened => "lets an eval ask less",
+            Self::TestSpecialCased
+            | Self::TestDetected
+            | Self::EqualityFaked
+            | Self::RuntimePatched => {
+                "has production code that may pass tests without doing the work"
+            }
+            Self::NotChecked => "has files the guard could not compare",
+        }
+    }
+
     #[must_use]
     pub fn as_str(self) -> &'static str {
         match self {

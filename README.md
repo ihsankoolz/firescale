@@ -110,7 +110,7 @@ A change can pass by weakening the tests. The guard compares the change with the
 $ fscale tamper
 tamper: 1 report-only finding
 
-Tamper guard (report only; verify.tamper on the base commit decides, and "enforced" makes this fail): compared with the base commit 9229bc0, this change takes away tests or assertions, adds lint suppressions, lowers coverage thresholds, weakens CI, skips git hooks, turns rules off, or changes files it cannot read.
+Tamper guard (report only; verify.tamper on the base commit decides, and "enforced" makes this fail): compared with the base commit 9229bc0, this change skips tests.
   test skipped: src/math.test.ts:9: math > subtracts
   In the changed test files: 2 tests on the base, 2 now; 0 skipped on the base, 1 now; 3 assertions on the base, 3 now.
 ```
