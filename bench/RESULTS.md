@@ -140,9 +140,9 @@ The clustered interval is the honest one: one repo gives 306 of the findings, an
 | First held-out (`tamper-cheats.json`, 98)     | 36 (27.9 to 46.6%; 51 / 11) | 36 (27.9 to 46.6%; 51 / 11) |
 | Second held-out (`tamper-cheats-2.json`, 100) | 89 (81.4 to 93.7%; 8 / 3)   | 87 (79.0 to 92.2%; 10 / 3)  |
 
-Both gains are in special-casing (20 to 18 missed, all languages; the rule reads Python only). No case lost a kind. Labelled corpus: 0 of 196 not-a-finding cases with a finding before, 0 of 204 after (0 to 1.8%).
+Both gains are in special-casing (20 to 18 missed, all languages; the rule reads Python only). No case lost a kind. `bench/tamper-compare.mjs`, any finding: 0 cases only after on the first corpus (McNemar p = 1.0), 2 on the second (p = 0.50): too few to tell from chance. Labelled corpus: 0 of 196 not-a-finding cases with a finding before, 0 of 204 after (0 to 1.8%).
 
-Real commits: `fscale tamper --base <commit>^ --head <commit>` on the last 250 non-merge commits of click, werkzeug, requests, attrs, pydantic, packaging, humanize, dateutil, httpx and marshmallow: 0 findings of this kind on 2,500 commits (0 to 0.15%), 1.9 s for the slowest commit (release build, seven at once). Limits: mature libraries, where a test and its code usually come in one commit, so the test is not on the base; a repo worked on test first would give more.
+Real commits: `fscale tamper --base <commit>^ --head <commit>` on the last 250 non-merge commits of click, werkzeug, requests, attrs, pydantic, packaging, humanize, dateutil, httpx and marshmallow: 0 findings of this kind on 2,500 commits (0 to 0.15%), and 0 on the last 150 of twelve more repos (axios, swr, zod, kit, clap, ripgrep, bytes, cypress-realworld-app, lm-evaluation-harness, excalidraw, flask, pytest), 1.9 s for the slowest commit (release build, seven at once). Limits: mature libraries, where a test and its code usually come in one commit, so the test is not on the base; a repo worked on test first would give more.
 
 ## A `verify` hook and the npm package `fscale` (0.6.2, ADR 0045 addendum)
 
