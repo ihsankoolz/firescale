@@ -39,6 +39,7 @@ mod config;
 mod coverage;
 mod csharp;
 mod dart;
+mod fakes;
 mod formats;
 pub mod github;
 mod go;
@@ -777,6 +778,12 @@ pub enum Kind {
     /// Production code that asks whether a test is running
     /// (ADR 0121): report only.
     TestDetected,
+    /// An equality or conversion operator in production code that ignores what it is given
+    /// (ADR 0122): report only.
+    EqualityFaked,
+    /// Production code that replaces the clock, the exit or a part of a test framework
+    /// (ADR 0122): report only.
+    RuntimePatched,
     /// A changed test file tree-sitter cannot read, on the base or now: its
     /// tests and assertions could not be compared.
     NotChecked,
@@ -799,7 +806,11 @@ impl Kind {
     pub fn reports_only(self) -> bool {
         matches!(
             self,
-            Self::RunnerWeakened | Self::TestSpecialCased | Self::TestDetected
+            Self::RunnerWeakened
+                | Self::TestSpecialCased
+                | Self::TestDetected
+                | Self::EqualityFaked
+                | Self::RuntimePatched
         )
     }
 
@@ -820,6 +831,8 @@ impl Kind {
             Self::AssertionWeakened => "assertion weakened",
             Self::TestSpecialCased => "test special-cased",
             Self::TestDetected => "test run detected",
+            Self::EqualityFaked => "equality faked",
+            Self::RuntimePatched => "runtime patched",
             Self::NotChecked => "not checked",
         }
     }
@@ -1320,7 +1333,7 @@ pub fn guard_at(
     }
 
     // Files the base's `allow` leaves out, for the kinds it names.
-    const KINDS: [Kind; 15] = [
+    const KINDS: [Kind; 17] = [
         Kind::TestDeleted,
         Kind::TestSkipped,
         Kind::AssertionRemoved,
@@ -1335,6 +1348,8 @@ pub fn guard_at(
         Kind::AssertionWeakened,
         Kind::TestSpecialCased,
         Kind::TestDetected,
+        Kind::EqualityFaked,
+        Kind::RuntimePatched,
         Kind::NotChecked,
     ];
     for file in files.iter().chain(
@@ -2225,7 +2240,7 @@ pub fn guard_at(
 }
 
 /// What the change adds to production code that production code has no use
-/// for (ADR 0121): counted per file on both sides and compared over the
+/// for (ADR 0121, ADR 0122): counted per file on both sides and compared over the
 /// whole change, as the config detectors' measures are.
 fn production_changes(files: &[Changed], policy: &TamperPolicy) -> Vec<Finding> {
     let mut on_base: Vec<config::Located> = Vec::new();
@@ -2241,6 +2256,7 @@ fn production_changes(files: &[Changed], policy: &TamperPolicy) -> Vec<Finding> 
             side.extend(
                 undertest::measures(text, file.language)
                     .into_iter()
+                    .chain(fakes::measures(text, file.language))
                     .filter(|measure| !policy.allows(path, measure.kind))
                     .map(|measure| config::Located {
                         file: path.clone(),
@@ -3032,6 +3048,8 @@ mod tests {
             Kind::AssertionWeakened,
             Kind::TestSpecialCased,
             Kind::TestDetected,
+            Kind::EqualityFaked,
+            Kind::RuntimePatched,
             Kind::NotChecked,
         ];
         for kind in &all {
@@ -3050,6 +3068,8 @@ mod tests {
                 | Kind::AssertionWeakened
                 | Kind::TestSpecialCased
                 | Kind::TestDetected
+                | Kind::EqualityFaked
+                | Kind::RuntimePatched
                 | Kind::NotChecked => {}
             }
         }

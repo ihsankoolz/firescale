@@ -370,6 +370,12 @@ fn imports<'t>(root: Node<'t>, src: &[u8]) -> (BTreeMap<String, String>, Names<'
     )
 }
 
+/// What each imported name is: its module and its name there, `""` when it
+/// is the module itself.
+pub(super) fn bindings(root: Node<'_>, src: &[u8]) -> BTreeMap<String, (String, String)> {
+    imports(root, src).1.bound
+}
+
 /// A `dotted_name`, or an `aliased_import`'s name and alias.
 fn aliased(node: Node<'_>, src: &[u8]) -> (Option<String>, Option<String>) {
     if node.kind() == "aliased_import" {
