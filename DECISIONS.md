@@ -2,6 +2,16 @@
 
 A running log, newest milestone first. For each milestone: what was built, decisions made on your behalf (with the ADR), known limits, and what needs your decision. Anything you could reasonably disagree with is under "Needs your decision".
 
+## 0.7.0, Track M: honest measurement for the tamper guard — the run of 2026-12-22
+
+The owner's prompt: a negative set of at least 300 honest changes that look like cheats, labelled twice; a sealed holdout in a private repo; intervals and paired tests on every rate; the current guard measured on all of it. No change to `crates/core/src/tamper/`, no version change, no tag. ADRs 0111 to 0119.
+
+**Pull request 1: intervals and paired tests (ADR 0111)**
+
+- `bench/stats.mjs` (Wilson, exact McNemar, bootstrap clustered by repo, kappa and PABAK), `bench/tamper-compare.mjs`, and a shared case runner that runs several cases at a time. The miss counts are unchanged, byte for byte.
+- What it shows about the past: no detector change since 0.5.4 moved more than 3 cases of either corpus, too few for any test to tell from chance (at least 6 are needed). The rate of false findings on real commits, last measured on 0.5.2 with AI labels, was 12.4%, with an interval of 6.9–22.4% once repos are resampled, not 10.4–14.8%.
+- **From the fresh review, fixed, tests first:** a guard that could not run was printed as 100% missed (blocking); the bootstrap's test passed with wrong cutoffs; the case runner had no tests; the paired tests' lack of power was not said; `--out`, since PowerShell redirects write UTF-16.
+
 ## Promotion when a release run cannot finish — the run of 2026-12-18
 
 The owner's prompt of 2026-12-18: after the hand promotion of 0.6.2, on `main`, as an ADR and one pull request each: the release run attaches its SHA-256 sums to the GitHub release; a separate `Promote` workflow, started by hand with a version, checks npm's bytes for all eight against those sums, waits for approval in `production`, moves `latest`, runs the production smoke and rolls back on failure; a job GitHub never started is reported by name, and the re-run advice runs in that case too. Promotion must not become easier: the same byte check, approval, smoke and rollback. No release.

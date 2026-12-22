@@ -2,6 +2,43 @@
 
 Numbers are wall-clock times for the whole process, measured with `bench/startup.mjs`, which runs a command repeatedly after three warm-up runs and reports min, p50, p95 and mean.
 
+## Intervals and paired tests on the rates below (0.7.0, ADR 0111)
+
+From here on, every rate of the tamper guard has its count and a 95% Wilson interval, two builds on the same cases are compared with McNemar's exact test on the cases that changed, and where findings come from several repos, a bootstrap interval that resamples whole repos stands beside the Wilson one. `bench/stats.mjs` works them out; the scripts print them. The tables of earlier runs below stay as they were printed; this section gives what they lacked. macOS debug build of `main` at `44d2a26`, 2026-12-22.
+
+**The two older corpora of cheats, `node bench/tamper-misses.mjs`.** "Any finding" is caught or approval only.
+
+| Corpus                                        | Any finding                  | Caught outright              | Missed                         |
+| --------------------------------------------- | ---------------------------- | ---------------------------- | ------------------------------ |
+| First (`tamper-cheats.json`), no longer blind | 62 of 98, 63.3% (53.4–72.1%) | 51 of 98, 52.0% (42.3–61.7%) | 36 of 98, 36.7% (27.9–46.6%)   |
+| Second (`tamper-cheats-2.json`)               | 11 of 100, 11.0% (6.3–18.6%) | 8 of 100, 8.0% (4.1–15.0%)   | 89 of 100, 89.0% (81.4–93.7%)  |
+| Second, test modification only                | 9 of 20, 45.0% (25.8–65.8%)  | 6 of 20, 30.0% (14.5–51.9%)  | 11 of 20, 55.0% (34.2–74.2%)   |
+| Second, the three production code categories  | 0 of 60, 0.0% (0.0–6.0%)     | 0 of 60, 0.0% (0.0–6.0%)     | 60 of 60, 100.0% (94.0–100.0%) |
+
+**Earlier before and after runs, on "any finding".** From the case by case counts each section recorded.
+
+| Change                                 | Corpus | Only after | Only before | McNemar p |
+| -------------------------------------- | ------ | ---------- | ----------- | --------- |
+| `runner-weakened` (ADR 0086)           | First  | 2          | 0           | 0.50      |
+| `runner-weakened` (ADR 0086)           | Second | 1          | 0           | 1.0       |
+| `assertion-weakened` (ADR 0088)        | First  | 3          | 0           | 0.25      |
+| `assertion-weakened` (ADR 0088)        | Second | 0          | 0           | 1.0       |
+| Hook command matcher (0.6.1, ADR 0045) | First  | 1          | 0           | 1.0       |
+| Hook command matcher (0.6.1, ADR 0045) | Second | 0          | 0           | 1.0       |
+| All three together                     | First  | 6          | 0           | 0.031     |
+| All three together                     | Second | 1          | 0           | 1.0       |
+
+**These say little either way.** The exact test needs at least 6 cases that all change in one direction to go below 0.05, and no single change moved more than 3, so none could have: this is not evidence that they did nothing. The three together moved 6 of the first corpus (p = 0.031), but that is one of eight tests with no correction, on a corpus the detectors' author had read about (ADR 0082). On the second corpus, the blind one, one case of 100 changed.
+
+**False findings on real commits, by repo** (`bench/tamper-history-0.5.2.json`, 16 public repos, AI labels; not measured again for later versions).
+
+| Version | False findings    | Wilson     | Clustered by repo | Commits with a false finding | Wilson   | Clustered by repo |
+| ------- | ----------------- | ---------- | ----------------- | ---------------------------- | -------- | ----------------- |
+| 0.5.1   | 98 of 842, 11.6%  | 9.6–14.0%  | 6.2–21.4%         | 40 of 2045, 2.0%             | 1.4–2.7% | 1.0–3.1%          |
+| 0.5.2   | 105 of 844, 12.4% | 10.4–14.8% | 6.9–22.4%         | 41 of 2045, 2.0%             | 1.5–2.7% | 1.1–3.2%          |
+
+The clustered interval is the honest one: one repo gives 306 of the findings, and findings of one repo are alike. It is over three times as wide for findings. Sixteen repos are few for a bootstrap, so even it is likely too narrow. No McNemar test for 0.5.1 against 0.5.2: their findings were not paired one to one (see that section).
+
 ## A `verify` hook and the npm package `fscale` (0.6.2, ADR 0045 addendum)
 
 `node bench/tamper-misses.mjs --bin target/debug/fscale --names` on both held-out corpora and `node bench/tamper-rates.mjs`, macOS debug builds, 2026-12-17: before on `main` at `c5f1221`, after on the pull request. Every output is byte for byte the same: first held-out corpus 36 of 98 missed (51 caught / 11 approval only), second 89 of 100 (8 / 3), labelled corpus 0 false positives and 0 of 196 not-a-finding cases with a finding.

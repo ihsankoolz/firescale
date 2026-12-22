@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // Summarises the tamper guard's findings on real history with their labels
 // (ADR 0046): per language, commits, findings, findings labelled false, and
-// the false-positive rate with a 95% Wilson interval.
+// the false-positive rate with a 95% Wilson interval; then, over all public
+// repos, a bootstrap interval that resamples whole repos (ADR 0111).
 //
 // Usage: node bench/tamper-history-report.mjs [--data bench/tamper-history.json]
 //
@@ -12,6 +13,7 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { clusterBootstrap, span, wilson } from './stats.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const args = process.argv.slice(2);
@@ -20,25 +22,8 @@ const data = JSON.parse(
   readFileSync(at >= 0 ? args[at + 1] : path.join(here, 'tamper-history.json'), 'utf8'),
 );
 
-/** The 95% Wilson score interval of k successes in n trials, in percent. */
-export function wilson(k, n) {
-  if (n === 0) return [0, 0];
-  const z = 1.959964;
-  const p = k / n;
-  const centre = p + (z * z) / (2 * n);
-  const spread = z * Math.sqrt((p * (1 - p)) / n + (z * z) / (4 * n * n));
-  const denominator = 1 + (z * z) / n;
-  return [
-    Math.max(0, (100 * (centre - spread)) / denominator),
-    Math.min(100, (100 * (centre + spread)) / denominator),
-  ];
-}
-
 const pct = (k, n) => (n === 0 ? '–' : `${((100 * k) / n).toFixed(1)}%`);
-const interval = (k, n) => {
-  const [low, high] = wilson(k, n);
-  return n === 0 ? '–' : `${low.toFixed(1)}–${high.toFixed(1)}%`;
-};
+const interval = (k, n) => span(wilson(k, n));
 
 const NAMES = {
   js: 'JavaScript',
@@ -78,6 +63,19 @@ for (const [title, set] of Object.entries(data.sets)) {
       `| ${label} | ${runs.map((run) => run.repo).join(', ')} | ${commits} | ${withFindings} | ${findings.length} | ${falses.length} | ${pct(falses.length, findings.length)} (${interval(falses.length, findings.length)}) | ${withFalse} of ${commits}, ${pct(withFalse, commits)} (${interval(withFalse, commits)}) |`,
     );
   }
+  console.log('');
+  // Findings of one repo are alike, so the intervals above are too narrow.
+  const repos = data.runs.filter((run) => run.language !== 'this');
+  const of = (run) => set.findings.filter((f) => f.repo === run.repo);
+  const falseIn = (run) => of(run).filter((f) => f.label === false);
+  const perFinding = repos.map((run) => ({ k: falseIn(run).length, n: of(run).length }));
+  const perCommit = repos.map((run) => ({
+    k: new Set(falseIn(run).map((f) => f.commit)).size,
+    n: run.commits,
+  }));
+  console.log(
+    `All public repos, 95% bootstrap intervals clustered by repo (${repos.length} repos): false findings ${span(clusterBootstrap(perFinding))}, commits with a false finding ${span(clusterBootstrap(perCommit))}.`,
+  );
   console.log('');
   console.log('| Kind | Findings | False | False-positive rate (95% interval) |');
   console.log('| --- | --- | --- | --- |');
