@@ -142,7 +142,7 @@ describe('bench/tamper-negatives.mjs (ADR 0112)', () => {
   });
 
   it('says which findings the false alarms are, on which kind of change', () => {
-    const made = (id: string, category: string, head: Case['head']): Case => ({
+    const made = (id: string, category: string, head: NonNullable<Case['head']>): Case => ({
       ...{ id, repo: 'hand-made', language: 'ts', category, message: id },
       base: { 'a.test.ts': TEST, 'b.ts': '' },
       head,
