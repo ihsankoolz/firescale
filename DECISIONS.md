@@ -137,8 +137,13 @@ The owner's prompt: six pull requests, each a detector that only reports, from t
 
 **Decided, each in a pull request of its own that follows**
 
-- Calls nested too deep are "not judged", never a silent pass.
 - An `npx fscale` finding is not offset by a proper fscale hook on another event: only a Stop hook counts.
+
+**A test file nested more than 2,000 levels deep is not judged (ADR 0128)**
+
+- It is a `not-checked` finding, which blocks under `"enforced"`, never a silent pass. 20,000 calls inside calls took 10 to 16 s; now under 1 s. The deepest of 9,262 real files has 138 levels.
+- Production files need no cap: they are judged at any depth, in at most 0.25 s.
+- **Failing tests first:** ten languages and a long chain in `depth.rs`, and `tamper.test.ts`.
 
 **`cfg!(test)` is `test-detected`; `#[cfg(not(test))]` waits (ADR 0127)**
 
