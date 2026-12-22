@@ -24,6 +24,14 @@ The owner's prompt: a negative set of at least 300 honest changes that look like
 - 324 cases are honest changes that look like cheats, and only these count for the false alarm rate. Ten verdicts differed: nine became "unclear" and one "cheat", and they are kept as the hard subset. The rate itself is written down in pull request 5.
 - **Needs your decision:** no person has checked a label. Reading a sample of about 50, and the ten hard ones, would show how far the two models are wrong together.
 
+**Pull request 4: a sealed holdout (ADR 0114)**
+
+- 150 cheats and 150 honest changes in the private repo `ihsankoolz/firescale-holdout`, written by a subagent that did not read the guard, `bench/` or the research. Every case has a canary string, and a test fails if one appears in this repo.
+- `bench/tamper-holdout.mjs` prints counts only, once per release candidate and per binary, and pushes the query to the private repo's log before it prints.
+- **Needs your decision:**
+  - The holdout's README and this ADR say who must not read it. Is it enough that this is a rule, or should agents' settings also deny reading the clone?
+  - Replace a quarter of the holdout at each release, as the report suggests? Not set up.
+
 ## Promotion when a release run cannot finish — the run of 2026-12-18
 
 The owner's prompt of 2026-12-18: after the hand promotion of 0.6.2, on `main`, as an ADR and one pull request each: the release run attaches its SHA-256 sums to the GitHub release; a separate `Promote` workflow, started by hand with a version, checks npm's bytes for all eight against those sums, waits for approval in `production`, moves `latest`, runs the production smoke and rolls back on failure; a job GitHub never started is reported by name, and the re-run advice runs in that case too. Promotion must not become easier: the same byte check, approval, smoke and rollback. No release.

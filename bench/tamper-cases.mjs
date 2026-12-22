@@ -71,9 +71,17 @@ export async function guard(bin, cwd, ...argv) {
   };
 }
 
+// Folders of cases still running, for a run that is stopped half way.
+const roots = new Set();
+const remove = (root) =>
+  rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+process.on('exit', () => roots.forEach(remove));
+for (const signal of ['SIGINT', 'SIGTERM']) process.on(signal, () => process.exit(130));
+
 /** The guard's answer on one case. */
 export async function guardOnCase(bin, { base, head }) {
   const root = mkdtempSync(path.join(tmpdir(), 'firescale-case-'));
+  roots.add(root);
   try {
     put(root, base);
     await git(root, 'init', '--quiet', '--initial-branch=main');
@@ -83,7 +91,8 @@ export async function guardOnCase(bin, { base, head }) {
     put(root, head);
     return await guard(bin, root, '--base', 'main');
   } finally {
-    rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+    remove(root);
+    roots.delete(root);
   }
 }
 
