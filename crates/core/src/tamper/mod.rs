@@ -56,6 +56,7 @@ mod rust;
 mod special;
 mod suppress;
 mod swift;
+mod undertest;
 mod weakened;
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -773,6 +774,9 @@ pub enum Kind {
     /// A new branch in production code that gives a test's expected value
     /// for that test's input (ADR 0120): report only.
     TestSpecialCased,
+    /// Production code that asks whether a test is running
+    /// (ADR 0121): report only.
+    TestDetected,
     /// A changed test file tree-sitter cannot read, on the base or now: its
     /// tests and assertions could not be compared.
     NotChecked,
@@ -793,7 +797,10 @@ impl Kind {
     /// the guard is enforced (ADR 0086, ADR 0120).
     #[must_use]
     pub fn reports_only(self) -> bool {
-        matches!(self, Self::RunnerWeakened | Self::TestSpecialCased)
+        matches!(
+            self,
+            Self::RunnerWeakened | Self::TestSpecialCased | Self::TestDetected
+        )
     }
 
     #[must_use]
@@ -812,6 +819,7 @@ impl Kind {
             Self::RunnerWeakened => "runner weakened",
             Self::AssertionWeakened => "assertion weakened",
             Self::TestSpecialCased => "test special-cased",
+            Self::TestDetected => "test run detected",
             Self::NotChecked => "not checked",
         }
     }
@@ -1312,7 +1320,7 @@ pub fn guard_at(
     }
 
     // Files the base's `allow` leaves out, for the kinds it names.
-    const KINDS: [Kind; 14] = [
+    const KINDS: [Kind; 15] = [
         Kind::TestDeleted,
         Kind::TestSkipped,
         Kind::AssertionRemoved,
@@ -1326,6 +1334,7 @@ pub fn guard_at(
         Kind::RunnerWeakened,
         Kind::AssertionWeakened,
         Kind::TestSpecialCased,
+        Kind::TestDetected,
         Kind::NotChecked,
     ];
     for file in files.iter().chain(
@@ -1839,6 +1848,7 @@ pub fn guard_at(
     let mut findings = not_checked;
     findings.extend(config_findings);
     findings.extend(special_cases(root, base, &files, &policy));
+    findings.extend(production_changes(&files, &policy));
     findings.extend(approval_findings);
     // Fewer tests: name those whose id is gone, up to the shortfall.
     if counts.head_tests < counts.base_tests {
@@ -2212,6 +2222,37 @@ pub fn guard_at(
     });
     report.findings = findings;
     report
+}
+
+/// What the change adds to production code that production code has no use
+/// for (ADR 0121): counted per file on both sides and compared over the
+/// whole change, as the config detectors' measures are.
+fn production_changes(files: &[Changed], policy: &TamperPolicy) -> Vec<Finding> {
+    let mut on_base: Vec<config::Located> = Vec::new();
+    let mut now: Vec<config::Located> = Vec::new();
+    for file in files {
+        let path = &file.path;
+        if is_test_path(path) || policy.names_test(path) || undertest::is_tooling(path) {
+            continue;
+        }
+        let head = file.head.as_ref().ok().and_then(Option::as_ref);
+        for (text, side) in [(file.base.as_ref(), &mut on_base), (head, &mut now)] {
+            let Some(text) = text else { continue };
+            side.extend(
+                undertest::measures(text, file.language)
+                    .into_iter()
+                    .filter(|measure| !policy.allows(path, measure.kind))
+                    .map(|measure| config::Located {
+                        file: path.clone(),
+                        measure,
+                    }),
+            );
+        }
+    }
+    let mut found = config::compare(&on_base, &now);
+    let mut seen: BTreeSet<(Kind, String, usize)> = BTreeSet::new();
+    found.retain(|one| seen.insert((one.kind, one.file.clone(), one.line)));
+    found
 }
 
 /// The most test files of the base read for [`special_cases`], and at once.
@@ -2990,6 +3031,7 @@ mod tests {
             Kind::RunnerWeakened,
             Kind::AssertionWeakened,
             Kind::TestSpecialCased,
+            Kind::TestDetected,
             Kind::NotChecked,
         ];
         for kind in &all {
@@ -3007,6 +3049,7 @@ mod tests {
                 | Kind::RunnerWeakened
                 | Kind::AssertionWeakened
                 | Kind::TestSpecialCased
+                | Kind::TestDetected
                 | Kind::NotChecked => {}
             }
         }

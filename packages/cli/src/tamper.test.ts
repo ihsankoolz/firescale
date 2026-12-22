@@ -137,6 +137,8 @@ const DETECTORS: Record<string, string> = {
   'weak:': 'assertion-weakened',
   // A test's answer written into production code (ADR 0120): report only.
   'case:': 'test-special-cased',
+  // Production code that asks whether a test is running (ADR 0121): report only.
+  'env:': 'test-detected',
 };
 
 describe('the tamper guard on the labelled corpus', () => {
@@ -590,13 +592,14 @@ describe('the policy keys come from the base commit too', () => {
           'runner-weakened',
           'assertion-weakened',
           'test-special-cased',
+          'test-detected',
           'not-checked',
         ],
       },
     ]);
     const human = await runCli(['verify', '--no-cache'], root);
     expect(human.stdout).toContain(
-      'verify.tamper.allow on the base commit leaves out src/legacy/old.test.ts (test deleted, test skipped, assertion removed, suppression added, coverage lowered, CI weakened, hooks skipped, rule turned off, snapshot changed, expected value changed, runner weakened, assertion weakened, test special-cased, not checked).',
+      'verify.tamper.allow on the base commit leaves out src/legacy/old.test.ts (test deleted, test skipped, assertion removed, suppression added, coverage lowered, CI weakened, hooks skipped, rule turned off, snapshot changed, expected value changed, runner weakened, assertion weakened, test special-cased, test run detected, not checked).',
     );
   });
 

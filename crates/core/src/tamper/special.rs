@@ -323,16 +323,22 @@ fn both(left: Vec<BTreeSet<Literal>>, right: Vec<BTreeSet<Literal>>) -> Vec<BTre
         .collect()
 }
 
-fn squeezed(node: Node<'_>, src: &[u8]) -> String {
-    let whole = text(node, src)
-        .split_whitespace()
-        .collect::<Vec<_>>()
-        .join(" ");
-    if whole.chars().count() <= 100 {
-        return whole;
+/// A node's text on one line, at most 100 characters.
+pub(super) fn squeezed(node: Node<'_>, src: &[u8]) -> String {
+    // Only as far as it is shown: the node can be a whole minified file.
+    let mut cut = String::new();
+    let mut length = 0;
+    for word in text(node, src).split_whitespace() {
+        for c in (length > 0).then_some(' ').into_iter().chain(word.chars()) {
+            if length == 100 {
+                cut.pop();
+                return cut + "…";
+            }
+            cut.push(c);
+            length += 1;
+        }
     }
-    let cut: String = whole.chars().take(99).collect();
-    format!("{cut}…")
+    cut
 }
 
 /// The branches of a Python file that compare with a telling literal and

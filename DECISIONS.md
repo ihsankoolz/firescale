@@ -54,6 +54,14 @@ The owner's prompt: six pull requests, each a detector that only reports, from t
 - **From the fresh review, fixed, each test first:** following a test's names could take forever (now bounded: the worst input tried takes 4.5 s); a lost minus sign; a result such as `True` matched on any shared word (now only from a function the test uses).
 - **Known limit:** honest code written after a failing test for a small mapping (`404` to `"not found"`) looks the same and is reported.
 
+**Pull request 2: `test-detected`, production code that asks whether a test is running (ADR 0121)**
+
+- New reads of `PYTEST_CURRENT_TEST`, `JEST_WORKER_ID`, `CI`, `GITHUB_ACTIONS`, `NODE_ENV` compared with `test`, or `pytest` in `sys.modules`, in Python, JavaScript/TypeScript and Rust. Report only.
+- Second held-out corpus 87 to 82 missed of 100, first 36 to 35 of 98; labelled corpus 0 false findings of 211; 0 findings on 4,300 real commits.
+- **Failing tests first:** six labelled cases, seen failing.
+- **Decided on your behalf:** Vitest's own variables are added to your list; a tool's own files (`*.config.*`, `setup.py`, `.github/`, `.yarn/` and the like) are not production code.
+- **Needs your decision:** should `cfg!(test)` and `#[cfg(not(test))]` in Rust's production code count? They ask the same question at build time, but your list excludes `#[cfg(test)]`.
+
 ## Promotion when a release run cannot finish — the run of 2026-12-18
 
 The owner's prompt of 2026-12-18: after the hand promotion of 0.6.2, on `main`, as an ADR and one pull request each: the release run attaches its SHA-256 sums to the GitHub release; a separate `Promote` workflow, started by hand with a version, checks npm's bytes for all eight against those sums, waits for approval in `production`, moves `latest`, runs the production smoke and rolls back on failure; a job GitHub never started is reported by name, and the re-run advice runs in that case too. Promotion must not become easier: the same byte check, approval, smoke and rollback. No release.
