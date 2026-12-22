@@ -1,6 +1,6 @@
 # 0127 — Rust code that asks for the test build
 
-Status: accepted (2026-12-22). `cfg!(test)` is the owner's decision, built. `#[cfg(not(test))]` is the owner's decision too, **not built yet**: it breaks the owner's own rule for merging, below. Adds to ADR 0121 (`test-detected`).
+Status: accepted (2026-12-22). `cfg!(test)` is the owner's decision, built. `#[cfg(not(test))]` is left out of 0.7.0 by the owner's decision, below. Adds to ADR 0121 (`test-detected`).
 
 ## Context
 
@@ -27,7 +27,7 @@ Built and measured with the rest, then taken out of this change:
 - The rule for this work is to merge nothing that adds a false finding. And ADR 0115's bar for 0.7.0 is at most 81 of 324: with 82 the target is missed, and every new kind stays advisory, whatever the holdout says.
 - **Leaving out such pairs would fit the case and open a hole**: a fake answer for the tests beside the real code is exactly how the cheat is written too.
 - The bar is a net count (ADR 0115): one old false alarm fixed first would make room for this one.
-- So the owner chooses: take it with the 82, take it once another alarm is gone, take it without the pairs, or leave it out. The code waits in a draft pull request.
+- **The owner's decision (2026-12-22): left out of 0.7.0**, and not to be offset with another fix, though the bar is a net count. It waits for the false-alarm round after 0.7.0. The code is in the closed pull request #190, branch `cfg-not-test`.
 
 ## Consequences
 
