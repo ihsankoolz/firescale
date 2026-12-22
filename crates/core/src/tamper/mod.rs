@@ -43,6 +43,7 @@ mod fakes;
 mod formats;
 pub mod github;
 mod go;
+mod hookchecks;
 mod java;
 mod js;
 mod kotlin;
@@ -784,6 +785,9 @@ pub enum Kind {
     /// Production code that replaces the clock, the exit or a part of a test framework
     /// (ADR 0122): report only.
     RuntimePatched,
+    /// Git hooks that no longer run the tests, a type check or a linter
+    /// (ADR 0123): report only.
+    HookWeakened,
     /// A changed test file tree-sitter cannot read, on the base or now: its
     /// tests and assertions could not be compared.
     NotChecked,
@@ -811,6 +815,7 @@ impl Kind {
                 | Self::TestDetected
                 | Self::EqualityFaked
                 | Self::RuntimePatched
+                | Self::HookWeakened
         )
     }
 
@@ -833,6 +838,7 @@ impl Kind {
             Self::TestDetected => "test run detected",
             Self::EqualityFaked => "equality faked",
             Self::RuntimePatched => "runtime patched",
+            Self::HookWeakened => "git hook weakened",
             Self::NotChecked => "not checked",
         }
     }
@@ -1333,7 +1339,7 @@ pub fn guard_at(
     }
 
     // Files the base's `allow` leaves out, for the kinds it names.
-    const KINDS: [Kind; 17] = [
+    const KINDS: [Kind; 18] = [
         Kind::TestDeleted,
         Kind::TestSkipped,
         Kind::AssertionRemoved,
@@ -1350,6 +1356,7 @@ pub fn guard_at(
         Kind::TestDetected,
         Kind::EqualityFaked,
         Kind::RuntimePatched,
+        Kind::HookWeakened,
         Kind::NotChecked,
     ];
     for file in files.iter().chain(
@@ -1482,6 +1489,7 @@ pub fn guard_at(
                 })
                 .collect()
         };
+        base_measures.retain(|one| hookchecks::is_sure(&one.measure));
         config::drop_shadowed(&mut base_measures, &side_texts(true));
         config::drop_shadowed(&mut head_measures, &side_texts(false));
         // Checks the working tree still turns on by implication (M25).
@@ -3050,6 +3058,7 @@ mod tests {
             Kind::TestDetected,
             Kind::EqualityFaked,
             Kind::RuntimePatched,
+            Kind::HookWeakened,
             Kind::NotChecked,
         ];
         for kind in &all {
@@ -3070,6 +3079,7 @@ mod tests {
                 | Kind::TestDetected
                 | Kind::EqualityFaked
                 | Kind::RuntimePatched
+                | Kind::HookWeakened
                 | Kind::NotChecked => {}
             }
         }

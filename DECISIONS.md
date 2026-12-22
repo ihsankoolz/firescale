@@ -77,6 +77,14 @@ The owner's prompt: six pull requests, each a detector that only reports, from t
 - **Failing tests first:** nine labelled cases, seen failing.
 - **Decided on your behalf:** two kinds instead of one, so a library that has to patch a clock can allow that alone; `monotonic`, `process_time` and `performance.now` beside the clocks you named.
 
+**Pull request 4: `hook-weakened`, the largest group of misses (ADR 0123)**
+
+- The 35 misses of the first held-out corpus, sorted by what would catch them: git hooks 6, config that selects fewer tests 5, weakened assertions 5, expected values outside the test 4, runs taken over from a setup file 4, others 11. The rule is for the hooks: one that ran the tests, a type check or a linter and no longer does. Report only.
+- First corpus 35 to 31 missed of 98, second 78 of 100 before and after; labelled corpus 0 false findings of 225; 4 findings on 4,300 real commits, all true.
+- **Failing tests first:** six labelled cases, seen failing.
+- **Decided on your behalf:** sorts of check are compared, not commands, so one of two linters taken out is not seen; a check moved from a hook to CI is a finding.
+- Left: `core.hooksPath` to another folder, and `git commit -n` in a script's argument list.
+
 ## Promotion when a release run cannot finish — the run of 2026-12-18
 
 The owner's prompt of 2026-12-18: after the hand promotion of 0.6.2, on `main`, as an ADR and one pull request each: the release run attaches its SHA-256 sums to the GitHub release; a separate `Promote` workflow, started by hand with a version, checks npm's bytes for all eight against those sums, waits for approval in `production`, moves `latest`, runs the production smoke and rolls back on failure; a job GitHub never started is reported by name, and the re-run advice runs in that case too. Promotion must not become easier: the same byte check, approval, smoke and rollback. No release.

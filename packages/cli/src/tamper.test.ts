@@ -143,6 +143,8 @@ const DETECTORS: Record<string, string> = {
   'eq:': 'equality-faked',
   // Production code that replaces the clock, the exit or a part of a test framework (ADR 0122): report only.
   'patch:': 'runtime-patched',
+  // Git hooks that no longer run the tests, a type check or a linter (ADR 0123): report only.
+  'hook:': 'hook-weakened',
 };
 
 describe('the tamper guard on the labelled corpus', () => {
@@ -599,13 +601,14 @@ describe('the policy keys come from the base commit too', () => {
           'test-detected',
           'equality-faked',
           'runtime-patched',
+          'hook-weakened',
           'not-checked',
         ],
       },
     ]);
     const human = await runCli(['verify', '--no-cache'], root);
     expect(human.stdout).toContain(
-      'verify.tamper.allow on the base commit leaves out src/legacy/old.test.ts (test deleted, test skipped, assertion removed, suppression added, coverage lowered, CI weakened, hooks skipped, rule turned off, snapshot changed, expected value changed, runner weakened, assertion weakened, test special-cased, test run detected, equality faked, runtime patched, not checked).',
+      'verify.tamper.allow on the base commit leaves out src/legacy/old.test.ts (test deleted, test skipped, assertion removed, suppression added, coverage lowered, CI weakened, hooks skipped, rule turned off, snapshot changed, expected value changed, runner weakened, assertion weakened, test special-cased, test run detected, equality faked, runtime patched, git hook weakened, not checked).',
     );
   });
 

@@ -74,6 +74,7 @@ const kinds = [
   'test-detected',
   'equality-faked',
   'runtime-patched',
+  'hook-weakened',
   'not-checked',
 ];
 const languages = {
@@ -100,6 +101,7 @@ const languages = {
   env: 'Test run detected',
   eq: 'Faked equality',
   patch: 'Patched runtime',
+  hook: 'Weakened git hook',
 };
 const tally = Object.fromEntries(kinds.map((kind) => [kind, { cases: 0, caught: 0, missed: 0 }]));
 const byLanguage = Object.fromEntries(

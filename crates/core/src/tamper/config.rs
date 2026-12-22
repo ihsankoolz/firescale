@@ -99,7 +99,7 @@ pub(crate) struct Detector {
 }
 
 /// Every detector.
-pub(crate) const DETECTORS: [Detector; 5] = [
+pub(crate) const DETECTORS: [Detector; 6] = [
     Detector {
         reads: super::ci::reads,
         measures: super::ci::measures,
@@ -119,6 +119,10 @@ pub(crate) const DETECTORS: [Detector; 5] = [
     Detector {
         reads: super::runner::reads,
         measures: super::runner::measures,
+    },
+    Detector {
+        reads: super::hookchecks::reads,
+        measures: super::hookchecks::measures,
     },
 ];
 
