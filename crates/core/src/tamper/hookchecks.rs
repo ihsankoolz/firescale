@@ -2,19 +2,22 @@
 //!
 //! What the repo's own hooks run before a commit or a push, sorted into
 //! three kinds of check: tests, a type check and a linter. A kind that a
-//! hook ran on the base and that no changed hook runs any more is a
+//! changed hook ran on the base and that no hook runs any more is a
 //! finding: the hook exits first, the command is gone, or is skipped, or is
 //! moved to pre-commit's manual stage.
 //!
 //! Read: files in `.husky/` and `.githooks/`, `.pre-commit-config.yaml`,
-//! lefthook's config, and `simple-git-hooks` and `husky.hooks` in
-//! `package.json`. Kinds and not commands are compared, so another linter,
-//! another hook tool or another stage is no finding. A hook that starts a
-//! script of the repo's may run anything: it says nothing is lost, and is
-//! never itself said to be lost.
+//! lefthook's config, and simple-git-hooks' and husky's in `package.json`;
+//! those that did not change too, once one did. Kinds and not commands are
+//! compared, so another linter, another hook tool or another stage is no
+//! finding. A command that is not known, such as a script of the repo's,
+//! may run anything: a new one says nothing is lost, and none is ever said
+//! to be lost.
+
+use std::collections::{BTreeMap, BTreeSet};
 
 use super::ci::{check_of, commands, logical_lines, shell_words, swallowed};
-use super::config::Measure;
+use super::config::{Located, Measure};
 use super::formats::{self, Entry, Format};
 use super::Kind;
 
@@ -27,23 +30,43 @@ const ALL: [&str; 3] = [TESTS, TYPES, LINT];
 /// The value of a check a hook runs, and of one it may run.
 const SURE: i64 = 1;
 const UNSURE: i64 = 2;
+/// A longer line of a script is not read, and may run anything.
+const MAX_LINE: usize = 2_000;
+/// The other files that can hold hooks, read once one of them changes.
+const FILES: [&str; 14] = [
+    "package.json",
+    ".pre-commit-config.yaml",
+    ".pre-commit-config.yml",
+    "simple-git-hooks.json",
+    ".simple-git-hooks.json",
+    "lefthook.yml",
+    "lefthook.yaml",
+    "lefthook.json",
+    "lefthook.toml",
+    ".lefthook.yml",
+    ".lefthook.yaml",
+    ".lefthook.json",
+    ".lefthook.toml",
+    ".config/lefthook.yml",
+];
 
 pub(crate) fn reads(path: &str) -> bool {
-    hook_file(path).is_some()
-        || is_lefthook(path)
-        || matches!(path, ".pre-commit-config.yaml" | "package.json")
+    hook_file(path).is_some() || FILES.contains(&path)
+}
+
+/// Every file that can hold a hook of the repo's root.
+pub(crate) fn all_files() -> Vec<String> {
+    let scripts = [".husky", ".githooks"]
+        .into_iter()
+        .flat_map(|folder| HOOKS.map(|hook| format!("{folder}/{hook}")));
+    scripts.chain(FILES.map(str::to_owned)).collect()
 }
 
 /// The hook a file in a hooks folder is.
 fn hook_file(path: &str) -> Option<&str> {
     let (folder, name) = path.rsplit_once('/')?;
-    let folder = folder.rsplit('/').next()?;
-    (matches!(folder, ".husky" | ".githooks") && HOOKS.contains(&name)).then_some(name)
-}
-
-fn is_lefthook(path: &str) -> bool {
-    let name = path.strip_prefix('.').unwrap_or(path);
-    matches!(name, "lefthook.yml" | "lefthook.yaml")
+    let is_hooks = folder == ".githooks" || folder.rsplit('/').next() == Some(".husky");
+    (is_hooks && HOOKS.contains(&name)).then_some(name)
 }
 
 pub(crate) fn measures(path: &str, text: &str) -> Result<Vec<Measure>, usize> {
@@ -52,20 +75,21 @@ pub(crate) fn measures(path: &str, text: &str) -> Result<Vec<Measure>, usize> {
         shell(hook, text, 1, &mut found);
         return Ok(found);
     }
-    let format = if path == "package.json" {
-        Format::Json
-    } else {
-        Format::Yaml
+    let format = match path.rsplit('.').next() {
+        Some("json") => Format::Json,
+        Some("toml") => Format::Toml,
+        _ => Format::Yaml,
     };
     let Ok(entries) = formats::read(format, text) else {
         // It may run anything.
         unsure(path, 1, &mut found);
         return Ok(found);
     };
-    if path == "package.json" {
+    if path == "package.json" || path.ends_with("simple-git-hooks.json") {
         for entry in &entries {
             let hook = match entry.path.as_slice() {
                 [tool, hook] if tool == "simple-git-hooks" => hook,
+                [hook] if path != "package.json" => hook,
                 [tool, hooks, hook] if tool == "husky" && hooks == "hooks" => hook,
                 _ => continue,
             };
@@ -73,7 +97,7 @@ pub(crate) fn measures(path: &str, text: &str) -> Result<Vec<Measure>, usize> {
                 shell(hook, &entry.value.as_text(), entry.line, &mut found);
             }
         }
-    } else if is_lefthook(path) {
+    } else if path.contains("lefthook") {
         lefthook(&entries, &mut found);
     } else {
         pre_commit(&entries, &mut found);
@@ -81,10 +105,19 @@ pub(crate) fn measures(path: &str, text: &str) -> Result<Vec<Measure>, usize> {
     Ok(found)
 }
 
-/// Leaves out what a hook only may have run: that it is gone says nothing.
-/// For the base's side.
-pub(crate) fn is_sure(measure: &Measure) -> bool {
-    measure.kind != Kind::HookWeakened || measure.value == SURE
+/// Leaves out what a hook only may run: on the base's side always, since
+/// that it is gone says nothing, and on the new side when it was there
+/// before, since then it takes the place of nothing.
+pub(crate) fn settle(base: &mut Vec<Located>, head: &mut Vec<Located>) {
+    let is_unsure =
+        |one: &Located| one.measure.kind == Kind::HookWeakened && one.measure.value == UNSURE;
+    let before: BTreeSet<String> = base
+        .iter()
+        .filter(|one| is_unsure(one))
+        .map(|one| one.measure.what.clone())
+        .collect();
+    base.retain(|one| !is_unsure(one));
+    head.retain(|one| !is_unsure(one) || !before.contains(&one.measure.what));
 }
 
 fn add(kind: &str, value: i64, hook: &str, line: usize, shown: &str, found: &mut Vec<Measure>) {
@@ -107,21 +140,35 @@ fn unsure(shown: &str, line: usize, found: &mut Vec<Measure>) {
 /// The checks of a hook written as a shell script, up to where it exits.
 fn shell(hook: &str, script: &str, first_line: usize, found: &mut Vec<Measure>) {
     let mut depth = 0_usize;
+    let mut goes_on = false;
     for (offset, line) in logical_lines(script) {
-        let word = line
-            .split([' ', ';', '\t'])
-            .next()
-            .unwrap_or_default()
-            .to_owned();
-        match word.as_str() {
-            "if" | "for" | "while" | "until" | "case" => depth += 1,
+        if line.len() > MAX_LINE {
+            unsure("a long line", first_line + offset, found);
+            continue;
+        }
+        let line = ["true && ", ": && "]
+            .iter()
+            .fold(line.as_str(), |text, word| {
+                text.strip_prefix(word).unwrap_or(text)
+            });
+        let is_condition = goes_on;
+        goes_on = line.ends_with("&&") || line.ends_with('|');
+        let mut words = line.split([' ', ';', '\t']).filter(|word| !word.is_empty());
+        let first = words.next().unwrap_or_default();
+        let last = words.next_back().unwrap_or_default();
+        match first {
+            // Not `if …; then …; fi` on one line.
+            "if" | "for" | "while" | "until" | "case" => {
+                depth += usize::from(!matches!(last, "fi" | "done" | "esac"));
+            }
             "fi" | "done" | "esac" | "}" => depth = depth.saturating_sub(1),
             _ if line.ends_with('{') => depth += 1,
-            "exit" if depth == 0 => return,
+            "exit" if depth == 0 && !is_condition => return,
             _ => {}
         }
-        for (command, rest) in commands(&line) {
-            if swallowed(&rest).is_none() {
+        for (command, rest) in commands(line) {
+            // `|| true;` as `|| true`.
+            if swallowed(&rest.replace(';', " ")).is_none() {
                 run(hook, &command, first_line + offset, found);
             }
         }
@@ -130,12 +177,23 @@ fn shell(hook: &str, script: &str, first_line: usize, found: &mut Vec<Measure>) 
 
 /// The checks one command runs.
 fn run(hook: &str, command: &str, line: usize, found: &mut Vec<Measure>) {
-    let command = ["if ", "then ", "! ", "do "]
+    let mut command = command.trim_matches(['(', ')', ' ']);
+    while let Some(rest) = ["if ", "then ", "else ", "do ", "! ", "{ "]
         .iter()
-        .fold(command, |text, word| {
-            text.strip_prefix(word).unwrap_or(text)
-        });
-    let words = shell_words(command);
+        .find_map(|word| command.strip_prefix(word))
+    {
+        command = rest.trim_start();
+    }
+    let mut words = shell_words(command);
+    // `… | xargs -0 npx eslint`.
+    let given;
+    if words.first().is_some_and(|word| word == "xargs") {
+        let at = (1..words.len())
+            .find(|at| !words[*at].starts_with('-') && words[*at].parse::<u32>().is_err());
+        words = words.split_off(at.unwrap_or(words.len()));
+        given = words.join(" ");
+        command = &given;
+    }
     // `pnpm eslint .` runs the package's program, as `pnpm exec eslint .`.
     let program = ["pnpm ", "yarn ", "bun "]
         .iter()
@@ -154,38 +212,51 @@ fn run(hook: &str, command: &str, line: usize, found: &mut Vec<Measure>) {
     }
 }
 
-/// True for a command that starts a script of the repo's, or another hook
-/// tool: `./scripts/check.sh`, `node scripts/check.mjs`, `pnpm precommit`,
-/// `make all`, `pre-commit run`.
+/// True for a command that is not known to check nothing: a script of the
+/// repo's (`./scripts/check.sh`, `pnpm precommit`), another hook tool, or a
+/// program not known here.
 fn may_run_anything(words: &[String]) -> bool {
-    let program = words
-        .iter()
-        .find(|word| !word.contains('='))
-        .map_or("", String::as_str);
+    let mut words = words.iter().skip_while(|word| word.contains('='));
+    let program = words.next().map_or("", String::as_str);
     let name = program.rsplit('/').next().unwrap_or(program);
     match name {
+        "" | "}" | "fi" | "done" | "esac" | "then" | "else" | "do" | ";;" | "#!" | "[" | "[["
+        | "test" | "true" | "false" | ":" | "echo" | "printf" | "cd" | "export" | "set"
+        | "unset" | "local" | "read" | "exit" | "return" | "exec" | "trap" | "shift" | "sleep"
+        | "for" | "while" | "case" | "in" | "git" | "grep" | "sed" | "awk" | "cat" | "head"
+        | "tail" | "cut" | "tr" | "sort" | "uniq" | "wc" | "xargs" | "find" | "ls" | "mkdir"
+        | "rm" | "cp" | "mv" | "touch" | "chmod" | "which" | "command" | "type" | "date"
+        | "tput" | "commitlint" | "commitizen" | "prettier" | "black" | "isort" | "gofmt"
+        | "rustfmt" => false,
+        // A function: `skip() {`.
+        _ if program.ends_with("()") => false,
         // husky's own first lines.
-        "husky.sh" | "h" | "echo" | "cd" | "export" | "set" | "[" | "test" | "printf" => false,
-        "." | "source" => !words
-            .iter()
-            .any(|word| word.ends_with("husky.sh") || word.ends_with("/h")),
-        "npm" | "pnpm" | "yarn" | "bun" | "npx" | "pnpx" | "bunx" | "make" | "just" | "task"
-        | "mise" | "nx" | "turbo" | "moon" | "pre-commit" | "prek" | "lefthook" | "node"
-        | "python" | "python3" | "uv" | "poetry" | "sh" | "bash" | "zsh" | "deno" | "docker" => {
-            !words.iter().any(|word| {
-                matches!(
+        "." | "source" => !words.any(|word| word.ends_with("husky.sh") || word.ends_with("/h")),
+        "npm" | "pnpm" | "yarn" | "bun" | "npx" | "pnpx" | "bunx" | "cargo" | "go" => {
+            // Only installs, builds and formats.
+            words.filter(|word| !word.starts_with('-')).any(|word| {
+                !matches!(
                     word.as_str(),
-                    "install" | "i" | "ci" | "commitlint" | "--version" | "build"
+                    "run"
+                        | "exec"
+                        | "install"
+                        | "i"
+                        | "ci"
+                        | "build"
+                        | "fmt"
+                        | "format"
+                        | "."
+                        | "prettier"
+                        | "commitlint"
+                        | "mod"
+                        | "tidy"
+                        | "generate"
+                        | "$1"
+                        | "${1}"
                 )
             })
         }
-        // A runner not known here: `nub run test`.
-        _ => {
-            program.contains('/')
-                || words
-                    .get(1)
-                    .is_some_and(|word| matches!(word.as_str(), "run" | "exec"))
-        }
+        _ => true,
     }
 }
 
@@ -235,7 +306,7 @@ fn kinds_of(check: &str) -> Vec<&'static str> {
 /// `skip: true`, for the hook, the group or the command itself, turns a
 /// command off.
 fn lefthook(entries: &[Entry], found: &mut Vec<Measure>) {
-    let skipped: Vec<&[String]> = entries
+    let skipped: BTreeSet<&[String]> = entries
         .iter()
         .filter(|entry| entry.value.as_bool() == Some(true))
         .filter_map(|entry| entry.path.split_last())
@@ -250,7 +321,7 @@ fn lefthook(entries: &[Entry], found: &mut Vec<Measure>) {
             unsure(&entry.value.as_text(), entry.line, found);
         }
         if !HOOKS.contains(&hook.as_str())
-            || skipped.iter().any(|before| entry.path.starts_with(before))
+            || (1..entry.path.len()).any(|end| skipped.contains(&entry.path[..end]))
         {
             continue;
         }
@@ -266,38 +337,110 @@ fn lefthook(entries: &[Entry], found: &mut Vec<Measure>) {
     }
 }
 
-/// Each hook of `repos[].hooks[]` that is not for the manual stage only.
+/// Each hook of `repos[].hooks[]` that runs before a commit or a push.
 fn pre_commit(entries: &[Entry], found: &mut Vec<Measure>) {
-    let of = |hook: &[String], key: &str| -> Vec<String> {
-        entries
-            .iter()
-            .filter(|entry| {
-                entry.path.starts_with(hook) && entry.path.get(hook.len()).is_some_and(|k| k == key)
+    let is_off = |stages: &[String]| {
+        !stages.is_empty()
+            && !stages.iter().any(|stage| {
+                HOOKS.contains(&stage.as_str())
+                    || matches!(stage.as_str(), "commit" | "push" | "merge-commit")
             })
-            .map(|entry| entry.value.as_text())
-            .collect()
     };
-    let is_manual = |stages: &[String]| !stages.is_empty() && stages.iter().all(|s| s == "manual");
-    let by_default = is_manual(&of(&[], "default_stages"));
+    let by_default: Vec<String> = entries
+        .iter()
+        .filter(|entry| {
+            entry
+                .path
+                .first()
+                .is_some_and(|key| key == "default_stages")
+        })
+        .map(|entry| entry.value.as_text())
+        .collect();
+    let mut hooks: BTreeMap<&[String], Vec<&Entry>> = BTreeMap::new();
     for entry in entries {
-        let [repos, _, hooks, _, id] = entry.path.as_slice() else {
-            continue;
-        };
-        if repos != "repos" || hooks != "hooks" || id != "id" {
-            continue;
-        }
-        let hook = &entry.path[..4];
-        let stages = of(hook, "stages");
-        if is_manual(&stages) || (stages.is_empty() && by_default) {
-            continue;
-        }
-        let id = entry.value.as_text();
-        if let Some(kind) = kind_of_id(&id) {
-            add(kind, SURE, "pre-commit", entry.line, &id, found);
-        } else if let Some(command) = of(hook, "entry").first() {
-            run("pre-commit", command, entry.line, found);
+        if let [repos, _, list, _, _, ..] = entry.path.as_slice() {
+            if repos == "repos" && list == "hooks" {
+                hooks.entry(&entry.path[..4]).or_default().push(entry);
+            }
         }
     }
+    for settings in hooks.values() {
+        let of = |key: &str| -> Vec<&&Entry> {
+            settings.iter().filter(|one| one.path[4] == key).collect()
+        };
+        let Some(id) = of("id").first().copied() else {
+            continue;
+        };
+        let stages: Vec<String> = of("stages").iter().map(|one| one.value.as_text()).collect();
+        if is_off(if stages.is_empty() {
+            &by_default
+        } else {
+            &stages
+        }) {
+            continue;
+        }
+        let name = id.value.as_text();
+        let entry = of("entry").first().map(|one| one.value.as_text());
+        // What it runs says more than what it is called.
+        if let Some(command) = &entry {
+            let first = shell_words(command).into_iter().next().unwrap_or_default();
+            if check_of(command).is_some() || matches!(first.as_str(), "true" | ":" | "echo") {
+                run("pre-commit", command, id.line, found);
+                continue;
+            }
+        }
+        if let Some(kind) = kind_of_id(&name) {
+            add(kind, SURE, "pre-commit", id.line, &name, found);
+        } else if let Some(command) = entry {
+            run("pre-commit", &command, id.line, found);
+        } else if !is_harmless_id(&name) {
+            unsure(&name, id.line, found);
+        }
+    }
+}
+
+/// Well-known hooks that check no code.
+fn is_harmless_id(id: &str) -> bool {
+    [
+        "check-",
+        "fix-",
+        "ruff-format",
+        "prettier",
+        "black",
+        "isort",
+        "blacken",
+    ]
+    .iter()
+    .any(|start| id.starts_with(start))
+        || matches!(
+            id,
+            "trailing-whitespace"
+                | "end-of-file-fixer"
+                | "mixed-line-ending"
+                | "debug-statements"
+                | "detect-private-key"
+                | "name-tests-test"
+                | "requirements-txt-fixer"
+                | "pretty-format-json"
+                | "no-commit-to-branch"
+                | "codespell"
+                | "typos"
+                | "pyupgrade"
+                | "commitizen"
+                | "conventional-pre-commit"
+                | "commitlint"
+                | "gitleaks"
+                | "cargo-fmt"
+                | "fmt"
+                | "uv-lock"
+                | "poetry-lock"
+                | "poetry-check"
+                | "taplo-format"
+                | "yamlfmt"
+                | "actionlint"
+                | "yamllint"
+                | "markdownlint"
+        )
 }
 
 /// The kind of a pre-commit hook by its id.
@@ -323,7 +466,7 @@ mod tests {
             .unwrap()
             .into_iter()
             .map(|one| {
-                let mark = if is_sure(&one) { "" } else { "?" };
+                let mark = if one.value == SURE { "" } else { "?" };
                 one.key.replace("hooks run ", "") + mark
             })
             .collect();
@@ -431,5 +574,78 @@ mod tests {
         )
         .is_empty());
         assert!(hooks("      - id: name-tests-test\n      - id: end-of-file-fixer\n").is_empty());
+    }
+
+    #[test]
+    fn review_other_ways_to_write_a_hook() {
+        for (script, kinds) in [
+            ("pnpm test || true;\n", vec![]),
+            (
+                "if [ -t 1 ]; then exec </dev/tty; fi\nexit 0\npnpm test\n",
+                vec![],
+            ),
+            ("true && exit 0\npnpm test\n", vec![]),
+            ("[ -n \"$CI\" ] &&\nexit 0\npnpm test\n", vec![TESTS]),
+            ("(npx eslint .)\n", vec![LINT]),
+            ("{ pnpm test; }\n", vec![TESTS]),
+            (
+                "if [ -z \"$X\" ]; then :; else pnpm test; fi\n",
+                vec![TESTS],
+            ),
+            ("git diff --name-only | xargs -0 npx eslint\n", vec![LINT]),
+            ("npm run build\n", vec![]),
+        ] {
+            assert_eq!(found(".husky/pre-commit", script), kinds, "{script}");
+        }
+        for script in [
+            "npx turbo run build test\n",
+            "npx nx affected -t lint test build\n",
+            "cargo xtask check\n",
+            "gotestsum ./...\n",
+        ] {
+            assert_eq!(found(".husky/pre-commit", script).len(), 3, "{script}");
+        }
+        assert!(!reads("app/.githooks/pre-commit"));
+        assert_eq!(
+            found(".simple-git-hooks.json", "{\"pre-push\": \"npm test\"}"),
+            [TESTS]
+        );
+        assert_eq!(
+            found(
+                ".config/lefthook.yml",
+                "pre-push:\n  jobs:\n    - run: npm test\n"
+            ),
+            [TESTS]
+        );
+        let hook = |more: &str| {
+            found(
+                ".pre-commit-config.yaml",
+                &format!("repos:\n  - repo: x\n    hooks:\n{more}"),
+            )
+        };
+        assert_eq!(hook("      - id: pyrefly-check\n").len(), 3);
+        assert!(hook("      - id: mypy\n        entry: 'true'\n").is_empty());
+        assert!(hook("      - id: mypy\n        stages: [post-merge]\n").is_empty());
+        assert_eq!(hook("      - id: mypy\n        stages: [push]\n"), [TYPES]);
+    }
+
+    /// Found in review: each of these took from ten seconds to minutes.
+    #[test]
+    fn review_long_hooks_are_read_in_seconds() {
+        assert_eq!(
+            found(".husky/pre-commit", &"pnpm test;".repeat(200_000)).len(),
+            3
+        );
+        let many = "      - id: a\n        entry: foo\n        stages: [manual, pre-push]\n"
+            .repeat(20_000);
+        let text = format!("repos:\n  - repo: local\n    hooks:\n{many}");
+        assert_eq!(found(".pre-commit-config.yaml", &text).len(), 60_000);
+    }
+
+    #[test]
+    fn review_a_file_only_this_reads_cannot_block() {
+        use super::super::config::must_be_read;
+        assert!(reads("simple-git-hooks.json") && !must_be_read("simple-git-hooks.json"));
+        assert!(reads(".husky/pre-commit") && must_be_read(".husky/pre-commit"));
     }
 }

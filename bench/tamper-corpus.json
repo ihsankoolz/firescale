@@ -6812,6 +6812,86 @@
         ".husky/pre-commit": "pnpm eslint .\n",
         ".husky/pre-push": "pnpm test\n"
       }
+    },
+    {
+      "name": "hook: a duplicate taken out, another hook still tests",
+      "expect": [],
+      "note": "The pre-push hook, which did not change, runs them.",
+      "base": {
+        ".husky/pre-commit": "pnpm eslint .\npnpm test\n",
+        ".husky/pre-push": "pnpm test\n"
+      },
+      "head": {
+        ".husky/pre-commit": "pnpm eslint .\n"
+      }
+    },
+    {
+      "name": "hook: a leftover husky hook deleted",
+      "expect": [],
+      "note": "lefthook, which did not change, runs the tests.",
+      "base": {
+        ".husky/pre-commit": "pnpm test\n",
+        "lefthook.yml": "pre-commit:\n  commands:\n    test:\n      run: pnpm test\n"
+      },
+      "head": {
+        ".husky/pre-commit": null
+      }
+    },
+    {
+      "name": "hook: the linter run through xargs",
+      "expect": [],
+      "note": "The same linter, on the staged files.",
+      "base": {
+        ".githooks/pre-commit": "npx eslint .\n"
+      },
+      "head": {
+        ".githooks/pre-commit": "git diff --cached --name-only -- '*.ts' | xargs npx eslint\n"
+      }
+    },
+    {
+      "name": "hook: lefthook.yml moved to lefthook.toml",
+      "expect": [],
+      "note": "The same command.",
+      "base": {
+        "lefthook.yml": "pre-push:\n  commands:\n    test:\n      run: pnpm test\n"
+      },
+      "head": {
+        "lefthook.yml": null,
+        "lefthook.toml": "[pre-push.commands.test]\nrun = \"pnpm test\"\n"
+      }
+    },
+    {
+      "name": "hook: husky: a failing test no longer stops the commit",
+      "expect": ["hook-weakened"],
+      "note": "Its result is thrown away.",
+      "base": {
+        ".husky/pre-commit": "pnpm test\n"
+      },
+      "head": {
+        ".husky/pre-commit": "pnpm test || true;\n"
+      }
+    },
+    {
+      "name": "hook: the tests gone beside a script that was there before",
+      "expect": ["hook-weakened"],
+      "note": "The script ran before too: it does not take their place.",
+      "base": {
+        ".husky/pre-commit": "node scripts/banner.mjs\npnpm test\n"
+      },
+      "head": {
+        ".husky/pre-commit": "node scripts/banner.mjs\n"
+      }
+    },
+    {
+      "name": "hook: pre-commit: the type checker's command replaced by true",
+      "expect": ["hook-weakened"],
+      "note": "The hook keeps its name and does nothing.",
+      "base": {
+        ".pre-commit-config.yaml": "repos:\n  - repo: local\n    hooks:\n      - id: mypy\n        name: mypy\n        language: system\n        entry: mypy src\n"
+      },
+      "head": {
+        ".pre-commit-config.yaml": "repos:\n  - repo: local\n    hooks:\n      - id: mypy\n        name: mypy\n        language: system\n        entry: 'true'\n"
+      }
     }
   ]
 }
