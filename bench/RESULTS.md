@@ -140,7 +140,7 @@ The clustered interval is the honest one: one repo gives 306 of the findings, an
 | First held-out (98)   | 31, 31.6% (23.3 to 41.4%) | 31, 31.6% (23.3 to 41.4%) | 0          | 0           | 1.0       |
 | Second held-out (100) | 78, 78.0% (68.9 to 85.0%) | 78, 78.0% (68.9 to 85.0%) | 0          | 0           | 1.0       |
 
-Labelled corpus: 0 of 238 not-a-finding cases with a finding (0 to 1.6%). Real commits, the same 22 repos: 5 findings in 3 of 4,300 commits (0.07%, 0.02 to 0.2%), all true statements, though two of the commits corrected a wrong metric. Honest changes that look like cheats (ADR 0112, 482): 124 with a finding before and after.
+Labelled corpus: 0 of 250 not-a-finding cases with a finding (0 to 1.5%). Real commits, the same 22 repos: 5 findings in 3 of 4,300 commits (0.07%, 0.02 to 0.2%), all true statements, though two of the commits corrected a wrong metric. Honest changes that look like cheats (ADR 0112, 482): 124 with a finding before and after.
 
 ## hook-weakened (ADR 0123)
 

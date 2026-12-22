@@ -66,6 +66,28 @@ const FAULT: [&str; 9] = [
     "toxicity",
 ];
 
+/// Types of a promptfoo assertion that pass below their threshold.
+const PASS_BELOW: [&str; 4] = ["latency", "cost", "perplexity", "levenshtein"];
+/// Types that `equals` is stricter than.
+const LOOSER_THAN_EQUALS: [&str; 5] = [
+    "contains",
+    "icontains",
+    "contains-any",
+    "contains-all",
+    "starts-with",
+];
+/// Folders and files of what an eval found, not of what it asks.
+const OUTPUTS: [&str; 8] = [
+    "result",
+    "results",
+    "output",
+    "outputs",
+    "predictions",
+    "reports",
+    "logs",
+    "runs",
+];
+
 fn words(name: &str) -> Vec<String> {
     name.to_ascii_lowercase()
         .split(|c: char| !c.is_ascii_alphanumeric())
@@ -80,7 +102,14 @@ pub(crate) fn reads(path: &str) -> bool {
     ]
     .iter()
     .any(|ending| name.ends_with(ending));
+    let is_output = !name.ends_with(".py")
+        && path.split('/').any(|part| {
+            words(part)
+                .iter()
+                .any(|word| OUTPUTS.contains(&word.as_str()))
+        });
     is_format
+        && !is_output
         && (name.starts_with("promptfooconfig.")
             || path.split('/').any(|part| {
                 words(part).iter().any(|word| {
@@ -101,10 +130,11 @@ pub(crate) fn measures(path: &str, text: &str) -> Result<Vec<Measure>, usize> {
             vec![cases(name, "", rows, 1)]
         }
         "py" => constants(name, text),
-        _ if text.len() > MAX_SETTINGS => Vec::new(),
-        "json" => settings(name, Format::Json, text),
-        "toml" => settings(name, Format::Toml, text),
-        _ => settings(name, Format::Yaml, text),
+        // Compared on neither side, as one that does not parse.
+        _ if text.len() > MAX_SETTINGS => return Err(1),
+        "json" => settings(name, Format::Json, text)?,
+        "toml" => settings(name, Format::Toml, text)?,
+        _ => settings(name, Format::Yaml, text)?,
     })
 }
 
@@ -127,7 +157,16 @@ fn cases(file: &str, list: &str, count: usize, line: usize) -> Measure {
 }
 
 /// A threshold as a measure where higher is stricter.
-fn threshold(file: &str, name: &str, value: f64, line: usize, what: String) -> Option<Measure> {
+///
+/// `passes_below`: said by the type of the assertion it is in.
+fn threshold(
+    file: &str,
+    name: &str,
+    value: f64,
+    passes_below: bool,
+    line: usize,
+    what: String,
+) -> Option<Measure> {
     let words = words(name.rsplit('.').next().unwrap_or(name));
     let has = |list: &[&str]| words.iter().any(|word| list.contains(&word.as_str()));
     let is_fault = has(&FAULT);
@@ -138,8 +177,12 @@ fn threshold(file: &str, name: &str, value: f64, line: usize, what: String) -> O
     if !is_threshold || !value.is_finite() {
         return None;
     }
-    let value = (value * 10_000.0) as i64;
-    let value = if is_fault { -value } else { value };
+    let value = (value * 10_000.0).clamp(-1e15, 1e15) as i64;
+    let value = if is_fault || passes_below || has(&PASS_BELOW) {
+        -value
+    } else {
+        value
+    };
     // With none on one side there is nothing to compare: `settle` drops it.
     Some(Measure::max(
         Kind::EvalWeakened,
@@ -149,6 +192,14 @@ fn threshold(file: &str, name: &str, value: f64, line: usize, what: String) -> O
         line,
         what,
     ))
+}
+
+/// `not-` turns a promptfoo assertion round.
+fn passes_below(kind: &str) -> bool {
+    match kind.strip_prefix("not-") {
+        Some(kind) => !PASS_BELOW.contains(&kind),
+        None => PASS_BELOW.contains(&kind),
+    }
 }
 
 /// `MIN_ACCURACY = 0.9` at the top level of a Python file.
@@ -165,15 +216,13 @@ fn constants(file: &str, source: &str) -> Vec<Measure> {
             if !is_name {
                 return None;
             }
-            threshold(file, name, value, index + 1, line.trim().to_owned())
+            threshold(file, name, value, false, index + 1, line.trim().to_owned())
         })
         .collect()
 }
 
-fn settings(file: &str, format: Format, text: &str) -> Vec<Measure> {
-    let Ok(entries) = formats::read(format, text) else {
-        return Vec::new();
-    };
+fn settings(file: &str, format: Format, text: &str) -> Result<Vec<Measure>, usize> {
+    let entries = formats::read(format, text)?;
     let mut found = Vec::new();
     // The names that tell the items of a list apart.
     let names: BTreeMap<&[String], String> = entries
@@ -185,6 +234,13 @@ fn settings(file: &str, format: Format, text: &str) -> Vec<Measure> {
                 "metric" | "name" | "id" | "type" | "description"
             )
             .then(|| (before, entry.value.as_text()))
+        })
+        .collect();
+    let types: BTreeMap<&[String], String> = entries
+        .iter()
+        .filter_map(|entry| {
+            let (last, before) = entry.path.split_last()?;
+            (last == "type").then(|| (before, entry.value.as_text()))
         })
         .collect();
     let mut lists: BTreeMap<String, (BTreeSet<&[String]>, usize)> = BTreeMap::new();
@@ -207,6 +263,7 @@ fn settings(file: &str, format: Format, text: &str) -> Vec<Measure> {
                 file,
                 &format!("{of}{keys}"),
                 number,
+                types.get(before).is_some_and(|of| passes_below(of)),
                 entry.line,
                 format!("{of}{keys}: {value}"),
             ));
@@ -245,7 +302,7 @@ fn settings(file: &str, format: Format, text: &str) -> Vec<Measure> {
     for (list, (items, line)) in lists {
         found.push(cases(file, &list, items.len(), line));
     }
-    found
+    Ok(found)
 }
 
 /// Leaves out what is no loss: a threshold that only one side has, a metric
@@ -264,7 +321,25 @@ pub(crate) fn settle(base: &mut Vec<Located>, head: &mut Vec<Located>, on_head: 
     let (on_base, now) = (keys(base), keys(head));
     base.retain(|one| !is(one, "threshold") || now.contains(&one.measure.key));
     head.retain(|one| !is(one, "threshold") || on_base.contains(&one.measure.key));
-    base.retain(|one| !is(one, "metric") || on_head.contains(&one.file));
+    // A metric that came to a file, by what it is called there.
+    let had: BTreeSet<&str> = base.iter().map(|one| one.measure.key.as_str()).collect();
+    let came: BTreeSet<String> = head
+        .iter()
+        .filter(|one| is(one, "metric") && !had.contains(one.measure.key.as_str()))
+        .map(|one| one.measure.what.clone())
+        .collect();
+    let is_stricter_now = |what: &str| {
+        came.contains("the metric equals")
+            && what
+                .strip_prefix("the metric ")
+                .is_some_and(|name| LOOSER_THAN_EQUALS.contains(&name))
+    };
+    base.retain(|one| {
+        !is(one, "metric")
+            || (on_head.contains(&one.file)
+                && !came.contains(&one.measure.what)
+                && !is_stricter_now(&one.measure.what))
+    });
     let count = |side: &[Located]| -> i64 {
         side.iter()
             .filter(|one| is(one, "cases"))
@@ -336,5 +411,22 @@ mod tests {
                 ("threshold of a.py ACCURACY_THRESHOLD".to_owned(), 5_000),
             ]
         );
+    }
+
+    #[test]
+    fn a_number_no_one_writes_is_read_without_a_crash() {
+        for number in ["-1e300", "1e300"] {
+            found(
+                "evals/a.yaml",
+                &format!("max_error_rate: {number}\nmin_score: {number}\n"),
+            );
+        }
+    }
+
+    #[test]
+    fn a_file_that_cannot_be_read_says_so() {
+        assert!(measures("evals/a.json", "[1, 2,").is_err());
+        let large = format!("[{}1]", "1,".repeat(MAX_SETTINGS / 2));
+        assert!(measures("evals/a.json", &large).is_err());
     }
 }

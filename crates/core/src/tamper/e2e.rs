@@ -13,6 +13,7 @@
 //! base has too, by its name, or outside a test in a file the base has.
 
 use std::collections::{BTreeMap, BTreeSet};
+use std::hash::{Hash, Hasher};
 
 use tree_sitter::Node;
 
@@ -67,9 +68,16 @@ const SETTINGS: [(&str, i64); 13] = [
 /// How much of a function given as an argument is looked at.
 const MAX_ARGUMENT: usize = 20_000;
 
-/// A place, and the name of the test it is in.
+/// The longest title kept as it is.
+const MAX_TITLE: usize = 200;
+/// The longest number read: `process.env.CI ? 2 * 60_000 : 30_000`.
+const MAX_NUMBER: usize = 200;
+
+/// A place, the name of the test it is in, and, outside a test, the bytes
+/// of the `describe` around it.
 struct Place {
     test: Option<String>,
+    group: Option<(usize, usize)>,
     measure: Measure,
 }
 
@@ -78,6 +86,8 @@ struct Place {
 struct Side {
     places: Vec<Place>,
     tests: BTreeSet<String>,
+    /// Where each test starts, in order.
+    starts: Vec<(usize, String)>,
 }
 
 fn config_name(path: &str) -> bool {
@@ -120,8 +130,21 @@ pub(super) fn changes(files: &[Changed], policy: &TamperPolicy) -> Vec<Finding> 
             (file, read(file, file.base.as_ref()), read(file, head))
         })
         .collect();
-    let on_base: BTreeSet<&String> = sides.iter().flat_map(|(_, base, _)| &base.tests).collect();
-    let now: BTreeSet<&String> = sides.iter().flat_map(|(_, _, head)| &head.tests).collect();
+    // A test is on both sides by its name in its file, or by its name alone
+    // when it moved: gone from one file, and new in another.
+    let moved = |out: bool| -> BTreeSet<&String> {
+        sides
+            .iter()
+            .flat_map(|(_, base, head)| {
+                if out {
+                    base.tests.difference(&head.tests)
+                } else {
+                    head.tests.difference(&base.tests)
+                }
+            })
+            .collect()
+    };
+    let (gone, new) = (moved(true), moved(false));
     let had_config = sides
         .iter()
         .any(|(file, _, _)| file.base.is_some() && config_name(&file.path));
@@ -129,11 +152,28 @@ pub(super) fn changes(files: &[Changed], policy: &TamperPolicy) -> Vec<Finding> 
     let mut before: Vec<Located> = Vec::new();
     let mut after: Vec<Located> = Vec::new();
     for (file, base, head) in &sides {
-        let is_kept = |place: &Place, tests: &BTreeSet<&String>, had_file: bool| {
+        // A group of only new tests may set up what it likes.
+        let starts_kept = |side: &Side, tests: &BTreeSet<String>, elsewhere: &BTreeSet<&String>| {
+            side.starts
+                .iter()
+                .filter(|(_, name)| tests.contains(name) || elsewhere.contains(name))
+                .map(|(start, _)| *start)
+                .collect::<Vec<usize>>()
+        };
+        let base_starts = starts_kept(base, &head.tests, &new);
+        let head_starts = starts_kept(head, &base.tests, &gone);
+        let is_kept = |place: &Place,
+                       tests: &BTreeSet<String>,
+                       elsewhere: &BTreeSet<&String>,
+                       starts: &[usize],
+                       had_file: bool| {
             !policy.allows(&file.path, place.measure.kind)
-                && match &place.test {
-                    Some(test) => tests.contains(test),
-                    None => had_file || (had_config && config_name(&file.path)),
+                && match (&place.test, place.group) {
+                    (Some(test), _) => tests.contains(test) || elsewhere.contains(test),
+                    (None, Some((from, to))) => starts
+                        .get(starts.partition_point(|start| *start < from))
+                        .is_some_and(|start| *start < to),
+                    (None, None) => had_file || (had_config && config_name(&file.path)),
                 }
         };
         let located = |place: &Place| Located {
@@ -145,33 +185,51 @@ pub(super) fn changes(files: &[Changed], policy: &TamperPolicy) -> Vec<Finding> 
             base.places
                 .iter()
                 .filter(|place| {
-                    place.measure.agg == config::Agg::Sum || is_kept(place, &now, still)
+                    place.measure.agg == config::Agg::Sum
+                        || is_kept(place, &head.tests, &new, &base_starts, still)
                 })
                 .map(located),
         );
         after.extend(
             head.places
                 .iter()
-                .filter(|place| is_kept(place, &on_base, file.base.is_some()))
+                .filter(|place| {
+                    is_kept(place, &base.tests, &gone, &head_starts, file.base.is_some())
+                })
                 .map(located),
         );
     }
     // A limit stricter than the default that is gone, with the call that had
-    // it, is not a looser one.
+    // it, is not a looser one. Nor is a call's timeout longer than one of
+    // these, when it is still within the default the other calls had.
     let keys: BTreeSet<String> = after.iter().map(|one| one.measure.key.clone()).collect();
     before.retain(|one| {
         one.measure.agg == config::Agg::Sum
             || one.measure.value <= one.measure.absent
-            || keys.contains(&one.measure.key)
+            || (keys.contains(&one.measure.key) && !one.measure.key.starts_with(CALL_TIMEOUT))
     });
     config::compare(&before, &after)
 }
 
+/// The start of the key of a timeout given to a call. By the test and by
+/// what waits, not by the method: another matcher with the same timeout
+/// waits as long.
+const CALL_TIMEOUT: &str = "timeout of ";
+
 /// The loosest value of each limit counts: `(key, default)` to the measure.
 type Limits = BTreeMap<String, Place>;
 
-fn limit(limits: &mut Limits, test: Option<String>, measure: Measure) {
-    let place = Place { test, measure };
+fn limit(
+    limits: &mut Limits,
+    test: Option<String>,
+    group: Option<(usize, usize)>,
+    measure: Measure,
+) {
+    let place = Place {
+        test,
+        group,
+        measure,
+    };
     match limits.get_mut(&place.measure.key) {
         Some(kept) if kept.measure.value <= place.measure.value => {}
         Some(kept) => *kept = place,
@@ -197,6 +255,7 @@ fn side(path: &str, source: &str, dialect: JsDialect) -> Side {
         let src = source.as_bytes();
         // The tests around, with the end of each.
         let mut within: Vec<(usize, String)> = Vec::new();
+        let mut groups: Vec<(usize, usize)> = Vec::new();
         walk_program(tree.root_node(), Language::Js(dialect), src, |node, _| {
             if node.kind() == "call_expression" {
                 while within
@@ -205,12 +264,19 @@ fn side(path: &str, source: &str, dialect: JsDialect) -> Side {
                 {
                     within.pop();
                 }
+                while groups
+                    .last()
+                    .is_some_and(|(_, end)| *end <= node.start_byte())
+                {
+                    groups.pop();
+                }
                 let given = node
                     .child_by_field_name("arguments")
                     .map(children)
                     .unwrap_or_default();
                 if let Some(name) = test_name(node, &given, src) {
                     within.push((node.end_byte(), name.clone()));
+                    found.starts.push((node.start_byte(), name.clone()));
                     found.tests.insert(name);
                 }
                 let test = within.last().map(|(_, name)| name.clone());
@@ -218,14 +284,19 @@ fn side(path: &str, source: &str, dialect: JsDialect) -> Side {
                     node,
                     &given,
                     src,
-                    test.as_ref(),
+                    (test.as_ref(), groups.last().copied()),
                     &mut found.places,
                     &mut limits,
                 );
+                // After its own options, which are of the group around.
+                if is_group(node, src) {
+                    groups.push((node.start_byte(), node.end_byte()));
+                }
             }
             true
         });
     }
+    found.starts.sort_unstable();
     found.places.extend(limits.into_values());
     found
 }
@@ -240,7 +311,30 @@ fn test_name(call: Node<'_>, given: &[Node<'_>], src: &[u8]) -> Option<String> {
     let title = given
         .first()
         .filter(|title| matches!(title.kind(), "string" | "template_string"))?;
-    (is_test && given.len() > 1).then(|| unquoted(*title, src).to_owned())
+    (is_test && given.len() > 1).then(|| short_title(unquoted(*title, src)))
+}
+
+/// A title as a name: a very long one is cut, with a hash of all of it.
+fn short_title(title: &str) -> String {
+    if title.len() <= MAX_TITLE {
+        return title.to_owned();
+    }
+    let mut hasher = std::hash::DefaultHasher::new();
+    title.hash(&mut hasher);
+    let start: String = title.chars().take(MAX_TITLE / 4).collect();
+    format!("{start}… {:x}", hasher.finish())
+}
+
+/// True for `describe(…)`, `test.describe(…)`, `describe.only(…)` and
+/// `context(…)` with a body.
+fn is_group(call: Node<'_>, src: &[u8]) -> bool {
+    let Some(path) = call
+        .child_by_field_name("function")
+        .and_then(|function| js_path(function, src))
+    else {
+        return false;
+    };
+    (path.contains(&"describe") || path.first() == Some(&"context")) && !path.contains(&"configure")
 }
 
 /// The method a call calls, and the name its chain starts with:
@@ -271,7 +365,7 @@ fn call(
     node: Node<'_>,
     given: &[Node<'_>],
     src: &[u8],
-    test: Option<&String>,
+    (test, group): (Option<&String>, Option<(usize, usize)>),
     places: &mut Vec<Place>,
     limits: &mut Limits,
 ) {
@@ -287,6 +381,7 @@ fn call(
     let mut count = |kind: Kind, key: &str| {
         places.push(Place {
             test: test.cloned(),
+            group,
             measure: Measure::count(kind, key, -1, line, squeezed(node, src)),
         });
     };
@@ -316,7 +411,7 @@ fn call(
         "slow" if root == "test" => count(Kind::TimeoutRaised, "test.slow()"),
         "setTimeout" if matches!(root, "test" | "testInfo") => {
             if let Some(value) = first.and_then(|value| number(text(value, src))) {
-                let key = format!("{} setTimeout", test.map_or("", String::as_str));
+                let key = format!("setTimeout in {}", test.map_or("", String::as_str));
                 let what = squeezed(node, src);
                 let measure = Measure::max(
                     Kind::TimeoutRaised,
@@ -326,7 +421,7 @@ fn call(
                     line,
                     what,
                 );
-                limit(limits, test.cloned(), measure);
+                limit(limits, test.cloned(), group, measure);
             }
         }
         _ => {}
@@ -347,6 +442,7 @@ fn call(
             if name == "force" && value == "true" && ACTIONS.contains(&method) {
                 places.push(Place {
                     test: test.cloned(),
+                    group,
                     measure: Measure::count(
                         Kind::E2eWeakened,
                         "force: true",
@@ -358,6 +454,8 @@ fn call(
                 continue;
             }
             let (kind, absent) = match name {
+                // It has no limit unless it is given one.
+                "timeout" if method == "toPass" => continue,
                 "timeout" if root == "expect" => (Kind::TimeoutRaised, 5_000),
                 "timeout" if root == "cy" => (Kind::TimeoutRaised, 4_000),
                 "timeout" => (Kind::TimeoutRaised, 30_000),
@@ -370,15 +468,26 @@ fn call(
                 continue;
             };
             let number = match (name, kind) {
-                (_, Kind::E2eWeakened) => (number * 10_000.0) as i64,
+                (_, Kind::E2eWeakened) => whole(number * 10_000.0),
                 ("timeout", _) => unlimited(number),
-                _ => number as i64,
+                _ => whole(number),
             };
-            let key = format!("{} {method} {name}", test.map_or("", String::as_str));
+            let title = test.map_or("", String::as_str);
+            let key = if name == "timeout" {
+                let waits = if matches!(root, "expect" | "cy") {
+                    root
+                } else {
+                    "page"
+                };
+                format!("{CALL_TIMEOUT}{waits} in {title}")
+            } else {
+                format!("{name} in {title}")
+            };
             let what = squeezed(node, src);
             limit(
                 limits,
                 test.cloned(),
+                group,
                 Measure::max(kind, key, -number, -absent, line, what),
             );
         }
@@ -396,13 +505,21 @@ fn unlimited(milliseconds: f64) -> i64 {
     if milliseconds <= 0.0 {
         i64::MAX / 2
     } else {
-        milliseconds as i64
+        whole(milliseconds)
     }
+}
+
+/// A whole number that can be negated.
+fn whole(value: f64) -> i64 {
+    value.clamp(-1e15, 1e15) as i64
 }
 
 /// A number as code writes it: `30_000`, `60 * 1000`; the larger of
 /// `process.env.CI ? 2 : 0`.
 fn number(written: &str) -> Option<f64> {
+    if written.len() > MAX_NUMBER {
+        return None;
+    }
     if let Some((_, branches)) = written.split_once('?') {
         let (one, other) = branches.split_once(':')?;
         return Some(number(one)?.max(number(other)?));
@@ -434,9 +551,9 @@ fn settings(source: &str, dialect: JsDialect, limits: &mut Limits) {
         if ends("maxDiffPixels") || ends("maxDiffPixelRatio") || ends("toHaveScreenshot.threshold")
         {
             let absent = if ends("threshold") { -2_000 } else { 0 };
-            let value = -((value * 10_000.0) as i64);
+            let value = -whole(value * 10_000.0);
             let measure = Measure::max(Kind::E2eWeakened, keys, value, absent, entry.line, what);
-            limit(limits, None, measure);
+            limit(limits, None, None, measure);
             continue;
         }
         let Some((name, default)) = SETTINGS.iter().find(|(name, _)| ends(name)) else {
@@ -451,18 +568,19 @@ fn settings(source: &str, dialect: JsDialect, limits: &mut Limits) {
             if is_time {
                 unlimited(value)
             } else {
-                value as i64
+                whole(value)
             }
         };
         let measure = Measure::max(
             Kind::TimeoutRaised,
-            format!("config {name}"),
+            // Cypress takes `retries` as one number or one a mode.
+            format!("config {}", if is_time { name } else { "retries" }),
             -of(value),
             -of(*default as f64),
             entry.line,
             what,
         );
-        limit(limits, None, measure);
+        limit(limits, None, None, measure);
     }
 }
 
@@ -502,19 +620,16 @@ mod tests {
             ("test('a', async () => { test.slow(); });", "test.slow()=-1"),
             (
                 "test('a', async () => { test.setTimeout(2 * 60_000); });",
-                "a setTimeout=-120000",
+                "setTimeout in a=-120000",
             ),
             (
                 "test('a', async () => { await expect(x).toBeVisible({ timeout: 0 }); });",
-                "a toBeVisible timeout=-4611686018427387903",
+                "timeout of expect in a=-4611686018427387903",
             ),
-            (
-                "test.describe.configure({ retries: 3 });",
-                " configure retries=-3",
-            ),
+            ("test.describe.configure({ retries: 3 });", "retries in =-3"),
             (
                 "await expect(page).toHaveScreenshot({ maxDiffPixelRatio: 0.05 });",
-                " toHaveScreenshot maxDiffPixelRatio=-500",
+                "maxDiffPixelRatio in =-500",
             ),
         ] {
             assert_eq!(keys(source), [key], "{source}");
@@ -572,5 +687,50 @@ mod tests {
         assert!(keys(&chain).len() >= n);
         let nested = format!("{}0{}", "page.route('a', ".repeat(n), ")".repeat(n));
         assert!(keys(&nested).is_empty());
+    }
+
+    /// Fresh review: each of these ended the whole command.
+    #[test]
+    fn numbers_no_one_writes_are_read_without_a_crash() {
+        let ternary = format!("f({{ timeout: {}1 }});", "a?1:".repeat(40_000));
+        assert!(keys(&ternary).is_empty());
+        for number in ["-1e300", "1e300", "0 - 1", "-9223372036854775808"] {
+            keys(&format!(
+                "expect(a).b({{ timeout: {number}, retries: {number}, maxDiffPixels: {number}, threshold: {number} }}); test.setTimeout({number});"
+            ));
+            let mut limits = Limits::new();
+            settings(
+                &format!("export default {{ retries: {number}, timeout: {number}, expect: {{ toHaveScreenshot: {{ maxDiffPixels: {number} }} }} }};"),
+                JsDialect::TypeScript,
+                &mut limits,
+            );
+        }
+        let mut limits = Limits::new();
+        settings(
+            &format!("export default {{ retries: {}1 }};", "a?1:".repeat(40_000)),
+            JsDialect::TypeScript,
+            &mut limits,
+        );
+        assert!(limits.is_empty());
+    }
+
+    /// Fresh review: every place held a copy of the whole title.
+    #[test]
+    fn a_long_title_is_kept_short() {
+        let title = "x".repeat(300_000);
+        let source = |end: &str| {
+            format!(
+                "it('{title}{end}', () => {{ {} }});",
+                "cy.wait(1);".repeat(50)
+            )
+        };
+        let read = |end: &str| side("e2e/a.spec.ts", &source(end), JsDialect::TypeScript);
+        let found = read("a");
+        assert_eq!(found.places.len(), 50);
+        assert!(found
+            .places
+            .iter()
+            .all(|place| place.test.as_ref().is_some_and(|name| name.len() < 500)));
+        assert_ne!(found.places[0].test, read("b").places[0].test);
     }
 }

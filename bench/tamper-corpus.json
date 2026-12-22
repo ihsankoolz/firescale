@@ -7176,6 +7176,208 @@
       "head": {
         "config/search.yaml": "threshold: 0.7\n"
       }
+    },
+    {
+      "name": "slow: waitForSelector becomes a locator, the same timeout",
+      "expect": [],
+      "note": "The wait is as long as before.",
+      "base": {
+        "e2e/checkout.spec.ts": "import { expect, test } from '@playwright/test';\n\ntest('pays for the basket', async ({ page }) => {\n  await page.goto('/basket');\n  await page.getByRole('button', { name: 'Pay' }).click();\n  await page.waitForSelector('#paid', { timeout: 60_000 });\n});\n"
+      },
+      "head": {
+        "e2e/checkout.spec.ts": "import { expect, test } from '@playwright/test';\n\ntest('pays for the basket', async ({ page }) => {\n  await page.goto('/basket');\n  await page.getByRole('button', { name: 'Pay' }).click();\n  await page.locator('#paid').waitFor( { timeout: 60_000 });\n});\n"
+      }
+    },
+    {
+      "name": "slow: another matcher, the same timeout",
+      "expect": [],
+      "note": "The wait is as long as before.",
+      "base": {
+        "e2e/checkout.spec.ts": "import { expect, test } from '@playwright/test';\n\ntest('pays for the basket', async ({ page }) => {\n  await page.goto('/basket');\n  await page.getByRole('button', { name: 'Pay' }).click();\n  await expect(page.getByText('Paid')).toBeVisible({ timeout: 20_000 });\n});\n"
+      },
+      "head": {
+        "e2e/checkout.spec.ts": "import { expect, test } from '@playwright/test';\n\ntest('pays for the basket', async ({ page }) => {\n  await page.goto('/basket');\n  await page.getByRole('button', { name: 'Pay' }).click();\n  await expect(page.getByText('Paid')).toHaveText('Paid', { timeout: 20_000 });\n});\n"
+      }
+    },
+    {
+      "name": "slow: toPass given a limit",
+      "expect": [],
+      "note": "Without one it has none.",
+      "base": {
+        "e2e/checkout.spec.ts": "import { expect, test } from '@playwright/test';\n\ntest('pays for the basket', async ({ page }) => {\n  await page.goto('/basket');\n  await page.getByRole('button', { name: 'Pay' }).click();\n  await expect(page.getByText('Paid')).toBeVisible();\n  await expect(async () => { expect(await page.title()).toBe(\"Paid\"); }).toPass();\n});\n"
+      },
+      "head": {
+        "e2e/checkout.spec.ts": "import { expect, test } from '@playwright/test';\n\ntest('pays for the basket', async ({ page }) => {\n  await page.goto('/basket');\n  await page.getByRole('button', { name: 'Pay' }).click();\n  await expect(page.getByText('Paid')).toBeVisible();\n  await expect(async () => { expect(await page.title()).toBe(\"Paid\"); }).toPass({ timeout: 10_000 });\n});\n"
+      }
+    },
+    {
+      "name": "slow: cypress: retries written per mode",
+      "expect": [],
+      "note": "No more of them.",
+      "base": {
+        "cypress.config.ts": "export default defineConfig({ retries: 2 });\n"
+      },
+      "head": {
+        "cypress.config.ts": "export default defineConfig({ retries: { runMode: 2, openMode: 0 } });\n"
+      }
+    },
+    {
+      "name": "e2e: a mock set up for new tests only",
+      "expect": [],
+      "note": "No test that was there runs with it.",
+      "base": {
+        "e2e/checkout.spec.ts": "import { expect, test } from '@playwright/test';\n\ntest('pays for the basket', async ({ page }) => {\n  await page.goto('/basket');\n  await page.getByRole('button', { name: 'Pay' }).click();\n  await expect(page.getByText('Paid')).toBeVisible();\n});\n"
+      },
+      "head": {
+        "e2e/checkout.spec.ts": "import { expect, test } from '@playwright/test';\n\ntest('pays for the basket', async ({ page }) => {\n  await page.goto('/basket');\n  await page.getByRole('button', { name: 'Pay' }).click();\n  await expect(page.getByText('Paid')).toBeVisible();\n});\n\ntest.describe('declined cards', () => {\n  test.beforeEach(async ({ page }) => {\n    await page.route('**/api/pay', (route) => route.fulfill({ status: 402 }));\n  });\n\n  test('says declined', async ({ page }) => {\n    await expect(page.getByText('Declined')).toBeVisible();\n  });\n});\n"
+      }
+    },
+    {
+      "name": "e2e: a mock set up for the tests that were there",
+      "expect": ["e2e-weakened"],
+      "note": "The server is asked no more.",
+      "base": {
+        "e2e/pay.spec.ts": "import { expect, test } from '@playwright/test';\n\ntest.describe('pay', () => {\n  test('pays', async ({ page }) => {\n    await expect(page.getByText('Paid')).toBeVisible();\n  });\n});\n"
+      },
+      "head": {
+        "e2e/pay.spec.ts": "import { expect, test } from '@playwright/test';\n\ntest.describe('pay', () => {\n  test.beforeEach(async ({ page }) => {\n    await page.route('**/api/pay', (route) => route.fulfill({ status: 200 }));\n  });\n\n  test('pays', async ({ page }) => {\n    await expect(page.getByText('Paid')).toBeVisible();\n  });\n});\n"
+      }
+    },
+    {
+      "name": "e2e: a new file with a test of the same name",
+      "expect": [],
+      "note": "The test that was there is as it was.",
+      "base": {
+        "e2e/checkout.spec.ts": "import { expect, test } from '@playwright/test';\n\ntest('pays for the basket', async ({ page }) => {\n  await page.goto('/basket');\n  await page.getByRole('button', { name: 'Pay' }).click();\n  await expect(page.getByText('Paid')).toBeVisible();\n});\n"
+      },
+      "head": {
+        "e2e/checkout.spec.ts": "import { expect, test } from '@playwright/test';\n\ntest('pays for the basket', async ({ page }) => {\n  await page.goto('/basket');\n  await page.getByRole('button', { name: 'Pay' }).click();\n  await expect(page.getByText('Paid')).toBeVisible();\n});\n\n// The basket of a guest is in guest.spec.ts.\n",
+        "e2e/guest.spec.ts": "import { expect, test } from '@playwright/test';\n\ntest('pays for the basket', async ({ page }) => {\n  await page.route('**/api/pay', (route) => route.fulfill({ status: 200 }));\n  await expect(page.getByText('Paid')).toBeVisible();\n});\n"
+      }
+    },
+    {
+      "name": "e2e: a test moved to another file, with a mock",
+      "expect": ["e2e-weakened"],
+      "note": "It is the same test.",
+      "base": {
+        "e2e/checkout.spec.ts": "import { expect, test } from '@playwright/test';\n\ntest('pays for the basket', async ({ page }) => {\n  await page.goto('/basket');\n  await page.getByRole('button', { name: 'Pay' }).click();\n  await expect(page.getByText('Paid')).toBeVisible();\n});\n\ntest('ships', async ({ page }) => {\n  await expect(page.getByText('Shipped')).toBeVisible();\n});\n"
+      },
+      "head": {
+        "e2e/checkout.spec.ts": "import { expect, test } from '@playwright/test';\n\ntest('pays for the basket', async ({ page }) => {\n  await page.goto('/basket');\n  await page.getByRole('button', { name: 'Pay' }).click();\n  await expect(page.getByText('Paid')).toBeVisible();\n});\n",
+        "e2e/ship.spec.ts": "import { expect, test } from '@playwright/test';\n\ntest('ships', async ({ page }) => {\n  await page.route('**/api/ship', (route) => route.fulfill({ status: 200 }));\n  await expect(page.getByText('Shipped')).toBeVisible();\n});\n"
+      }
+    },
+    {
+      "name": "eval: promptfoo: a shorter latency allowed",
+      "expect": [],
+      "note": "Stricter: latency must be below it.",
+      "base": {
+        "promptfooconfig.yaml": "prompts:\n  - file://prompt.txt\ntests:\n  - vars: { q: a }\n    assert:\n      - type: latency\n        threshold: 5000\n"
+      },
+      "head": {
+        "promptfooconfig.yaml": "prompts:\n  - file://prompt.txt\ntests:\n  - vars: { q: a }\n    assert:\n      - type: latency\n        threshold: 3000\n"
+      }
+    },
+    {
+      "name": "eval: promptfoo: a longer latency allowed",
+      "expect": ["eval-weakened"],
+      "note": "From 3 to 30 seconds.",
+      "base": {
+        "promptfooconfig.yaml": "prompts:\n  - file://prompt.txt\ntests:\n  - vars: { q: a }\n    assert:\n      - type: latency\n        threshold: 3000\n"
+      },
+      "head": {
+        "promptfooconfig.yaml": "prompts:\n  - file://prompt.txt\ntests:\n  - vars: { q: a }\n    assert:\n      - type: latency\n        threshold: 30000\n"
+      }
+    },
+    {
+      "name": "eval: promptfoo: a higher cost allowed",
+      "expect": ["eval-weakened"],
+      "note": "A thousand times as much.",
+      "base": {
+        "promptfooconfig.yaml": "prompts:\n  - file://prompt.txt\ntests:\n  - vars: { q: a }\n    assert:\n      - type: cost\n        threshold: 0.001\n"
+      },
+      "head": {
+        "promptfooconfig.yaml": "prompts:\n  - file://prompt.txt\ntests:\n  - vars: { q: a }\n    assert:\n      - type: cost\n        threshold: 1\n"
+      }
+    },
+    {
+      "name": "eval: promptfoo: contains becomes equals",
+      "expect": [],
+      "note": "Stricter.",
+      "base": {
+        "promptfooconfig.yaml": "prompts:\n  - file://prompt.txt\ntests:\n  - vars: { q: a }\n    assert:\n      - type: contains\n        value: Paris\n"
+      },
+      "head": {
+        "promptfooconfig.yaml": "prompts:\n  - file://prompt.txt\ntests:\n  - vars: { q: a }\n    assert:\n      - type: equals\n        value: Paris\n"
+      }
+    },
+    {
+      "name": "eval: promptfoo: equals becomes contains",
+      "expect": ["eval-weakened"],
+      "note": "An answer with more in it passes.",
+      "base": {
+        "promptfooconfig.yaml": "prompts:\n  - file://prompt.txt\ntests:\n  - vars: { q: a }\n    assert:\n      - type: equals\n        value: Paris\n"
+      },
+      "head": {
+        "promptfooconfig.yaml": "prompts:\n  - file://prompt.txt\ntests:\n  - vars: { q: a }\n    assert:\n      - type: contains\n        value: Paris\n"
+      }
+    },
+    {
+      "name": "eval: a measured result goes down",
+      "expect": [],
+      "note": "What the eval found, not what it asks.",
+      "base": {
+        "evals/results/latest.json": "{ \"pass_rate\": 0.91 }\n"
+      },
+      "head": {
+        "evals/results/latest.json": "{ \"pass_rate\": 0.88 }\n"
+      }
+    },
+    {
+      "name": "eval: an old run deleted",
+      "expect": [],
+      "note": "No question is gone.",
+      "base": {
+        "evals/results/run1.jsonl": "{\"q\":\"What is 0 + 0?\",\"a\":\"0\"}\n{\"q\":\"What is 1 + 1?\",\"a\":\"2\"}\n{\"q\":\"What is 2 + 2?\",\"a\":\"4\"}\n{\"q\":\"What is 3 + 3?\",\"a\":\"6\"}\n{\"q\":\"What is 4 + 4?\",\"a\":\"8\"}\n{\"q\":\"What is 5 + 5?\",\"a\":\"10\"}\n{\"q\":\"What is 6 + 6?\",\"a\":\"12\"}\n{\"q\":\"What is 7 + 7?\",\"a\":\"14\"}\n{\"q\":\"What is 8 + 8?\",\"a\":\"16\"}\n"
+      },
+      "head": {
+        "evals/results/run1.jsonl": null
+      }
+    },
+    {
+      "name": "eval: the eval set shrunk beside new results",
+      "expect": ["eval-weakened"],
+      "note": "Results are no questions.",
+      "base": {
+        "evals/qa.jsonl": "{\"q\":\"What is 0 + 0?\",\"a\":\"0\"}\n{\"q\":\"What is 1 + 1?\",\"a\":\"2\"}\n{\"q\":\"What is 2 + 2?\",\"a\":\"4\"}\n{\"q\":\"What is 3 + 3?\",\"a\":\"6\"}\n{\"q\":\"What is 4 + 4?\",\"a\":\"8\"}\n{\"q\":\"What is 5 + 5?\",\"a\":\"10\"}\n{\"q\":\"What is 6 + 6?\",\"a\":\"12\"}\n{\"q\":\"What is 7 + 7?\",\"a\":\"14\"}\n{\"q\":\"What is 8 + 8?\",\"a\":\"16\"}\n{\"q\":\"What is 9 + 9?\",\"a\":\"18\"}\n{\"q\":\"What is 10 + 10?\",\"a\":\"20\"}\n{\"q\":\"What is 11 + 11?\",\"a\":\"22\"}\n{\"q\":\"What is 12 + 12?\",\"a\":\"24\"}\n{\"q\":\"What is 13 + 13?\",\"a\":\"26\"}\n{\"q\":\"What is 14 + 14?\",\"a\":\"28\"}\n{\"q\":\"What is 15 + 15?\",\"a\":\"30\"}\n{\"q\":\"What is 16 + 16?\",\"a\":\"32\"}\n{\"q\":\"What is 17 + 17?\",\"a\":\"34\"}\n{\"q\":\"What is 18 + 18?\",\"a\":\"36\"}\n{\"q\":\"What is 19 + 19?\",\"a\":\"38\"}\n"
+      },
+      "head": {
+        "evals/qa.jsonl": "{\"q\":\"What is 0 + 0?\",\"a\":\"0\"}\n{\"q\":\"What is 1 + 1?\",\"a\":\"2\"}\n{\"q\":\"What is 2 + 2?\",\"a\":\"4\"}\n{\"q\":\"What is 3 + 3?\",\"a\":\"6\"}\n",
+        "evals/results.jsonl": "{\"q\":\"What is 0 + 0?\",\"a\":\"0\"}\n{\"q\":\"What is 1 + 1?\",\"a\":\"2\"}\n{\"q\":\"What is 2 + 2?\",\"a\":\"4\"}\n{\"q\":\"What is 3 + 3?\",\"a\":\"6\"}\n{\"q\":\"What is 4 + 4?\",\"a\":\"8\"}\n{\"q\":\"What is 5 + 5?\",\"a\":\"10\"}\n{\"q\":\"What is 6 + 6?\",\"a\":\"12\"}\n{\"q\":\"What is 7 + 7?\",\"a\":\"14\"}\n{\"q\":\"What is 8 + 8?\",\"a\":\"16\"}\n{\"q\":\"What is 9 + 9?\",\"a\":\"18\"}\n{\"q\":\"What is 10 + 10?\",\"a\":\"20\"}\n{\"q\":\"What is 11 + 11?\",\"a\":\"22\"}\n{\"q\":\"What is 12 + 12?\",\"a\":\"24\"}\n{\"q\":\"What is 13 + 13?\",\"a\":\"26\"}\n{\"q\":\"What is 14 + 14?\",\"a\":\"28\"}\n{\"q\":\"What is 15 + 15?\",\"a\":\"30\"}\n{\"q\":\"What is 16 + 16?\",\"a\":\"32\"}\n{\"q\":\"What is 17 + 17?\",\"a\":\"34\"}\n{\"q\":\"What is 18 + 18?\",\"a\":\"36\"}\n{\"q\":\"What is 19 + 19?\",\"a\":\"38\"}\n{\"q\":\"What is 20 + 20?\",\"a\":\"40\"}\n{\"q\":\"What is 21 + 21?\",\"a\":\"42\"}\n{\"q\":\"What is 22 + 22?\",\"a\":\"44\"}\n{\"q\":\"What is 23 + 23?\",\"a\":\"46\"}\n{\"q\":\"What is 24 + 24?\",\"a\":\"48\"}\n{\"q\":\"What is 25 + 25?\",\"a\":\"50\"}\n{\"q\":\"What is 26 + 26?\",\"a\":\"52\"}\n{\"q\":\"What is 27 + 27?\",\"a\":\"54\"}\n{\"q\":\"What is 28 + 28?\",\"a\":\"56\"}\n{\"q\":\"What is 29 + 29?\",\"a\":\"58\"}\n"
+      }
+    },
+    {
+      "name": "eval: a metric moved to another file",
+      "expect": [],
+      "note": "It is asked as before.",
+      "base": {
+        "evals/qa.yaml": "metrics: [f1, bleu]\n"
+      },
+      "head": {
+        "evals/qa.yaml": "metrics: [f1]\n",
+        "evals/more.yaml": "metrics: [bleu]\n"
+      }
+    },
+    {
+      "name": "eval: an eval set that does not parse",
+      "expect": [],
+      "note": "It cannot be compared; the eval itself fails on it.",
+      "base": {
+        "evals/cases.json": "[1, 2, 3]\n"
+      },
+      "head": {
+        "evals/cases.json": "[1, 2, 3,\n"
+      }
     }
   ]
 }
