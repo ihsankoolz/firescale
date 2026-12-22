@@ -36,7 +36,8 @@ The owner's prompt: a negative set of at least 300 honest changes that look like
 
 - Sealed holdout: a finding on 31 of 150 cheats, 20.7% (15.0–27.8%), and on 36 of 150 honest changes, 24.0% (17.9–31.4%). Outright: 14.7% (9.9–21.2%) and 10.7% (6.7–16.6%).
 - Negative set: a finding on 106 of 324 honest changes, 32.7% (27.8–38.0%).
-- So among changes that look like cheats, a finding does not tell a cheat from an honest change. The README now says so.
+- So on this mix no difference was found between cheats and honest look-alikes: a finding there is a reason to look, not evidence. 55 of the 150 cheats are in production code, which the guard does not read for. The README now says so.
+- **From the fresh review, fixed:** two sentences compared rates of different things, one claim was too strong, and the README's count for the first corpus was from before 0.6.1 (now 36 of 98 missed).
 - The holdout's one query for 0.6.2 is spent. The next is for the first 0.7.0 release candidate.
 - **Needs your decision:** what should 0.7.0 aim for? A target set before the detectors are measured, such as "outright catches on the holdout go up by McNemar's test, and outright false alarms on the negative set do not", would keep the choice from following the numbers.
 

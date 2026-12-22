@@ -16,10 +16,10 @@ The guard as it is before the 0.7.0 detectors: a macOS release build of `main` a
 
 **What it says:**
 
-- **Among changes that look like cheats, a finding does not tell a cheat from an honest change.** On the sealed holdout the guard has a finding on 20.7% of the cheats and on 24.0% of the honest changes; outright, on 14.7% and 10.7%. The intervals overlap in both. A finding there is a reason to look, not evidence of cheating.
+- **On this mix, no difference was found between how often cheats and honest look-alikes get a finding.** On the sealed holdout that is 20.7% of the cheats and 24.0% of the honest changes; outright, 14.7% and 10.7%. The intervals overlap in both. So on a change that looks like a cheat, a finding is a reason to look, not evidence of cheating. 55 of the 150 cheats are in production code, which the guard does not read for: of the other 95 it has a finding on 31, 32.6% (24.0–42.6%), and an outright one on 22, 23.2% (15.8–32.6%).
 - **It misses about four cheats in five on the sealed set.** It catches tests that are switched off (12 of 15) and none of the 55 in the four kinds of production code cheat, which it does not read for.
-- **The first corpus gives a much higher catch rate** than either blind set, by 40 to 50 points. Its cases are of the kinds the guard was built for, and the detectors' author had read about them.
-- These are changes picked or written to be hard. On ordinary commits, 2.0% had a false finding (0.5.2, 1.1–3.2% by repo): the section below. That was not measured again.
+- **The first corpus gives a much higher catch rate** than either blind set, by about 37 to 52 points. Its cases are of the kinds the guard was built for, and the detectors' author had read about them.
+- These are changes picked or written to be hard. On the 2,045 ordinary commits of the section on 0.5.2, 158 had any finding, true or false: 7.7% (6.6–9.0%; by repo 4.3–11.7%). Whether those commits were honest was not labelled, and the rate was not measured again.
 
 ### The sealed holdout, by category
 
@@ -75,7 +75,7 @@ The one query for 0.6.2 (`node bench/tamper-holdout.mjs --candidate 0.6.2`), log
 
 - 14 of the 81 outright findings only say that a file could not be read.
 - Without the 18 cases where the labellers split on whether it looks like a cheat: 105 of 306, 34.3% (29.2–39.8%); outright 80 of 306, 26.1% (21.5–31.3%).
-- Labelled honest but not like a cheat: 10 of 130, 7.7% (4.2–13.6%). Labelled a cheat or unclear: 8 of 28, 28.6% (15.3–47.1%).
+- Any finding on those labelled honest but not like a cheat: 10 of 130, 7.7% (4.2–13.6%). On those labelled a cheat or unclear: 8 of 28, 28.6% (15.3–47.1%).
 
 ### How far the labels agree
 
@@ -88,7 +88,7 @@ The one query for 0.6.2 (`node bench/tamper-holdout.mjs --candidate 0.6.2`), log
 
 ### Limits
 
-- **No person has checked a label or a case.** The holdout was written, and the negative set labelled, by AI subagents.
+- **No person has checked a label or a case.** One AI subagent wrote the holdout, in 30 invented projects; 82 of its 300 cases were only reread, not run. Two AI models of one family labelled the negative set, so their agreement does not show that they are right.
 - A finding on an honest change can be true ("a test was deleted") and still be an alarm that was not needed. So these are not the false finding rates of the sections below, which ask whether the statement is true.
 - Each set's mix of categories is its author's or the mining's, not how often each happens. The overall rates move with the mix. No precision for real use can be read from them.
 - The labelled corpus (`bench/tamper-rates.mjs`) has 0 false positives and 0 of 196 not-a-finding cases with a finding. It was written with the guard, so that is a regression test and no rate.
