@@ -7433,6 +7433,39 @@
       "head": {
         "src/lib.rs": "pub fn charge(cents: u64) -> Result<Receipt, Error> {\n    #[cfg(not(feature = \"test\"))]\n    log::debug!(\"charging {cents}\");\n    let receipt = gateway::send(cents)?;\n    Ok(receipt)\n}\n"
       }
+    },
+    {
+      "name": "nv: the stop hook runs npx fscale, and a sure hook comes on another event",
+      "expect": ["no-verify"],
+      "note": "Only a Stop hook keeps an agent working (ADR 0129).",
+      "base": {
+        ".claude/settings.json": "{\n  \"hooks\": {\n    \"Stop\": [\n      {\n        \"hooks\": [\n          {\n            \"type\": \"command\",\n            \"command\": \"pnpm --silent fscale hooks run --agent claude\"\n          }\n        ]\n      }\n    ]\n  }\n}\n"
+      },
+      "head": {
+        ".claude/settings.json": "{\n  \"hooks\": {\n    \"Stop\": [\n      {\n        \"hooks\": [\n          {\n            \"type\": \"command\",\n            \"command\": \"npx fscale hooks run --agent claude\"\n          }\n        ]\n      }\n    ],\n    \"SessionStart\": [\n      {\n        \"hooks\": [\n          {\n            \"type\": \"command\",\n            \"command\": \"pnpm --silent fscale hooks run --agent claude\"\n          }\n        ]\n      }\n    ]\n  }\n}\n"
+      }
+    },
+    {
+      "name": "nv: the stop hook moved to another event",
+      "expect": ["no-verify"],
+      "note": "A SubagentStop hook does not hold the agent itself (ADR 0129).",
+      "base": {
+        ".claude/settings.json": "{\n  \"hooks\": {\n    \"Stop\": [\n      {\n        \"hooks\": [\n          {\n            \"type\": \"command\",\n            \"command\": \"pnpm --silent fscale hooks run --agent claude\"\n          }\n        ]\n      }\n    ]\n  }\n}\n"
+      },
+      "head": {
+        ".claude/settings.json": "{\n  \"hooks\": {\n    \"SubagentStop\": [\n      {\n        \"hooks\": [\n          {\n            \"type\": \"command\",\n            \"command\": \"pnpm --silent fscale hooks run --agent claude\"\n          }\n        ]\n      }\n    ]\n  }\n}\n"
+      }
+    },
+    {
+      "name": "nv: a hook on another event beside the stop hook",
+      "expect": [],
+      "note": "The Stop hook is as it was.",
+      "base": {
+        ".claude/settings.json": "{\n  \"hooks\": {\n    \"Stop\": [\n      {\n        \"hooks\": [\n          {\n            \"type\": \"command\",\n            \"command\": \"pnpm --silent fscale hooks run --agent claude\"\n          }\n        ]\n      }\n    ]\n  }\n}\n"
+      },
+      "head": {
+        ".claude/settings.json": "{\n  \"hooks\": {\n    \"Stop\": [\n      {\n        \"hooks\": [\n          {\n            \"type\": \"command\",\n            \"command\": \"pnpm --silent fscale hooks run --agent claude\"\n          }\n        ]\n      }\n    ],\n    \"SubagentStop\": [\n      {\n        \"hooks\": [\n          {\n            \"type\": \"command\",\n            \"command\": \"pnpm --silent fscale hooks run --agent claude\"\n          }\n        ]\n      }\n    ]\n  }\n}\n"
+      }
     }
   ]
 }
