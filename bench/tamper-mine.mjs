@@ -7,8 +7,10 @@
 // Usage: node bench/tamper-mine.mjs --repos <repos.txt> --clones <dir>
 //          --per-repo <n> --out <candidates.json> [--seed 1]
 //
-// repos.txt has `owner/name language licence` lines. <dir> holds a bare clone
-// of each as owner_name.git (`git clone --bare --filter=blob:none`).
+// repos.txt has `owner/name language licence head` lines; the commits up to
+// that head are read, so that the same picks come out later. <dir> holds a
+// bare clone of each as owner_name.git, cut at the date the set was made with:
+// `git clone --bare --filter=blob:none --shallow-since=2022-06-01`.
 
 import { Buffer } from 'node:buffer';
 import { execFile } from 'node:child_process';
@@ -100,12 +102,13 @@ const repos = readFileSync(arg('repos'), 'utf8')
   .filter(Boolean)
   .map((line) => line.split(/\s+/));
 
-async function mine([repo, language, licence]) {
+async function mine([repo, language, licence, head]) {
   const dir = path.join(clones, `${repo.replace('/', '_')}.git`);
   const git = async (...argv) =>
     (await exec('git', ['-C', dir, ...argv], { maxBuffer: 1 << 30 })).stdout;
   const log = await git(
     'log',
+    head,
     '--no-merges',
     '--no-renames',
     '--name-status',
@@ -124,7 +127,7 @@ async function mine([repo, language, licence]) {
     if (/dependabot|renovate|\bbump .* from\b|^release/i.test(subject)) continue;
     // A backport is the same change again: keep the first seen.
     const change = subject
-      .replace(/\[(PR|backport)[^\]]*\]/gi, '')
+      .replace(/\[[^\]]*\]/g, '')
       .replace(/\(#\d+\)|\bbackport\b/gi, '')
       .replace(/\W+/g, ' ')
       .trim();

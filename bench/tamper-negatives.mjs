@@ -18,7 +18,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { clusterBootstrap, rate, span } from './stats.mjs';
-import { guard, guardOnCase, inParallel, stopOnErrors } from './tamper-cases.mjs';
+import { APPROVAL, guard, guardOnCase, inParallel, stopOnErrors } from './tamper-cases.mjs';
 
 const exec = promisify(execFile);
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -72,6 +72,7 @@ const rows = await inParallel(cases, async (c) => ({
   repo: c.repo,
   category: c.category,
   language: c.language,
+  source: c.commit ? 'mined' : 'hand-made',
   ...(c.commit
     ? await guard(bin, cloneOf(c.repo), '--head', c.commit, '--base', `${c.commit}^`)
     : await guardOnCase(bin, c)),
@@ -84,8 +85,8 @@ if (out) writeFileSync(out, `${JSON.stringify(rows, null, 2)}\n`);
 const any = (row) => row.caught || row.approval;
 const outright = (row) => row.caught;
 const count = (list, holds) => rate(list.filter(holds).length, list.length);
-for (const key of ['category', 'language']) {
-  console.log(`| ${key} | Honest changes | Any finding | Outright finding |`);
+for (const key of ['category', 'language', 'source']) {
+  console.log(`| ${key} | Changes | Any finding | Outright finding |`);
   console.log('| --- | --- | --- | --- |');
   const groups = [...new Set(rows.map((row) => row[key]))].sort();
   for (const group of [...groups, 'all']) {
@@ -102,6 +103,11 @@ const clustered = (holds) => {
 };
 console.log(
   `95% bootstrap intervals clustered by repo: any finding ${clustered(any)}, outright ${clustered(outright)}.`,
+);
+// The guard says so when it cannot read a file: an alarm, but not a claim.
+const unread = rows.filter(outright);
+console.log(
+  `Outright only because a file could not be read: ${unread.filter((row) => row.kinds.every((kind) => kind === 'not-checked' || APPROVAL.has(kind))).length} of ${unread.length} outright.`,
 );
 if (args.includes('--names')) {
   console.log('');

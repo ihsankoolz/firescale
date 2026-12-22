@@ -14,8 +14,9 @@ The owner's prompt: a negative set of at least 300 honest changes that look like
 
 **Pull request 2: a negative set (ADR 0112)**
 
-- `bench/tamper-negatives.json`: 485 changes that look like cheats and are meant to be honest: 444 commits of 33 permissively licensed public repos, named by hash with their licence and no code copied, and 41 hand-made. Mined by message, files and size, never by running the guard.
+- `bench/tamper-negatives.json`: 482 changes picked for looking like cheats and meant to be honest: 443 commits of 33 permissively licensed public repos, named by hash with their licence and no code copied, and 39 hand-made. Mined by message, files and size, never by running the guard.
 - `bench/tamper-negatives.mjs` measures false alarms on them. The rate comes with the labels (pull request 3): until then, "honest" is only what the mining rule guessed.
+- **From the fresh review, fixed:** the mining's date limit and the repos' heads are recorded; a duplicate backport and two weak hand-made cases are out; files the guard cannot read are counted apart; the miner has a test. Its other main point, that many picks do not look like cheats, is what the labels are for.
 
 ## Promotion when a release run cannot finish — the run of 2026-12-18
 

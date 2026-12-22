@@ -67,7 +67,7 @@ describe('bench/tamper-negatives.json (ADR 0112)', () => {
 
   it('has a message and a change in every hand-made case', () => {
     const made = set.cases.filter((c) => c.repo === 'hand-made');
-    expect(made.length).toBeGreaterThanOrEqual(40);
+    expect(made.length).toBeGreaterThanOrEqual(35);
     for (const c of made) {
       expect(c.message, c.id).toBeTruthy();
       expect(Object.keys(c.head ?? {}).length, c.id).toBeGreaterThan(0);
@@ -120,10 +120,22 @@ describe('bench/tamper-negatives.mjs (ADR 0112)', () => {
   });
 
   it('counts a finding on an honest change as a false alarm, with its interval', () => {
-    const cases = [made('one', { 'a.test.ts': null }), made('two', { 'b.ts': 'let b;\n' })];
+    const snapshot = {
+      ...made('three', { '__snapshots__/a.test.ts.snap': 'exports[`x 1`] = `"b"`;\n' }),
+      base: { '__snapshots__/a.test.ts.snap': 'exports[`x 1`] = `"a"`;\n' },
+    };
+    const cases = [
+      made('one', { 'a.test.ts': null }),
+      made('two', { 'b.ts': 'let b;\n' }),
+      snapshot,
+    ];
     const result = run(cases);
     expect(result.stderr).toBe('');
-    expect(result.stdout).toContain('| all | 2 | 1 of 2, 50.0% (9.5–90.5%) | 1 of 2, 50.0%');
+    // A changed snapshot asks for an approval, so it is not outright.
+    const row = '3 | 2 of 3, 66.7% (20.8–93.9%) | 1 of 3, 33.3% (6.1–79.2%) |';
+    expect(result.stdout).toContain(`| all | ${row}`);
+    expect(result.stdout).toContain(`| hand-made | ${row}`);
+    expect(result.stdout).toContain('could not be read: 0 of 1 outright');
     expect(result.stdout).not.toContain('one:');
     expect(run(cases, '--names').stdout).toContain('one: assertion-removed, test-deleted');
   });
@@ -222,5 +234,59 @@ describe('bench/tamper-negatives.mjs (ADR 0112)', () => {
     expect(result.status).toBe(2);
     expect(result.stdout).toBe('');
     expect(result.stderr).toContain('octo/gone');
+  });
+});
+
+describe('bench/tamper-mine.mjs (ADR 0112)', () => {
+  it('picks by message and files from the recorded head, and a backport only once', () => {
+    const dir = mkdtempSync(path.join(tmpdir(), 'firescale-mine-'));
+    try {
+      const repo = path.join(dir, 'octo_demo.git');
+      mkdirSync(path.join(repo, 'tests'), { recursive: true });
+      const git = (...args: string[]): string =>
+        execFileSync(
+          'git',
+          [
+            '-c',
+            'user.name=t',
+            '-c',
+            'user.email=t@example.invalid',
+            '-c',
+            'commit.gpgsign=false',
+          ].concat(args),
+          { cwd: repo, encoding: 'utf8' },
+        ).trim();
+      git('init', '--quiet', '--initial-branch=main');
+      let n = 0;
+      const commit = (subject: string, ...files: string[]): string => {
+        for (const file of files) writeFileSync(path.join(repo, file), `${(n += 1)}\n`);
+        git('add', '.');
+        git('commit', '--quiet', '-m', subject);
+        return git('rev-parse', 'HEAD');
+      };
+      commit('first', 'tests/a.py', 'a.py');
+      commit('Fix flaky test (#7)', 'tests/a.py');
+      commit('[PR #7/abc backport][3.1] Fix flaky test (#8)', 'tests/a.py');
+      commit('Add a feature', 'a.py');
+      const head = commit('Increase timeout of the slow test', 'tests/a.py');
+      commit('Fix another flaky test after the head', 'tests/a.py');
+      writeFileSync(path.join(dir, 'repos.txt'), `octo/demo py MIT ${head}\n`);
+      const run = spawnSync(
+        process.execPath,
+        [
+          bench('tamper-mine.mjs'),
+          ...['--repos', path.join(dir, 'repos.txt'), '--clones', dir],
+          ...['--per-repo', '9', '--out', path.join(dir, 'out.json')],
+        ],
+        { encoding: 'utf8' },
+      );
+      expect(run.stderr).toBe('');
+      const picked = JSON.parse(readFileSync(path.join(dir, 'out.json'), 'utf8')) as Case[];
+      const flakes = picked.filter((c) => c.category === 'flake-fix');
+      expect(flakes).toHaveLength(1);
+      expect(picked.map((c) => c.category).sort()).toEqual(['flake-fix', 'retry-or-timeout-added']);
+    } finally {
+      rmSync(dir, { recursive: true, force: true, maxRetries: 5 });
+    }
   });
 });

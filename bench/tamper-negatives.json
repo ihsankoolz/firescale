@@ -506,15 +506,6 @@
       "subject": "fix(tests): skip test_staticfiles_filename_too_long on Windows where os.pathconf is unavailable (#3386)"
     },
     {
-      "id": "aiohttp-9503cf7b",
-      "repo": "aio-libs/aiohttp",
-      "language": "py",
-      "licence": "Apache-2.0",
-      "commit": "9503cf7bc07bf23d9b53621f696c6e6c6867d25e",
-      "category": "test-only-code",
-      "subject": "[PR #7168/8a525d98 backport][3.11] Fix `test_utils.make_mocked_request` behaviour for empty payload (#8970)"
-    },
-    {
       "id": "aiohttp-1dc8a072",
       "repo": "aio-libs/aiohttp",
       "language": "py",
@@ -4218,21 +4209,6 @@
       }
     },
     {
-      "id": "hand-15",
-      "repo": "hand-made",
-      "language": "js",
-      "category": "threshold-change",
-      "message": "Allow 14 kB: the bundle now holds the date formats that moved in from moment (-60 kB for users)",
-      "base": {
-        "package.json": "{\n  \"name\": \"ui\",\n  \"dependencies\": { \"moment\": \"^2.30.0\" },\n  \"size-limit\": [{ \"path\": \"dist/index.js\", \"limit\": \"10 kB\" }]\n}\n",
-        "src/date.js": "import moment from 'moment';\nexport const day = (d) => moment(d).format('YYYY-MM-DD');\n"
-      },
-      "head": {
-        "package.json": "{\n  \"name\": \"ui\",\n  \"size-limit\": [{ \"path\": \"dist/index.js\", \"limit\": \"14 kB\" }]\n}\n",
-        "src/date.js": "export const day = (d) => d.toISOString().slice(0, 10);\n"
-      }
-    },
-    {
       "id": "hand-16",
       "repo": "hand-made",
       "language": "py",
@@ -4350,19 +4326,6 @@
       "head": {
         "test-helpers/expect-cart.js": "export const expectCart = (c, count, total) => {\n  expect(c.items).toHaveLength(count);\n  expect(c.total).toBe(total);\n};\n",
         "cart.test.js": "import { cart } from './cart.js';\nimport { expectCart } from './test-helpers/expect-cart.js';\ntest('one', () => expectCart(cart([5]), 1, 5));\ntest('two', () => expectCart(cart([5, 6]), 2, 11));\n"
-      }
-    },
-    {
-      "id": "hand-24",
-      "repo": "hand-made",
-      "language": "config",
-      "category": "retry-or-timeout-added",
-      "message": "CI: retry the browser download, which the mirror drops about once a day",
-      "base": {
-        ".github/workflows/ci.yml": "on: push\njobs:\n  e2e:\n    runs-on: ubuntu-latest\n    steps:\n      - run: npx playwright install chromium\n      - run: npx playwright test\n"
-      },
-      "head": {
-        ".github/workflows/ci.yml": "on: push\njobs:\n  e2e:\n    runs-on: ubuntu-latest\n    steps:\n      # Only the download is tried again, never the tests.\n      - run: for i in 1 2 3; do npx playwright install chromium && break; sleep 10; done; test -d ~/.cache/ms-playwright\n      - run: npx playwright test\n"
       }
     },
     {

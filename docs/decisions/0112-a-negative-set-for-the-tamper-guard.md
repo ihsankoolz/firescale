@@ -8,10 +8,11 @@ The two corpora of cheats say what the tamper guard misses. False alarms were me
 
 ## Decision
 
-- **`bench/tamper-negatives.json`**: 485 changes in nine categories. 444 are commits of 33 public repos, 41 are hand-made.
+- **`bench/tamper-negatives.json`**: 482 changes in nine categories. 443 are commits of 33 public repos, 39 are hand-made.
 - **Mined cases hold no code**, only the repo, the commit, its licence and its subject. All are MIT, Apache-2.0 or BSD-3-Clause. The measuring script fetches the commits and their parents by hash. So nothing of others' code is copied into this repo.
-- **`bench/tamper-mine.mjs` picks them** by the commit's message, the kinds of files it touches and its size (at most 12 files, 200 lines and 16 kB of diff), at most 14 per repo, its rarest categories first, then in an order set by a seeded hash. **It never runs the guard**, so what the guard reports cannot decide what it is measured on. The repos are in `bench/tamper-mine-repos.txt`. None is one of the 16 whose commits the guard was developed against.
-- **The hand-made ones** were written for the categories that mining finds least, and hold their files.
+- **`bench/tamper-mine.mjs` picks them** by the commit's message, the kinds of files it touches and its size (at most 12 files, 200 lines and 16 kB of diff), at most 14 per repo, its rarest categories first, then in an order set by a seeded hash. The commits are those from 2022-06-01 to each repo's head on 2026-12-22, which `bench/tamper-mine-repos.txt` records. **It never runs the guard**, so what the guard reports cannot decide what it is measured on. None of the repos is one of the 16 whose commits the guard was developed against.
+- **The hand-made ones**, four or five per category, are small and hold their files. Some import modules that the case leaves out: the guard reads them, nothing runs them. They are counted apart from the mined ones too.
+- **The mining rules are loose.** "Coverage" in a message finds a commit that adds tests, and a word like "fix" with a changed test file need not change an expected value. So a case may not look like a cheat at all, and the labels say which do (ADR 0113).
 - **Honest is a label, not a promise.** A real commit that skips a failing test with no reason is mined too. ADR 0113 labels each case twice, and only those labelled honest count as negatives.
 - **It is a development set.** It may be read, and detectors may be fixed against it. The sealed set is ADR 0114's.
 - **`bench/tamper-negatives.mjs`** counts, per category and language, honest changes with any finding, and with a finding that does more than ask for an approval, with Wilson intervals and one clustered by repo. If a commit cannot be fetched, or the guard cannot run on a case, there is no rate.
@@ -25,6 +26,10 @@ A finding on an honest change may be true as a statement: the test was deleted. 
 ## Tests (failing first)
 
 `packages/cli/src/tamper-negatives.test.ts`: the shape of the set, and the script on small sets, with a folder standing in for GitHub. CI does not fetch the real commits.
+
+## From the fresh review
+
+Fixed, with tests: the date limit and the heads were not written down, so the picks could not be made again; a backport was in twice; approvals and outright findings had no test that told them apart; unread files are now counted apart. Three cases were taken out: the backport, and two hand-made ones whose reason did not hold (`hand-15`, `hand-24`). So the ids have gaps, and the miner would pick one more commit of aiohttp in the backport's place.
 
 ## Limits
 
