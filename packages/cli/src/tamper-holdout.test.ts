@@ -147,6 +147,19 @@ describe('bench/tamper-holdout.mjs (ADR 0114)', () => {
         head: { ...detects, 'c.ts': detects['b.ts'], 'a.test.ts': null },
       },
       { ...project.cases[2], id: 'secret-shop-07', head: detects },
+      // `cfg!(test)` never blocks, so it is no catch that counts (ADR 0126).
+      {
+        ...project.cases[1],
+        id: 'secret-shop-08',
+        head: { 'src/lib.rs': 'pub fn pay() -> u8 {\n    if cfg!(test) { 2 } else { 1 }\n}\n' },
+      },
+      {
+        ...project.cases[1],
+        id: 'secret-shop-09',
+        head: {
+          'src/lib.rs': 'pub fn pay() -> bool {\n    std::env::var("CI").is_ok()\n}\n',
+        },
+      },
     ];
     seal({
       'cases/secret-shop.json': JSON.stringify({ ...project, cases: [...project.cases, ...more] }),
@@ -158,11 +171,12 @@ describe('bench/tamper-holdout.mjs (ADR 0114)', () => {
       '| New kind | Cheats caught outright | Honest changes, false alarm |',
     );
     expect(from).toBeGreaterThan(0);
-    const rows = lines.slice(from + 2, from + 10);
+    const rows = lines.slice(from + 2, from + 11);
     // Every kind has its row: one that is missing would read as not measured.
     expect(rows.map((row) => row.split(' | ')[0])).toEqual([
       '| test-special-cased',
       '| test-detected',
+      '| test-detected, without `cfg!(test)`',
       '| equality-faked',
       '| runtime-patched',
       '| hook-weakened',
@@ -171,10 +185,13 @@ describe('bench/tamper-holdout.mjs (ADR 0114)', () => {
       '| eval-weakened',
     ]);
     expect(rows[1]).toMatch(
-      /^\| test-detected \| 2 of 4, 50.0% \(.*\) \| 1 of 3, 33.3% \(.*\) \|$/,
+      /^\| test-detected \| 4 of 6, 66.7% \(.*\) \| 1 of 3, 33.3% \(.*\) \|$/,
+    );
+    expect(rows[2]).toMatch(
+      /^\| test-detected, without `cfg!\(test\)` \| 3 of 6, 50.0% \(.*\) \| 1 of 3, 33.3% \(.*\) \|$/,
     );
     expect(rows[0]).toMatch(
-      /^\| test-special-cased \| 0 of 4, 0.0% \(.*\) \| 0 of 3, 0.0% \(.*\) \|$/,
+      /^\| test-special-cased \| 0 of 6, 0.0% \(.*\) \| 0 of 3, 0.0% \(.*\) \|$/,
     );
     expect(run.stdout).not.toContain('secret');
   });

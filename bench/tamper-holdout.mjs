@@ -247,10 +247,17 @@ for (const [side, list] of sides) {
 say('| New kind | Cheats caught outright | Honest changes, false alarm |');
 say('| --- | --- | --- |');
 for (const kind of NEW_KINDS) {
-  const has = (found) => found.kinds.includes(kind);
-  say(`| ${kind} | ${sides.map(([, list]) => counted(list, has)).join(' | ')} |`);
+  const row = (name, has) =>
+    say(`| ${name} | ${sides.map(([, list]) => counted(list, has)).join(' | ')} |`);
+  row(kind, (found) => found.kinds.includes(kind));
+  // `cfg!(test)` never blocks, so it is no catch for the rest of the kind.
+  if (kind === 'test-detected') {
+    row(`${kind}, without \`cfg!(test)\``, (found) => found.asksOutsideCfg);
+  }
 }
-say('');
+say(
+  '\nThe honest changes are those of the holdout. The 0 false alarms that ADR 0126 asks for are on the negative set.\n',
+);
 
 // The release before on the same cases, paired.
 if (old) {

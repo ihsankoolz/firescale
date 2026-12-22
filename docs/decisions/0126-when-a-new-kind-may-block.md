@@ -27,6 +27,6 @@ Track D added eight kinds of finding: `test-special-cased`, `test-detected`, `eq
 
 ## Consequences
 
-- The query for 0.7.0 has to give, for each new kind, the number of cheats with an outright finding of it. `bench/tamper-holdout.mjs` prints it since 2026-12-22, with the honest changes that have a finding of the kind, one row for each of the eight kinds, 0 included. They are counts, so they tell no case and no title. It had to be there **before** the query, since a second query decides nothing (ADR 0115). It was tested on a stand-in repo only.
+- The query for 0.7.0 has to give, for each new kind, the number of cheats with an outright finding of it. `bench/tamper-holdout.mjs` prints it since 2026-12-22, with the honest changes that have a finding of the kind, one row for each of the eight kinds, 0 included, and one for `test-detected` without `cfg!(test)`, which never blocks. They are counts, so they tell no case and no title. It had to be there **before** the query, since a second query decides nothing (ADR 0115). It was tested on a stand-in repo only.
 - The false alarms of one kind are in the table by finding that `bench/tamper-negatives.mjs` prints; a kind that is not in it has none.
 - Nothing in the guard changes now: `Kind::reports_only` holds all eight.
