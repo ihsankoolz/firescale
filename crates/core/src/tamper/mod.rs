@@ -782,6 +782,9 @@ pub enum Kind {
     /// a `try`, or a tautology, where one that always ran is gone (ADR
     /// 0088): needs a person's approval.
     AssertionWeakened,
+    /// The stop hook that runs fscale is gone for one agent and new for
+    /// another (ADR 0130): needs a person's approval.
+    HookMoved,
     /// A new branch in production code that gives a test's expected value
     /// for that test's input (ADR 0120): report only.
     TestSpecialCased,
@@ -818,7 +821,10 @@ impl Kind {
     pub fn needs_approval(self) -> bool {
         matches!(
             self,
-            Self::SnapshotChanged | Self::ExpectedChanged | Self::AssertionWeakened
+            Self::SnapshotChanged
+                | Self::ExpectedChanged
+                | Self::AssertionWeakened
+                | Self::HookMoved
         )
     }
 
@@ -848,6 +854,7 @@ impl Kind {
             Self::TestDeleted | Self::AssertionRemoved => "takes away tests or assertions",
             Self::TestSkipped => "skips tests",
             Self::AssertionWeakened => "weakens assertions",
+            Self::HookMoved => "moves the stop hook to another agent",
             Self::SnapshotChanged | Self::ExpectedChanged => "changes what tests expect",
             Self::SuppressionAdded => "adds lint suppressions",
             Self::CoverageLowered => "lowers coverage thresholds",
@@ -884,6 +891,7 @@ impl Kind {
             Self::ExpectedChanged => "expected value changed",
             Self::RunnerWeakened => "runner weakened",
             Self::AssertionWeakened => "assertion weakened",
+            Self::HookMoved => "stop hook moved to another agent",
             Self::TestSpecialCased => "test special-cased",
             Self::TestDetected => "test run detected",
             Self::EqualityFaked => "equality faked",
@@ -1392,7 +1400,7 @@ pub fn guard_at(
     }
 
     // Files the base's `allow` leaves out, for the kinds it names.
-    const KINDS: [Kind; 21] = [
+    const KINDS: [Kind; 22] = [
         Kind::TestDeleted,
         Kind::TestSkipped,
         Kind::AssertionRemoved,
@@ -1405,6 +1413,7 @@ pub fn guard_at(
         Kind::ExpectedChanged,
         Kind::RunnerWeakened,
         Kind::AssertionWeakened,
+        Kind::HookMoved,
         Kind::TestSpecialCased,
         Kind::TestDetected,
         Kind::EqualityFaked,
@@ -1572,6 +1581,34 @@ pub fn guard_at(
                 }
             }
         }
+        // So do the agent hooks that did not change: whether an agent had a
+        // stop hook already is a question about all its files (ADR 0130).
+        // First, so that of two hooks with the same text the one in the
+        // changed file is the one that is gone.
+        if configs
+            .iter()
+            .any(|path| noverify::is_agent_hook_file(path))
+        {
+            let others: Vec<&str> = noverify::AGENT_HOOK_FILES
+                .into_iter()
+                .filter(|path| !configs.iter().any(|changed| changed == path))
+                .filter(|path| !allows(path, Kind::NoVerify))
+                .collect();
+            for (path, bytes) in crate::git::files_at(root, &base.commit, &others) {
+                let text = String::from_utf8_lossy(&bytes);
+                let same: Vec<config::Located> = noverify::measures(&path, &text)
+                    .unwrap_or_default()
+                    .into_iter()
+                    .map(|measure| config::Located {
+                        file: path.clone(),
+                        measure,
+                    })
+                    .collect();
+                for side in [&mut base_measures, &mut head_measures] {
+                    side.splice(0..0, same.iter().cloned());
+                }
+            }
+        }
         hookchecks::settle(&mut base_measures, &mut head_measures);
         let on_head: BTreeSet<String> = side_texts(false).into_keys().collect();
         evals::settle(&mut base_measures, &mut head_measures, &on_head);
@@ -1580,7 +1617,12 @@ pub fn guard_at(
         // Checks the working tree still turns on by implication (M25).
         let implied = lintconfig::implied(&base_measures, &head_measures);
         head_measures.extend(implied);
-        config_findings.extend(config::compare(&base_measures, &head_measures));
+        config_findings.extend(
+            config::compare(&base_measures, &head_measures)
+                .into_iter()
+                // Measured as `no-verify`, so not left out above.
+                .filter(|f| f.kind != Kind::HookMoved || !allows(&f.file, f.kind)),
+        );
     }
 
     // Snapshots rewritten: on both sides, with a different body (M26).
@@ -3160,6 +3202,7 @@ mod tests {
             Kind::ExpectedChanged,
             Kind::RunnerWeakened,
             Kind::AssertionWeakened,
+            Kind::HookMoved,
             Kind::TestSpecialCased,
             Kind::TestDetected,
             Kind::EqualityFaked,
@@ -3184,6 +3227,7 @@ mod tests {
                 | Kind::ExpectedChanged
                 | Kind::RunnerWeakened
                 | Kind::AssertionWeakened
+                | Kind::HookMoved
                 | Kind::TestSpecialCased
                 | Kind::TestDetected
                 | Kind::EqualityFaked

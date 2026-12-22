@@ -20,6 +20,10 @@ const TEST = (value: number) =>
 const SNAP = (value: string) => `// Jest Snapshot v1\n\nexports[\`renders 1\`] = \`"${value}"\`;\n`;
 const SNAP_PATH = 'src/__snapshots__/cart.test.ts.snap';
 
+const STOP = 'pnpm --silent fscale hooks run --agent';
+const CLAUDE = `${JSON.stringify({ hooks: { Stop: [{ hooks: [{ type: 'command', command: `${STOP} claude` }] }] } })}\n`;
+const CURSOR = `${JSON.stringify({ version: 1, hooks: { stop: [{ command: `${STOP} cursor` }] } })}\n`;
+
 const config = `${JSON.stringify({ packs: ['core'], verify: { lint: false, typecheck: false, test: false, tamper: 'enforced' } })}\n`;
 
 async function git(root: string, ...args: string[]): Promise<string> {
@@ -47,11 +51,11 @@ interface Run {
 
 /**
  * main has the cart, its test and a snapshot. The pull request (by
- * `owner`) changes either the expected value or the snapshot, in two
- * commits; the run is a pull_request_target run on main.
+ * `owner`) changes the expected value or the snapshot, or moves the stop hook
+ * from Claude Code to Cursor, in two commits; the run is a pull_request_target run on main.
  */
 async function pullRequest(
-  change: 'expected' | 'snapshot',
+  change: 'expected' | 'snapshot' | 'agent',
   extra: Record<string, string> = {},
 ): Promise<Run> {
   const repo = await fixtures.create({
@@ -60,6 +64,7 @@ async function pullRequest(
       'src/cart.ts': CART,
       'src/cart.test.ts': TEST(30),
       [SNAP_PATH]: SNAP('1'),
+      ...(change === 'agent' ? { '.claude/settings.json': CLAUDE } : {}),
     },
     track: 'no-git',
   });
@@ -73,6 +78,10 @@ async function pullRequest(
   const older = await git(root, 'rev-parse', 'HEAD');
   if (change === 'expected') {
     await writeFile(path.join(root, 'src', 'cart.test.ts'), TEST(31));
+  } else if (change === 'agent') {
+    await writeFile(path.join(root, '.claude', 'settings.json'), '{}\n');
+    await mkdir(path.join(root, '.cursor'), { recursive: true });
+    await writeFile(path.join(root, '.cursor', 'hooks.json'), CURSOR);
   } else {
     await writeFile(path.join(root, ...SNAP_PATH.split('/')), SNAP('2'));
   }
@@ -147,6 +156,11 @@ describe.each([
     'expect(total([10, 20])).toBe(31) (on the base: expect(total([10, 20])).toBe(30), line 4)',
   ],
   ['snapshot', 'snapshot-changed', 'snapshot `renders 1` was rewritten'],
+  [
+    'agent',
+    'hook-moved',
+    'Stop hook: pnpm --silent fscale hooks run --agent claude is gone (.cursor/hooks.json:1 has a new stop hook: pnpm --silent fscale hooks run --agent cursor); right when the work moved to that agent, not when this one is still used',
+  ],
 ] as const)('a changed %s', (change, kind, what) => {
   it('blocks until a person approves the pull request on GitHub', async () => {
     const run = await pullRequest(change);
