@@ -219,9 +219,53 @@ pub fn js_imports(source: &str, dialect: JsDialect) -> JsImports {
     }
 }
 
+/// More levels of indentation than any Python file that runs has: Python
+/// itself refuses more than 100.
+const MAX_INDENTS: usize = 300;
+
+/// True when Python source may have more than [`MAX_INDENTS`] levels of
+/// indentation: past 511, tree-sitter's scanner for Python ends the whole
+/// process (ADR 0128). Every level is another width, so the widths are
+/// counted, as that scanner reads them.
+fn is_indented_too_deep(source: &str) -> bool {
+    let mut widths: std::collections::BTreeSet<u16> = std::collections::BTreeSet::new();
+    let mut width = 0_u16;
+    let mut is_start = true;
+    let mut chars = source.chars().peekable();
+    while let Some(c) = chars.next() {
+        match c {
+            '\n' => {
+                width = 0;
+                is_start = true;
+            }
+            _ if !is_start => {}
+            ' ' => width = width.wrapping_add(1),
+            '\t' => width = width.wrapping_add(8),
+            '\r' | '\u{c}' => width = 0,
+            // The line goes on after this one, and so does its width.
+            '\\' if matches!(chars.peek(), Some('\n' | '\r')) => {
+                chars.next_if_eq(&'\r');
+                chars.next_if_eq(&'\n');
+            }
+            _ => {
+                is_start = false;
+                widths.insert(width);
+                if widths.len() > MAX_INDENTS {
+                    return true;
+                }
+            }
+        }
+    }
+    false
+}
+
 /// Parses `source`, or `None` when the grammar cannot be loaded (a language
-/// version mismatch) or the parser gives up.
+/// version mismatch), the parser gives up, or it is Python indented deeper
+/// than any that runs.
 pub(crate) fn parse(source: &str, language: &Language) -> Option<Tree> {
+    if *language == Language::from(tree_sitter_python::LANGUAGE) && is_indented_too_deep(source) {
+        return None;
+    }
     let mut parser = Parser::new();
     parser.set_language(language).ok()?;
     parser.parse(source, None)

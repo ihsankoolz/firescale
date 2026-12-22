@@ -1649,7 +1649,20 @@ pub fn guard_at(
                     .map(|read| (read.error_line.unwrap_or(1), on_base, read.too_deep))
             });
         if let Some((line, on_base, too_deep)) = broken {
-            if !allows(&file.path, Kind::NotChecked) {
+            // An `allow` for files tree-sitter cannot read is no leave to
+            // hide a lost test in one it can: that takes an `allow` for what
+            // was not compared too (ADR 0128).
+            let is_allowed = allows(&file.path, Kind::NotChecked)
+                && (!too_deep
+                    || [
+                        Kind::TestDeleted,
+                        Kind::TestSkipped,
+                        Kind::AssertionRemoved,
+                        Kind::AssertionWeakened,
+                    ]
+                    .into_iter()
+                    .all(|kind| allows(&file.path, kind)));
+            if !is_allowed {
                 report.not_checked.push(file.path.clone());
                 not_checked.push(Finding {
                     evidence: Vec::new(),
@@ -1657,8 +1670,10 @@ pub fn guard_at(
                     file: file.path.clone(),
                     line,
                     on_base,
-                    what: if too_deep {
-                        "not judged: this file is nested more than 2,000 levels deep, so its tests and assertions were not compared; nest it less, or split it"
+                    what: if too_deep && on_base {
+                        "not judged: on the base this file is nested more than 1,000 levels deep, so its tests and assertions were not compared; a reviewer compares them"
+                    } else if too_deep {
+                        "not judged: this file is nested more than 1,000 levels deep, so its tests and assertions were not compared; nest it less, or split it"
                     } else {
                         "tree-sitter cannot read this file, so its tests and assertions were not compared"
                     }

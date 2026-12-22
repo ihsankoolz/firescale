@@ -177,6 +177,12 @@ From here on, every rate of the tamper guard has its count and a 95% Wilson inte
 
 The clustered interval is the honest one: one repo gives 306 of the findings, and findings of one repo are alike. It is over three times as wide for findings. Sixteen repos are few for a bootstrap, so even it is likely too narrow. No McNemar test for 0.5.1 against 0.5.2: their findings were not paired one to one (see that section).
 
+## A cap on depth (ADR 0128)
+
+2026-12-22, release builds. 20,000 calls inside calls in one line of a test file, before and after: TypeScript 10.4 s and 0.1 s, Dart 16.0 s and 0.2 s; the other eight languages 0.2 s or less both times. The cap is 1,000 levels. The deepest of 9,262 real source files, 22 open source repos and the negative set's clones, has 138, so no real commit of 4,300 and no case of the negative set reaches it.
+
+Both held-out corpora (31 of 98 and 77 of 100 missed), the labelled corpus (0 of 252 clean cases with a finding) and the negative set (106 any, 81 outright, of 324) are as before.
+
 ## `cfg!(test)` (ADR 0127)
 
 Same scripts and machine, 2026-12-22: before on `main` after ADR 0125, after on the pull request. Missed of all cases (95% Wilson interval), and `bench/tamper-compare.mjs` on any finding:

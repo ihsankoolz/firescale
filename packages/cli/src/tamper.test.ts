@@ -483,7 +483,7 @@ describe('the policy comes from the base commit', () => {
         { base: 'enforced' },
       );
     // Within the cap the test that went is named.
-    const judged = await tamper(await change(400));
+    const judged = await tamper(await change(200));
     expect(kinds(judged.tamper)).toEqual(['assertion-removed', 'test-deleted']);
     // Past it nothing is compared, which counts and blocks.
     const started = Date.now();
@@ -491,9 +491,19 @@ describe('the policy comes from the base commit', () => {
     expect(Date.now() - started).toBeLessThan(30_000);
     expect(kinds(deep.tamper)).toEqual(['not-checked']);
     expect(deep.tamper?.findings[0]?.what).toBe(
-      'not judged: this file is nested more than 2,000 levels deep, so its tests and assertions were not compared; nest it less, or split it',
+      'not judged: this file is nested more than 1,000 levels deep, so its tests and assertions were not compared; nest it less, or split it',
     );
     expect(deep.code).toBe(EXIT_VIOLATIONS);
+    // An `allow` for files that cannot be read lets no test go this way.
+    const allowed = await tamper(
+      await caseRepo(
+        { 'src/math.test.ts': file(1, true) },
+        { 'src/math.test.ts': file(5_000, false) },
+        { base: { policy: 'enforced', allow: [{ path: 'src/**', kinds: ['not-checked'] }] } },
+      ),
+    );
+    expect(kinds(allowed.tamper)).toEqual(['not-checked']);
+    expect(allowed.code).toBe(EXIT_VIOLATIONS);
   }, 90_000);
 
   it('says in its heading what this change does, and nothing it does not do (0.7.0 Track D)', async () => {

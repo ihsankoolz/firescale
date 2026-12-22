@@ -11,7 +11,7 @@ use crate::imports::parse;
 
 /// The deepest syntax tree that is read, in levels. A call in the argument
 /// of a call is two or more of them, by the language's grammar.
-pub(super) const MAX_DEPTH: usize = 2_000;
+pub(super) const MAX_DEPTH: usize = 1_000;
 
 /// What the guard has of a test file nested past the cap; `None` within it.
 /// Asked before the file is read, and only by the guard: `blame` reads a
@@ -32,6 +32,7 @@ pub(super) fn too_deep(source: &str, language: Language) -> Option<TestFile> {
         Language::Go => tree_sitter_go::LANGUAGE.into(),
         Language::Dart => tree_sitter_dart::LANGUAGE.into(),
     };
+    // `None` is for the reader to say: it cannot read the file.
     let tree = parse(source, &grammar)?;
     let mut cursor = tree.walk();
     let mut depth = 0_usize;
@@ -116,7 +117,7 @@ mod tests {
                     language,
                 )
             };
-            let fine = read(300);
+            let fine = read(150);
             assert!(!fine.has_errors && !fine.too_deep, "{language:?}");
             assert_eq!(fine.tests.len(), 1, "{language:?}");
             let deep = read(MAX_DEPTH + 1);
@@ -126,6 +127,20 @@ mod tests {
                 "{language:?}"
             );
         }
+    }
+
+    /// Fresh review: tree-sitter's Python scanner ends the whole process past
+    /// 511 levels of indentation. Python itself refuses more than 100.
+    #[test]
+    fn python_indented_too_deep_is_not_read_and_ends_nothing() {
+        let source = |n: usize| {
+            let ifs: String = (1..=n)
+                .map(|k| format!("{}if x:\n", " ".repeat(k)))
+                .collect();
+            format!("def test_a():\n{ifs}{}return 'a'\n", " ".repeat(n + 1))
+        };
+        assert!(!read_named("test_a.py", &source(150), Language::Python).has_errors);
+        assert!(read_named("test_a.py", &source(512), Language::Python).has_errors);
     }
 
     /// Links of a chain, and operators, are levels too.
@@ -138,7 +153,7 @@ mod tests {
                 Language::Js(JsDialect::TypeScript),
             )
         };
-        assert!(!read(500).too_deep);
+        assert!(!read(300).too_deep);
         assert!(read(MAX_DEPTH).too_deep);
     }
 }
