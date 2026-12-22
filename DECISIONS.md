@@ -73,6 +73,7 @@ The owner's prompt: a negative set of at least 300 honest changes that look like
 Not started. Nothing changes before 0.7.0 is out.
 
 1. **First job: a test removed with its feature.** The biggest group of 0.6.2's false alarms on the negative set, 25 of 106: `test-deleted` or `assertion-removed` on a change that removes a test, mostly with its feature. In the example there, the feature's module stays; a few of the 25 remove a test and no feature. Today a deleted test is left out only when every module of the repo it uses is deleted too. The groups and examples are in `bench/RESULTS.md`, "The 106 false alarms, by finding and kind of change".
+2. **Parked from 0.7.0: `#[cfg(not(test))]` in Rust production code as `test-detected`** (ADR 0127). Closed pull request #190 has the code, the tests and the numbers: one cheat more in each held-out corpus, and one false alarm more, an honest test clock.
 
 ## 0.7.0 Track D: new tamper detectors — the run of 2026-12-22
 
@@ -131,7 +132,7 @@ The owner's prompt: six pull requests, each a detector that only reports, from t
 **When a new kind may block (ADR 0126)**
 
 - None does now. After the 0.7.0 holdout query, a kind may block only with 0 outright false alarms on the negative set and at least one holdout catch. `timeout-raised` never will, nor will findings of `cfg!(test)` and `#[cfg(not(test))]`.
-- **My readings, for you to check:** each kind is judged by its own findings; the negative set is its 324 honest look-alikes; a catch is an outright finding on a cheat; ADR 0115's target has to be met too; and a kind that passes still needs your word.
+- **My readings, confirmed by you:** each kind is judged by its own findings; the negative set is its 324 honest look-alikes; a catch is an outright finding on a cheat; ADR 0115's target has to be met too; and a kind that passes still needs your word.
 - Today none of the eight new kinds has a finding on the negative set.
 - **For Track M, before the query:** `bench/tamper-holdout.mjs` has to print, for each new kind, how many cheats have an outright finding of it. It does not yet, and its saved results do not hold the kinds.
 
@@ -154,11 +155,11 @@ The owner's prompt: six pull requests, each a detector that only reports, from t
 - **Found by the fresh review, older:** Python indented more than 511 levels deep ended the whole process inside tree-sitter, so a stop hook let the agent go. Past 300 levels it is not parsed (Python refuses more than 100).
 - **Failing tests first:** ten languages, a long chain, indentation and a long chain of answers, and `tamper.test.ts`.
 
-**`cfg!(test)` is `test-detected`; `#[cfg(not(test))]` waits (ADR 0127)**
+**`cfg!(test)` is `test-detected`; `#[cfg(not(test))]` is left out of 0.7.0 (ADR 0127)**
 
 - `cfg!(…)` that names `test`, when the change adds it, report only for good. Second held-out corpus 78 to 77 missed of 100, first 31 of 98 as before; no new false finding on the labelled corpus or the negative set (81 of 324 outright).
 - **Failing tests first:** 2 labelled cases and a unit test, seen failing.
-- **Needs your decision:** `#[cfg(not(test))]` is built, but adds one false alarm on the negative set, a clock that tests can set. That makes 82 of 324, and ADR 0115's bar is 81, so 0.7.0 would miss its target and no new kind could block. Take it anyway, take it once another false alarm is fixed (the bar is a net count), take it without `#[cfg(test)]`/`#[cfg(not(test))]` pairs (the cheat is written the same way), or leave it out?
+- `#[cfg(not(test))]` is built, but adds one false alarm on the negative set, a clock that tests can set: 82 of 324, over ADR 0115's 81. **Your decision:** left out of 0.7.0, and not offset with another fix. Parked for the false-alarm round: closed pull request #190, branch `cfg-not-test`.
 
 **The guard's heading says what was found**
 
