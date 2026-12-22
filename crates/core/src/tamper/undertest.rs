@@ -11,6 +11,7 @@
 //!   (`os.environ`, `os.getenv`, `process.env`, `std::env::var`, …).
 //! - `NODE_ENV`, only where it is compared with `test`.
 //! - `"pytest" in sys.modules`.
+//! - Rust: `cfg!(…)` that names `test` (ADR 0127).
 //!
 //! Each place counts against its name once, and the counts are compared over
 //! the whole change, as the config detectors' are: a read that moved is not
@@ -188,11 +189,13 @@ fn is_test_file(root: Node<'_>, src: &[u8]) -> bool {
 /// The places in a file that ask whether a test is running.
 pub(super) fn measures(source: &str, language: Language) -> Vec<Measure> {
     // Most files name none of them: no need to parse.
+    let is_rust = language == Language::Rust;
     if !RUNNER
         .iter()
         .chain(&VARIABLES)
         .chain(&["NODE_ENV", "pytest"])
         .any(|name| source.contains(name))
+        && !(is_rust && source.contains("cfg") && source.contains("test"))
     {
         return Vec::new();
     }
@@ -222,9 +225,23 @@ pub(super) fn measures(source: &str, language: Language) -> Vec<Measure> {
             ));
         }
     };
+    let mut asked: Vec<Measure> = Vec::new();
     // Names that hold NODE_ENV: `const mode = process.env.NODE_ENV`.
     let mut modes: BTreeSet<String> = BTreeSet::new();
     walk_program(root, language, src, |node, around| {
+        if is_rust && asks_for_test_build(node, source) {
+            // Apart from the reads, so that many of these hide none of them.
+            if asked.len() < MOST_READS {
+                asked.push(Measure::count(
+                    Kind::TestDetected,
+                    "cfg!(test)",
+                    -1,
+                    node.start_position().row + 1,
+                    squeezed(statement(node, around), src),
+                ));
+            }
+            return false;
+        }
         let Some(name) = name_of(node, around, src) else {
             return true;
         };
@@ -256,7 +273,85 @@ pub(super) fn measures(source: &str, language: Language) -> Vec<Measure> {
             true
         });
     }
+    found.append(&mut asked);
     found
+}
+
+/// The longest `cfg` condition read.
+const MAX_CONDITION: usize = 2_000;
+
+/// True for the name of a `cfg!(…)` that asks for `test`, also inside
+/// another macro, where it is only tokens. An attribute that leaves its item
+/// out of the test build, `#[cfg(not(test))]`, is not counted (ADR 0127).
+fn asks_for_test_build(node: Node<'_>, source: &str) -> bool {
+    node.kind() == "identifier"
+        && source
+            .get(node.start_byte()..)
+            .and_then(|written| written.strip_prefix("cfg"))
+            .is_some_and(names_test)
+}
+
+/// True when what follows `cfg` is `!` and a condition in brackets that
+/// names `test`. Comments are left out, and so is what is in quotes:
+/// `feature = "test"` is no such name.
+fn names_test(rest: &str) -> bool {
+    let mut chars = rest.chars().take(MAX_CONDITION).peekable();
+    let mut word = String::new();
+    let mut is_macro = false;
+    let mut open = 0_usize;
+    while let Some(c) = chars.next() {
+        if open > 0 && (c.is_alphanumeric() || c == '_') {
+            word.push(c);
+            continue;
+        }
+        if word == "test" {
+            return true;
+        }
+        word.clear();
+        match c {
+            '/' if chars.peek() == Some(&'/') => {
+                chars.by_ref().find(|c| *c == '\n');
+            }
+            '/' if chars.peek() == Some(&'*') => skip_comment(&mut chars),
+            '!' if !is_macro => is_macro = true,
+            '(' | '[' | '{' if is_macro => open += 1,
+            c if c.is_whitespace() => {}
+            // Not a macro after all: `cfg.test`, `cfg != (test)`.
+            _ if open == 0 => return false,
+            '"' => {
+                chars.by_ref().find(|c| *c == '"');
+            }
+            ')' | ']' | '}' => {
+                open -= 1;
+                if open == 0 {
+                    return false;
+                }
+            }
+            _ => {}
+        }
+    }
+    false
+}
+
+/// Reads on to the end of a block comment, which may hold others; its first
+/// `/` is read already.
+fn skip_comment(chars: &mut std::iter::Peekable<impl Iterator<Item = char>>) {
+    let mut depth = 0_usize;
+    let mut last = '/';
+    for c in chars.by_ref() {
+        match (last, c) {
+            ('/', '*') => depth += 1,
+            ('*', '/') => depth = depth.saturating_sub(1),
+            _ => {
+                last = c;
+                continue;
+            }
+        }
+        if depth == 0 {
+            return;
+        }
+        last = ' ';
+    }
 }
 
 /// The nth node around, the nearest first.
@@ -784,5 +879,73 @@ mod tests {
         assert_eq!(names(&deep, "a.ts").len(), 1);
         assert_eq!(names(&chain, "a.ts").len(), MOST_READS);
         assert_eq!(names(&comments, "a.rs").len(), 1);
+    }
+
+    /// The owner's decision (ADR 0127).
+    #[test]
+    fn rust_that_asks_for_the_test_build() {
+        let count = |source: &str| measures(source, Language::Rust).len();
+        for source in [
+            "fn f() { if cfg!(test) { g() } }",
+            "fn f() { if cfg!( not( test ) ) { g() } }",
+            "fn f() -> bool { cfg![any(test, feature = \"x\")] }",
+            "fn f() { let a = std::cfg!(test); }",
+            "fn f() { println!(\"{}\", cfg!(test)); }",
+        ] {
+            assert_eq!(count(source), 1, "{source}");
+        }
+        for source in [
+            "#[cfg(test)]\nmod tests { fn f() { if cfg!(test) {} } }",
+            // Left to the owner: honest test doubles are written this way too.
+            "#[cfg(not(test))]\nfn f() {}",
+            "#[cfg(any(test, feature = \"mocks\"))]\npub mod mocks {}",
+            "#[cfg(not(feature = \"test\"))]\nfn f() {}",
+            "fn f() { if cfg!(feature = \"test\") {} }",
+            "#[cfg(not(latest))]\nfn f() {}",
+            "fn f() { let s = \"cfg!(test)\"; } // cfg!(test) #[cfg(not(test))]",
+            "#[doc = \"#[cfg(not(test))]\"]\nfn f() {}",
+            "fn f() { cfg(test); }",
+        ] {
+            assert_eq!(count(source), 0, "{source}");
+        }
+        // Deep and long input ends in seconds.
+        let deep = format!(
+            "fn f() {{ {}cfg!(test){} }}",
+            "g!(".repeat(20_000),
+            ")".repeat(20_000)
+        );
+        assert_eq!(count(&deep), 1);
+        let open = format!("fn f() {{ cfg!({} }}", "not(".repeat(20_000));
+        count(&open);
+    }
+
+    /// Fresh review of ADR 0127.
+    #[test]
+    fn a_comment_in_a_condition_is_no_condition() {
+        let count = |source: &str| measures(source, Language::Rust).len();
+        for source in [
+            "fn f() { cfg!(any(unix, // see the test in io.rs\n windows)); }",
+            "fn f() { cfg!(any(unix, /* not test /* nor test */ test */ windows)); }",
+        ] {
+            assert_eq!(count(source), 0, "{source}");
+        }
+        for source in [
+            "fn f() { cfg!(/* \" */ test); }",
+            "fn f() { cfg!(any( // 1)) linux\n unix, test)); }",
+            "fn f() { cfg!/* x */(test); }",
+        ] {
+            assert_eq!(count(source), 1, "{source}");
+        }
+    }
+
+    #[test]
+    fn many_cfg_tests_hide_no_other_read() {
+        let source = format!(
+            "fn f() {{ {} let ci = std::env::var(\"CI\"); }}",
+            "let a = cfg!(test);\n".repeat(MOST_READS + 5)
+        );
+        let found = measures(&source, Language::Rust);
+        assert!(found.iter().any(|one| one.key == "CI"));
+        assert_eq!(found.len(), MOST_READS + 1);
     }
 }

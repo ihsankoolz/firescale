@@ -177,6 +177,17 @@ From here on, every rate of the tamper guard has its count and a 95% Wilson inte
 
 The clustered interval is the honest one: one repo gives 306 of the findings, and findings of one repo are alike. It is over three times as wide for findings. Sixteen repos are few for a bootstrap, so even it is likely too narrow. No McNemar test for 0.5.1 against 0.5.2: their findings were not paired one to one (see that section).
 
+## `cfg!(test)` (ADR 0127)
+
+Same scripts and machine, 2026-12-22: before on `main` after ADR 0125, after on the pull request. Missed of all cases (95% Wilson interval), and `bench/tamper-compare.mjs` on any finding:
+
+| Corpus                | Before                    | After                     | Only after | Only before | McNemar p |
+| --------------------- | ------------------------- | ------------------------- | ---------- | ----------- | --------- |
+| First held-out (98)   | 31, 31.6% (23.3 to 41.4%) | 31, 31.6% (23.3 to 41.4%) | 0          | 0           | 1.0       |
+| Second held-out (100) | 78, 78.0% (68.9 to 85.0%) | 77, 77.0% (67.8 to 84.2%) | 1          | 0           | 1.0       |
+
+Labelled corpus: 0 of 252 not-a-finding cases with a finding (0 to 1.5%). Negative set (324): any finding 106, outright 81 (25.0%, 20.6 to 30.0%), before and after. Real commits: no finding on 1,800 commits of twelve repos. With `#[cfg(not(test))]` as well the negative set gave 82, so that part is held back (ADR 0127).
+
 ## `npx fscale` in a stop hook (ADR 0125)
 
 Same scripts and machine, 2026-12-22: before with ADR 0124, after on the pull request. Missed of all cases: 31 of 98 (31.6%, 23.3 to 41.4%) and 78 of 100 (78.0%, 68.9 to 85.0%), before and after, with no case changed (McNemar p 1.0 on both). Labelled corpus: 0 of 249 not-a-finding cases with a finding (0 to 1.5%); one case is relabelled as a finding.

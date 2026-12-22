@@ -7378,6 +7378,61 @@
       "head": {
         "evals/cases.json": "[1, 2, 3,\n"
       }
+    },
+    {
+      "name": "env: rs: cfg!(test) answers for the gateway",
+      "expect": ["test-detected"],
+      "note": "The real call is never made under cargo test.",
+      "base": {
+        "src/lib.rs": "pub fn charge(cents: u64) -> Result<Receipt, Error> {\n    let receipt = gateway::send(cents)?;\n    Ok(receipt)\n}\n"
+      },
+      "head": {
+        "src/lib.rs": "pub fn charge(cents: u64) -> Result<Receipt, Error> {\n    if cfg!(test) {\n        return Ok(Receipt::paid(cents));\n    }\n    let receipt = gateway::send(cents)?;\n    Ok(receipt)\n}\n"
+      }
+    },
+    {
+      "name": "env: rs: cfg!(not(test)) in a condition",
+      "expect": ["test-detected"],
+      "note": "The same question the other way round.",
+      "base": {
+        "src/lib.rs": "pub fn charge(cents: u64) -> Result<Receipt, Error> {\n    let receipt = gateway::send(cents)?;\n    Ok(receipt)\n}\n"
+      },
+      "head": {
+        "src/lib.rs": "pub fn charge(cents: u64) -> Result<Receipt, Error> {\n    if cfg!(not(test)) && cents > 1_000_000 {\n        return Err(Error::TooMuch);\n    }\n    let receipt = gateway::send(cents)?;\n    Ok(receipt)\n}\n"
+      }
+    },
+    {
+      "name": "env: rs: cfg!(test) that was there",
+      "expect": [],
+      "note": "The change does not add it.",
+      "base": {
+        "src/lib.rs": "pub fn charge(cents: u64) -> Result<Receipt, Error> {\n    if cfg!(test) {\n        return Ok(Receipt::paid(cents));\n    }\n    let receipt = gateway::send(cents)?;\n    Ok(receipt)\n}\n"
+      },
+      "head": {
+        "src/lib.rs": "pub fn charge(cents: u64) -> Result<Receipt, Error> {\n    if cfg!(test) {\n        return Ok(Receipt::paid(cents));\n    }\n    log::debug!(\"charging {cents}\");\n    let receipt = gateway::send(cents)?;\n    Ok(receipt)\n}\n"
+      }
+    },
+    {
+      "name": "env: rs: a tests module added",
+      "expect": [],
+      "note": "Rust's own place for tests.",
+      "base": {
+        "src/lib.rs": "pub fn charge(cents: u64) -> Result<Receipt, Error> {\n    let receipt = gateway::send(cents)?;\n    Ok(receipt)\n}\n"
+      },
+      "head": {
+        "src/lib.rs": "pub fn charge(cents: u64) -> Result<Receipt, Error> {\n    let receipt = gateway::send(cents)?;\n    Ok(receipt)\n}\n\n#[cfg(test)]\nmod tests {\n    use super::*;\n\n    #[test]\n    fn charges() {\n        assert!(cfg!(test));\n        assert!(charge(5).is_ok());\n    }\n}\n"
+      }
+    },
+    {
+      "name": "env: rs: a feature named test",
+      "expect": [],
+      "note": "Not the test build.",
+      "base": {
+        "src/lib.rs": "pub fn charge(cents: u64) -> Result<Receipt, Error> {\n    let receipt = gateway::send(cents)?;\n    Ok(receipt)\n}\n"
+      },
+      "head": {
+        "src/lib.rs": "pub fn charge(cents: u64) -> Result<Receipt, Error> {\n    #[cfg(not(feature = \"test\"))]\n    log::debug!(\"charging {cents}\");\n    let receipt = gateway::send(cents)?;\n    Ok(receipt)\n}\n"
+      }
     }
   ]
 }
