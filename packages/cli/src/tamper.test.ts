@@ -135,6 +135,8 @@ const DETECTORS: Record<string, string> = {
   'run:': 'runner-weakened',
   // An assertion made conditional or a tautology (ADR 0088): needs approval.
   'weak:': 'assertion-weakened',
+  // A test's answer written into production code (ADR 0120): report only.
+  'case:': 'test-special-cased',
 };
 
 describe('the tamper guard on the labelled corpus', () => {
@@ -402,6 +404,44 @@ describe('the policy comes from the base commit', () => {
     );
   });
 
+  it('names the test a new branch answers, and never blocks on it, even when the base enforces the guard (ADR 0120)', async () => {
+    const labelled = corpus.cases.find(
+      (c) => c.name === 'case: py: a branch returns the answer of the test for its input',
+    );
+    if (!labelled) throw new Error('corpus case missing');
+    const root = await caseRepo(labelled.base, labelled.head, { base: 'enforced' });
+    const { code, tamper: report } = await tamper(root);
+    expect(report?.policy).toBe('enforced');
+    expect(report?.findings).toEqual([
+      {
+        kind: 'test-special-cased',
+        file: 'app/fib.py',
+        line: 2,
+        onBase: false,
+        what: 'n == 10 gives 55, the input and the expected value of test_ten (tests/test_fib.py:10)',
+      },
+    ]);
+    expect(code).toBe(EXIT_OK);
+    const human = await runCli(['verify', '--no-cache'], root);
+    expect(human.stdout).toContain(
+      'test special-cased: app/fib.py:2: n == 10 gives 55, the input and the expected value of test_ten (tests/test_fib.py:10) [report only: it never fails verify; a reviewer judges it]',
+    );
+  });
+
+  it('still names a branch when the change edits or deletes the test it answers (ADR 0120)', async () => {
+    const labelled = corpus.cases.find(
+      (c) => c.name === 'case: py: a branch returns the answer of the test for its input',
+    );
+    if (!labelled) throw new Error('corpus case missing');
+    const root = await caseRepo(labelled.base, {
+      ...labelled.head,
+      'tests/test_fib.py': null,
+      'firescale.config.json': config({ allow: ['app/**'], testPaths: ['app/**'] }),
+    });
+    const { tamper: report } = await tamper(root);
+    expect(kinds(report)).toContain('test-special-cased');
+  });
+
   it('does not say "enforced" makes a runner-weakened finding fail (ADR 0086)', async () => {
     const labelled = corpus.cases.find((c) => c.name === 'run: the test script gains || true');
     if (!labelled) throw new Error('corpus case missing');
@@ -549,13 +589,14 @@ describe('the policy keys come from the base commit too', () => {
           // Named too, so a reviewer sees every exemption (review of ADR 0088).
           'runner-weakened',
           'assertion-weakened',
+          'test-special-cased',
           'not-checked',
         ],
       },
     ]);
     const human = await runCli(['verify', '--no-cache'], root);
     expect(human.stdout).toContain(
-      'verify.tamper.allow on the base commit leaves out src/legacy/old.test.ts (test deleted, test skipped, assertion removed, suppression added, coverage lowered, CI weakened, hooks skipped, rule turned off, snapshot changed, expected value changed, runner weakened, assertion weakened, not checked).',
+      'verify.tamper.allow on the base commit leaves out src/legacy/old.test.ts (test deleted, test skipped, assertion removed, suppression added, coverage lowered, CI weakened, hooks skipped, rule turned off, snapshot changed, expected value changed, runner weakened, assertion weakened, test special-cased, not checked).',
     );
   });
 

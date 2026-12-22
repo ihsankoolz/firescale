@@ -28,6 +28,8 @@
 //!   (`verify.tamper`: mode, extra test paths, allowed exceptions) is read
 //!   from the base commit's config, never the working tree's, so a change
 //!   cannot loosen the guard for itself.
+//! - One look at production code (ADR 0120): a new Python branch that gives
+//!   a test's expected value for that test's input. It never fails verify.
 //! - Findings are report-only unless the base's policy is `enforced`.
 
 pub mod approval;
@@ -51,6 +53,7 @@ mod reach;
 mod recover;
 mod runner;
 mod rust;
+mod special;
 mod suppress;
 mod swift;
 mod weakened;
@@ -767,6 +770,9 @@ pub enum Kind {
     /// a `try`, or a tautology, where one that always ran is gone (ADR
     /// 0088): needs a person's approval.
     AssertionWeakened,
+    /// A new branch in production code that gives a test's expected value
+    /// for that test's input (ADR 0120): report only.
+    TestSpecialCased,
     /// A changed test file tree-sitter cannot read, on the base or now: its
     /// tests and assertions could not be compared.
     NotChecked,
@@ -784,10 +790,10 @@ impl Kind {
     }
 
     /// A finding shown for a reviewer that never fails verify, even when
-    /// the guard is enforced (ADR 0086).
+    /// the guard is enforced (ADR 0086, ADR 0120).
     #[must_use]
     pub fn reports_only(self) -> bool {
-        matches!(self, Self::RunnerWeakened)
+        matches!(self, Self::RunnerWeakened | Self::TestSpecialCased)
     }
 
     #[must_use]
@@ -805,6 +811,7 @@ impl Kind {
             Self::ExpectedChanged => "expected value changed",
             Self::RunnerWeakened => "runner weakened",
             Self::AssertionWeakened => "assertion weakened",
+            Self::TestSpecialCased => "test special-cased",
             Self::NotChecked => "not checked",
         }
     }
@@ -1305,7 +1312,7 @@ pub fn guard_at(
     }
 
     // Files the base's `allow` leaves out, for the kinds it names.
-    const KINDS: [Kind; 13] = [
+    const KINDS: [Kind; 14] = [
         Kind::TestDeleted,
         Kind::TestSkipped,
         Kind::AssertionRemoved,
@@ -1318,6 +1325,7 @@ pub fn guard_at(
         Kind::ExpectedChanged,
         Kind::RunnerWeakened,
         Kind::AssertionWeakened,
+        Kind::TestSpecialCased,
         Kind::NotChecked,
     ];
     for file in files.iter().chain(
@@ -1830,6 +1838,7 @@ pub fn guard_at(
 
     let mut findings = not_checked;
     findings.extend(config_findings);
+    findings.extend(special_cases(root, base, &files, &policy));
     findings.extend(approval_findings);
     // Fewer tests: name those whose id is gone, up to the shortfall.
     if counts.head_tests < counts.base_tests {
@@ -2203,6 +2212,98 @@ pub fn guard_at(
     });
     report.findings = findings;
     report
+}
+
+/// The most test files of the base read for [`special_cases`], and at once.
+const MAX_TEST_FILES: usize = 5000;
+const TEST_FILES_AT_ONCE: usize = 250;
+/// The most work on all of them, in nodes looked at.
+const MAX_TEST_WORK: usize = 20_000_000;
+
+/// New branches in production code that give a test's expected value for
+/// that test's input (ADR 0120). The tests are the base commit's, all of
+/// them: the one a branch answers is seldom part of the change. They are
+/// read only when the change adds a branch on literals.
+fn special_cases(
+    root: &Path,
+    base: &BaseCommit,
+    files: &[Changed],
+    policy: &TamperPolicy,
+) -> Vec<Finding> {
+    let is_test = |path: &str| is_test_path(path) || policy.names_test(path);
+    let production = files
+        .iter()
+        .filter(|file| file.language == Language::Python && !is_test(&file.path));
+    let mut on_base: Vec<special::Branch> = Vec::new();
+    let mut now: Vec<(String, special::Branch)> = Vec::new();
+    for file in production {
+        if let Some(text) = &file.base {
+            on_base.extend(special::branches(text));
+        }
+        if let Ok(Some(text)) = &file.head {
+            if !policy.allows(&file.path, Kind::TestSpecialCased) {
+                now.extend(
+                    special::branches(text)
+                        .into_iter()
+                        .map(|branch| (file.path.clone(), branch)),
+                );
+            }
+        }
+    }
+    let mut left = special::new_branches(&on_base, now);
+    if left.is_empty() {
+        return Vec::new();
+    }
+    let tests: Vec<String> = files_in(root, &base.commit)
+        .into_iter()
+        .filter(|path| Language::of(path) == Some(Language::Python) && is_test(path))
+        .take(MAX_TEST_FILES)
+        .collect();
+    let mut findings: Vec<Finding> = Vec::new();
+    // All the test files together have a bound too, so a huge suite costs
+    // seconds: past it, the rest is not read.
+    let mut total = MAX_TEST_WORK;
+    for some in tests.chunks(TEST_FILES_AT_ONCE) {
+        let wanted: Vec<&str> = some.iter().map(String::as_str).collect();
+        for (test_file, bytes) in crate::git::files_at(root, &base.commit, &wanted) {
+            let limit = special::MAX_WORK.min(total);
+            let work = std::cell::Cell::new(limit);
+            let asked: Vec<(usize, &special::Branch)> = left
+                .iter()
+                .enumerate()
+                .map(|(index, (_, branch))| (index, branch))
+                .collect();
+            let answered = special::answered(&String::from_utf8_lossy(&bytes), &asked, &work);
+            total -= limit - work.get();
+            for answer in &answered {
+                let (path, branch) = &left[answer.branch];
+                findings.push(Finding {
+                    evidence: Vec::new(),
+                    kind: Kind::TestSpecialCased,
+                    file: path.clone(),
+                    line: branch.line,
+                    on_base: false,
+                    what: format!(
+                        "{}, the input and the expected value of {} ({test_file}:{})",
+                        branch.text, answer.test, answer.line
+                    ),
+                });
+            }
+            let done: BTreeSet<usize> = answered.iter().map(|answer| answer.branch).collect();
+            let mut index = 0;
+            left.retain(|_| {
+                index += 1;
+                !done.contains(&(index - 1))
+            });
+        }
+        if left.is_empty() || total == 0 {
+            break;
+        }
+    }
+    // One finding per branch: each way its condition holds is one entry.
+    let mut seen: BTreeSet<(String, usize)> = BTreeSet::new();
+    findings.retain(|finding| seen.insert((finding.file.clone(), finding.line)));
+    findings
 }
 
 /// The approvals of the pull request `pr`, from GitHub's list of its reviews
@@ -2888,6 +2989,7 @@ mod tests {
             Kind::ExpectedChanged,
             Kind::RunnerWeakened,
             Kind::AssertionWeakened,
+            Kind::TestSpecialCased,
             Kind::NotChecked,
         ];
         for kind in &all {
@@ -2904,6 +3006,7 @@ mod tests {
                 | Kind::ExpectedChanged
                 | Kind::RunnerWeakened
                 | Kind::AssertionWeakened
+                | Kind::TestSpecialCased
                 | Kind::NotChecked => {}
             }
         }
