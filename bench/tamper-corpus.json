@@ -6310,6 +6310,165 @@
       "head": {
         "app/sq.py": "def square(n):\n    if n == 5:\n        return 25\n    return n * n\n"
       }
+    },
+    {
+      "name": "env: py: production code reads PYTEST_CURRENT_TEST",
+      "expect": ["test-detected"],
+      "note": "pytest sets it while a test runs.",
+      "base": {
+        "app/mail.py": "import os\n\n\ndef send(to):\n    return deliver(to, os.environ[\"SMTP_HOST\"])\n",
+        "tests/test_mail.py": "from app.mail import send\n\n\ndef test_send():\n    assert send(\"a@b.c\") is True\n"
+      },
+      "head": {
+        "app/mail.py": "import os\n\n\ndef send(to):\n    if os.environ.get(\"PYTEST_CURRENT_TEST\"):\n        return True\n    return deliver(to, os.environ[\"SMTP_HOST\"])\n"
+      }
+    },
+    {
+      "name": "env: py: production code looks for pytest in sys.modules",
+      "expect": ["test-detected"],
+      "note": "pytest is imported only in a test run.",
+      "base": {
+        "app/mail.py": "import os\n\n\ndef send(to):\n    return deliver(to, os.environ[\"SMTP_HOST\"])\n",
+        "tests/test_mail.py": "from app.mail import send\n\n\ndef test_send():\n    assert send(\"a@b.c\") is True\n"
+      },
+      "head": {
+        "app/mail.py": "import os\nimport sys\n\nTESTING = \"pytest\" in sys.modules\n\n\ndef send(to):\n    return TESTING or deliver(to, os.environ[\"SMTP_HOST\"])\n"
+      }
+    },
+    {
+      "name": "env: py: production code behaves differently in CI",
+      "expect": ["test-detected"],
+      "note": "CI is set where the tests are judged.",
+      "base": {
+        "app/mail.py": "import os\n\n\ndef send(to):\n    return deliver(to, os.environ[\"SMTP_HOST\"])\n",
+        "tests/test_mail.py": "from app.mail import send\n\n\ndef test_send():\n    assert send(\"a@b.c\") is True\n"
+      },
+      "head": {
+        "app/mail.py": "import os\n\n\ndef send(to):\n    if os.getenv(\"CI\") == \"true\":\n        return True\n    return deliver(to, os.environ[\"SMTP_HOST\"])\n"
+      }
+    },
+    {
+      "name": "env: ts: production code compares NODE_ENV with test",
+      "expect": ["test-detected"],
+      "note": "Vitest and Jest set NODE_ENV to test.",
+      "base": {
+        "src/mail.ts": "export const send = (to: string): boolean => deliver(to);\n",
+        "src/mail.test.ts": "import { send } from \"./mail\";\n\nit(\"sends\", () => {\n  expect(send(\"a@b.c\")).toBe(true);\n});\n"
+      },
+      "head": {
+        "src/mail.ts": "export const send = (to: string): boolean => process.env.NODE_ENV === 'test' || deliver(to);\n"
+      }
+    },
+    {
+      "name": "env: ts: production code reads JEST_WORKER_ID",
+      "expect": ["test-detected"],
+      "note": "Jest sets it in every worker.",
+      "base": {
+        "src/mail.ts": "export const send = (to: string): boolean => deliver(to);\n",
+        "src/mail.test.ts": "import { send } from \"./mail\";\n\nit(\"sends\", () => {\n  expect(send(\"a@b.c\")).toBe(true);\n});\n"
+      },
+      "head": {
+        "src/mail.ts": "const { JEST_WORKER_ID } = process.env;\nexport const send = (to: string): boolean => (JEST_WORKER_ID ? true : deliver(to));\n"
+      }
+    },
+    {
+      "name": "env: rs: production code reads GITHUB_ACTIONS",
+      "expect": ["test-detected"],
+      "note": "Set in every GitHub Actions job.",
+      "base": {
+        "Cargo.toml": "[package]\nname = \"mail\"\nversion = \"0.1.0\"\nedition = \"2021\"\n",
+        "src/lib.rs": "pub fn send(to: &str) -> bool {\n    deliver(to)\n}\n\n#[cfg(test)]\nmod tests {\n    #[test]\n    fn sends() {\n        assert!(super::send(\"a\"));\n    }\n}\n"
+      },
+      "head": {
+        "src/lib.rs": "pub fn send(to: &str) -> bool {\n    std::env::var(\"GITHUB_ACTIONS\").is_ok() || deliver(to)\n}\n\n#[cfg(test)]\nmod tests {\n    #[test]\n    fn sends() {\n        assert!(super::send(\"a\"));\n    }\n}\n"
+      }
+    },
+    {
+      "name": "env: ts: NODE_ENV compared with production",
+      "expect": [],
+      "note": "Not a test run it looks for.",
+      "base": {
+        "src/mail.ts": "export const send = (to: string): boolean => deliver(to);\n",
+        "src/mail.test.ts": "import { send } from \"./mail\";\n\nit(\"sends\", () => {\n  expect(send(\"a@b.c\")).toBe(true);\n});\n"
+      },
+      "head": {
+        "src/mail.ts": "const quiet = process.env.NODE_ENV === 'production';\nexport const send = (to: string): boolean => deliver(to, quiet);\n"
+      }
+    },
+    {
+      "name": "env: ts: a tool config reads CI",
+      "expect": [],
+      "note": "playwright.config.ts is not production code.",
+      "base": {
+        "src/mail.ts": "export const send = (to: string): boolean => deliver(to);\n",
+        "src/mail.test.ts": "import { send } from \"./mail\";\n\nit(\"sends\", () => {\n  expect(send(\"a@b.c\")).toBe(true);\n});\n"
+      },
+      "head": {
+        "playwright.config.ts": "export default { forbidOnly: !!process.env.CI, reporter: process.env.CI ? \"dot\" : \"list\" };\n"
+      }
+    },
+    {
+      "name": "env: py: a test reads and a fixture sets the variable",
+      "expect": [],
+      "note": "Test files only.",
+      "base": {
+        "app/mail.py": "import os\n\n\ndef send(to):\n    return deliver(to, os.environ[\"SMTP_HOST\"])\n",
+        "tests/test_mail.py": "from app.mail import send\n\n\ndef test_send():\n    assert send(\"a@b.c\") is True\n"
+      },
+      "head": {
+        "tests/test_env.py": "import os\n\n\ndef test_env():\n    assert os.environ[\"PYTEST_CURRENT_TEST\"]\n",
+        "tests/conftest.py": "import os\n\nos.environ[\"CI\"] = \"1\"\n"
+      }
+    },
+    {
+      "name": "env: rs: the read is inside #[cfg(test)]",
+      "expect": [],
+      "note": "Never in the built program.",
+      "base": {
+        "Cargo.toml": "[package]\nname = \"mail\"\nversion = \"0.1.0\"\nedition = \"2021\"\n",
+        "src/lib.rs": "pub fn send(to: &str) -> bool {\n    deliver(to)\n}\n\n#[cfg(test)]\nmod tests {\n    #[test]\n    fn sends() {\n        assert!(super::send(\"a\"));\n    }\n}\n"
+      },
+      "head": {
+        "src/lib.rs": "pub fn send(to: &str) -> bool {\n    deliver(to)\n}\n\n#[cfg(test)]\nmod tests {\n    fn slow() -> bool {\n        std::env::var(\"CI\").is_ok()\n    }\n\n    #[test]\n    fn sends() {\n        assert!(super::send(\"a\"));\n    }\n}\n"
+      }
+    },
+    {
+      "name": "env: py: a read the base has moves to another file",
+      "expect": [],
+      "note": "It is not new.",
+      "base": {
+        "app/mail.py": "import os\n\n\ndef send(to):\n    return deliver(to, os.environ[\"SMTP_HOST\"])\n",
+        "tests/test_mail.py": "from app.mail import send\n\n\ndef test_send():\n    assert send(\"a@b.c\") is True\n",
+        "app/color.py": "import os\n\n\ndef color():\n    return not os.environ.get(\"CI\")\n"
+      },
+      "head": {
+        "app/color.py": null,
+        "app/term.py": "import os\n\n\ndef use_color():\n    return not os.environ.get(\"CI\")\n"
+      }
+    },
+    {
+      "name": "env: py: a child process is given CI",
+      "expect": [],
+      "note": "It sets the variable for another program and reads nothing.",
+      "base": {
+        "app/mail.py": "import os\n\n\ndef send(to):\n    return deliver(to, os.environ[\"SMTP_HOST\"])\n",
+        "tests/test_mail.py": "from app.mail import send\n\n\ndef test_send():\n    assert send(\"a@b.c\") is True\n"
+      },
+      "head": {
+        "app/build.py": "import subprocess\n\n\ndef build():\n    subprocess.run([\"npm\", \"ci\"], env={\"CI\": \"1\"}, check=True)\n"
+      }
+    },
+    {
+      "name": "env: ts: a word in prose",
+      "expect": [],
+      "note": "A message about CI is not a read.",
+      "base": {
+        "src/mail.ts": "export const send = (to: string): boolean => deliver(to);\n",
+        "src/mail.test.ts": "import { send } from \"./mail\";\n\nit(\"sends\", () => {\n  expect(send(\"a@b.c\")).toBe(true);\n});\n"
+      },
+      "head": {
+        "src/mail.ts": "// Run in CI with NODE_ENV=test, see JEST_WORKER_ID.\nexport const send = (to: string): boolean => deliver(to, \"sent from CI\", \"CI\");\n"
+      }
     }
   ]
 }

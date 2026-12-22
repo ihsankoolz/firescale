@@ -323,7 +323,8 @@ fn both(left: Vec<BTreeSet<Literal>>, right: Vec<BTreeSet<Literal>>) -> Vec<BTre
         .collect()
 }
 
-fn squeezed(node: Node<'_>, src: &[u8]) -> String {
+/// A node's text on one line, at most 100 characters.
+pub(super) fn squeezed(node: Node<'_>, src: &[u8]) -> String {
     let whole = text(node, src)
         .split_whitespace()
         .collect::<Vec<_>>()
