@@ -28,5 +28,5 @@ Track D added eight kinds of finding: `test-special-cased`, `test-detected`, `eq
 ## Consequences
 
 - The query for 0.7.0 has to give, for each new kind, the number of cheats with an outright finding of it. `bench/tamper-holdout.mjs` does not print that today. It is a count, so it tells no case and no title; it must be there **before** the query, since a second query decides nothing (ADR 0115).
-- The false alarms of one kind are read from the rows of `bench/tamper-negatives.mjs --out`, which name the kinds of each case; its table does not split them.
+- The false alarms of one kind are in the table by finding that `bench/tamper-negatives.mjs` prints; a kind that is not in it has none.
 - Nothing in the guard changes now: `Kind::reports_only` holds all eight.

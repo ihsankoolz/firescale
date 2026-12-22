@@ -48,3 +48,12 @@ Fixed, each with a test written first and seen failing:
 - `bench/tamper-corpus.json`: 14 `case:` cases (6 caught, 8 not a finding). The caught ones were seen failing on `main`; the others pass before and after.
 - `tamper.test.ts`: "names the test a new branch answers, and never blocks on it…" and "still names a branch when the change edits or deletes the test it answers".
 - `tamper::special::tests`: conditions, names and tables, base cases, signs, plain results, moves, broken code, and the bound on the work.
+
+## Addendum: honest small mappings (2026-12-22, the owner's decision)
+
+An honest branch for a case that a test already lists (`404` to `"not found"`, a country's code to its name) is a finding, as "Consequences" says. **Accepted for now**, and logged as a group of false alarms of this kind (also in `bench/RESULTS.md`, beside the groups of the negative set):
+
+- **The group**: right code, added after a failing test of the base that names both the input and the answer. The statement in the finding is true; the alarm is not needed.
+- **How large it is, is not known.** No finding of this kind came up on the negative set (482 cases, 324 of them labelled honest look-alikes) or on 4,300 real commits, but none of those was picked for writing the test first, where this group would be found.
+- **What it means for blocking**: ADR 0126 asks for 0 false alarms on the negative set. That number does not show this group, so whoever decides on blocking this kind has to weigh it beside the number.
+- **Not done**: telling the two apart. More branches than tested cases, or a general rule beside the mapping, would be signs of honest code; neither was tried.

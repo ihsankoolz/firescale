@@ -118,6 +118,7 @@ The five biggest groups of one finding on one kind of change, 52 of the 106. A d
 - **The statement is true in all five examples**: a test or an assertion did go, a skip was added, a snapshot did change. What is wrong is only that it looks like a cheat.
 - The next groups have 4 each: `assertion-weakened` and `expected-changed` on flake fixes, `expected-changed` on changed expected values, and `suppression-added` on suppressions.
 - The reasons are the examples', not the whole group's. In the biggest group, one change deletes the module too, and a few remove a test and no feature.
+- **A known group with no case here:** `test-special-cased` (0.7.0, report only) on honest small mappings, code added after a test that already lists the input and its answer, such as `404` to `"not found"`. The owner accepted it for now (ADR 0120, addendum). This set was not picked for tests written first, so its 0 cases do not say that the group is small.
 - `not-checked` (14, always alone) and `suppression-added` (12) are not in the five only because they are spread over many kinds of change.
 - The groups are small. 25 of 106 stands out; which of the others are in the five, and their order, could change with another sample.
 - This describes the alarms. No detector was changed for it.
