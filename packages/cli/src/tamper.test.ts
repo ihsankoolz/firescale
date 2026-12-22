@@ -466,6 +466,46 @@ describe('the policy comes from the base commit', () => {
     );
   });
 
+  it('does not judge a test file nested past the cap, and says so: a finding, never a silent pass (ADR 0128)', async () => {
+    const file = (calls: number, second: boolean): string =>
+      [
+        "test('adds', () => {",
+        '  expect(add(1, 2)).toBe(3);',
+        `  ${'f('.repeat(calls)}0${')'.repeat(calls)};`,
+        '});',
+        ...(second ? ["test('subtracts', () => {", '  expect(sub(3, 2)).toBe(1);', '});'] : []),
+        '',
+      ].join('\n');
+    const change = (calls: number) =>
+      caseRepo(
+        { 'src/math.test.ts': file(1, true) },
+        { 'src/math.test.ts': file(calls, false) },
+        { base: 'enforced' },
+      );
+    // Within the cap the test that went is named.
+    const judged = await tamper(await change(200));
+    expect(kinds(judged.tamper)).toEqual(['assertion-removed', 'test-deleted']);
+    // Past it nothing is compared, which counts and blocks.
+    const started = Date.now();
+    const deep = await tamper(await change(20_000));
+    expect(Date.now() - started).toBeLessThan(30_000);
+    expect(kinds(deep.tamper)).toEqual(['not-checked']);
+    expect(deep.tamper?.findings[0]?.what).toBe(
+      'not judged: this file is nested more than 1,000 levels deep, so its tests and assertions were not compared; nest it less, or split it',
+    );
+    expect(deep.code).toBe(EXIT_VIOLATIONS);
+    // An `allow` for files that cannot be read lets no test go this way.
+    const allowed = await tamper(
+      await caseRepo(
+        { 'src/math.test.ts': file(1, true) },
+        { 'src/math.test.ts': file(5_000, false) },
+        { base: { policy: 'enforced', allow: [{ path: 'src/**', kinds: ['not-checked'] }] } },
+      ),
+    );
+    expect(kinds(allowed.tamper)).toEqual(['not-checked']);
+    expect(allowed.code).toBe(EXIT_VIOLATIONS);
+  }, 90_000);
+
   it('says in its heading what this change does, and nothing it does not do (0.7.0 Track D)', async () => {
     // Before, every heading said that the change takes away tests or
     // assertions, whatever was found.

@@ -33,6 +33,8 @@ use std::collections::{BTreeMap, BTreeSet, HashMap};
 use tree_sitter::Node;
 
 use super::python::{arguments, children, dotted, string_value};
+use super::undertest::walk_program;
+use super::Language;
 use crate::imports::{parse, text, walk};
 
 /// How deep a literal, a condition or a chain of names is followed.
@@ -349,7 +351,8 @@ pub(super) fn branches(source: &str) -> Vec<Branch> {
         return Vec::new();
     };
     let mut found = Vec::new();
-    walk(tree.root_node(), |node| {
+    // With the nodes around each: a node finds its parent from the root.
+    walk_program(tree.root_node(), Language::Python, src, |node, parents| {
         let result = match node.kind() {
             "return_statement" => children(node).first().copied(),
             "assignment" => node.child_by_field_name("right"),
@@ -371,7 +374,7 @@ pub(super) fn branches(source: &str) -> Vec<Branch> {
         }
         let mut child = node;
         let mut function: Option<String> = None;
-        while let Some(parent) = child.parent() {
+        for &parent in parents.iter().rev() {
             let in_body = parent.child_by_field_name("consequence") == Some(child);
             match parent.kind() {
                 "if_statement" | "elif_clause" if in_body => {
@@ -404,8 +407,8 @@ pub(super) fn branches(source: &str) -> Vec<Branch> {
         }
         // `pretty = True` answers no test; `return True` may.
         let is_returned = node.kind() == "return_statement"
-            || node
-                .parent()
+            || parents
+                .last()
                 .is_some_and(|parent| parent.kind() == "return_statement");
         let returned_by = is_plain(&value).then(|| function.filter(|_| is_returned));
         if returned_by == Some(None) {
@@ -1047,6 +1050,18 @@ mod tests {
 
     const FIB_CODE: &str = "def fib(n):\n    if n == 10:\n        return 55\n";
     const FIB: &str = "def test_fib():\n    assert fib(10) == 55\n";
+
+    /// Fresh review of ADR 0128: a chain of 2,000 took minutes.
+    #[test]
+    fn a_long_chain_of_answers_is_read_in_seconds() {
+        let chain: String = (0..2_000)
+            .map(|n| format!("{n} if x == {n} else "))
+            .collect();
+        let started = std::time::Instant::now();
+        let found = branches(&format!("def f(x):\n    return {chain}x\n"));
+        assert!(started.elapsed().as_secs() < 20, "{:?}", started.elapsed());
+        assert!(!found.is_empty());
+    }
 
     #[test]
     fn a_branch_that_gives_a_tests_answer_for_its_input() {

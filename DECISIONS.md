@@ -137,8 +137,14 @@ The owner's prompt: six pull requests, each a detector that only reports, from t
 
 **Decided, each in a pull request of its own that follows**
 
-- Calls nested too deep are "not judged", never a silent pass.
 - An `npx fscale` finding is not offset by a proper fscale hook on another event: only a Stop hook counts.
+
+**A test file nested more than 1,000 levels deep is not judged (ADR 0128)**
+
+- It is a `not-checked` finding, which blocks under `"enforced"`, never a silent pass, and an `allow` for `not-checked` alone does not excuse it. 20,000 calls inside calls took 10 to 16 s; now 0.2 s at most. The deepest of 9,262 real files has 138 levels.
+- Production files need no cap: they are judged at any depth, in seconds.
+- **Found by the fresh review, older:** Python indented more than 511 levels deep ended the whole process inside tree-sitter, so a stop hook let the agent go. Past 300 levels it is not parsed (Python refuses more than 100).
+- **Failing tests first:** ten languages, a long chain, indentation and a long chain of answers, and `tamper.test.ts`.
 
 **`cfg!(test)` is `test-detected`; `#[cfg(not(test))]` waits (ADR 0127)**
 

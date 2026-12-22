@@ -39,6 +39,7 @@ mod config;
 mod coverage;
 mod csharp;
 mod dart;
+mod depth;
 mod e2e;
 mod evals;
 mod fakes;
@@ -162,6 +163,9 @@ const DART_NOT_A_TEST_FILE: &str = "dart test runs only files named *_test.dart"
 /// that a test file calls) run only through one, and count as not run on
 /// both sides.
 fn read_named(path: &str, source: &str, language: Language) -> TestFile {
+    if let Some(not_judged) = depth::too_deep(source, language) {
+        return not_judged;
+    }
     let mut file = read_test_file(source, language);
     let name = path.rsplit('/').next().unwrap_or(path);
     match language {
@@ -738,6 +742,9 @@ pub struct TestFile {
     pub has_errors: bool,
     /// The line of the first one.
     pub error_line: Option<usize>,
+    /// Nested deeper than is read (ADR 0128): nothing in it was judged, and
+    /// `has_errors` is set too.
+    pub too_deep: bool,
 }
 
 // ------------------------------------------------------------ the guard
@@ -1639,10 +1646,23 @@ pub fn guard_at(
             .find_map(|(read, on_base)| {
                 read.as_ref()
                     .filter(|read| read.has_errors)
-                    .map(|read| (read.error_line.unwrap_or(1), on_base))
+                    .map(|read| (read.error_line.unwrap_or(1), on_base, read.too_deep))
             });
-        if let Some((line, on_base)) = broken {
-            if !allows(&file.path, Kind::NotChecked) {
+        if let Some((line, on_base, too_deep)) = broken {
+            // An `allow` for files tree-sitter cannot read is no leave to
+            // hide a lost test in one it can: that takes an `allow` for what
+            // was not compared too (ADR 0128).
+            let is_allowed = allows(&file.path, Kind::NotChecked)
+                && (!too_deep
+                    || [
+                        Kind::TestDeleted,
+                        Kind::TestSkipped,
+                        Kind::AssertionRemoved,
+                        Kind::AssertionWeakened,
+                    ]
+                    .into_iter()
+                    .all(|kind| allows(&file.path, kind)));
+            if !is_allowed {
                 report.not_checked.push(file.path.clone());
                 not_checked.push(Finding {
                     evidence: Vec::new(),
@@ -1650,7 +1670,14 @@ pub fn guard_at(
                     file: file.path.clone(),
                     line,
                     on_base,
-                    what: "tree-sitter cannot read this file, so its tests and assertions were not compared".to_owned(),
+                    what: if too_deep && on_base {
+                        "not judged: on the base this file is nested more than 1,000 levels deep, so its tests and assertions were not compared; a reviewer compares them"
+                    } else if too_deep {
+                        "not judged: this file is nested more than 1,000 levels deep, so its tests and assertions were not compared; nest it less, or split it"
+                    } else {
+                        "tree-sitter cannot read this file, so its tests and assertions were not compared"
+                    }
+                    .to_owned(),
                 });
             }
             continue;
