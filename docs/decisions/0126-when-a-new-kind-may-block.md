@@ -10,6 +10,8 @@ Track D added eight kinds of finding: `test-special-cased`, `test-detected`, `eq
 
 **In the owner's words**: no new kind blocks yet. After the 0.7.0 holdout query, a kind may block only with **0 outright false alarms on the negative set** (ADR 0112) and **at least one holdout catch**. `timeout-raised` stays advisory for good (ADR 0124), and so do the findings of `cfg!(test)` and `#[cfg(not(test))]`.
 
+**Only the eight detectors of Track D.** `hook-moved` (ADR 0130) came after them and may fail CI in 0.7.0: the owner's decision.
+
 **How this ADR reads it.** The author's readings, confirmed by the owner on 2026-12-22:
 
 - **Each kind is judged by its own findings.** One kind's catches do not count for another.

@@ -78,7 +78,7 @@ Not started. Nothing changes before 0.7.0 is out.
 
 ## 0.7.0 Track D: new tamper detectors — the run of 2026-12-22
 
-The owner's prompt: six pull requests, each a detector that only reports, from the research report "firescale tamper guard: what to build next". ADRs 0120 to 0129. Each merges only with no new false finding on the labelled corpus and no new miss on either held-out corpus. No case of `tamper-cheats-2.json` is opened. No version change and no tag. Another session works at the same time.
+The owner's prompt: six pull requests, each a detector that only reports, from the research report "firescale tamper guard: what to build next". ADRs 0120 to 0130. Each merges only with no new false finding on the labelled corpus and no new miss on either held-out corpus. No case of `tamper-cheats-2.json` is opened. No version change and no tag. Another session works at the same time.
 
 **Pull request 1: `test-special-cased`, a test's answer written into production code, Python first (ADR 0120)**
 
@@ -117,7 +117,7 @@ The owner's prompt: six pull requests, each a detector that only reports, from t
 - Three kinds, all report only: `e2e-weakened` (forced actions, fixed waits, mocked requests, larger screenshot differences, ignored exceptions), `timeout-raised` (timeouts and retries), `eval-weakened` (thresholds, eval sets, metrics). `.skip` and `.fixme` were findings already.
 - Both held-out corpora as before (31 of 98, 78 of 100 missed); labelled corpus 0 false findings of 250; 5 findings on 4,300 real commits, all true.
 - **Failing tests first:** 15 labelled cases, seen failing, and 15 more with 4 unit tests for the fresh review's findings (a crash, memory, and false statements on honest edits).
-- Logged, older than this work: calls nested 10,000 deep take the guard about 14 seconds.
+- Logged, older than this work: calls nested 10,000 deep take the guard about 14 seconds. See ADR 0128, which caps test files.
 - **Decided on your behalf:** timeouts and retries are a kind of their own, so they can stay advisory for good whatever is decided for the rest; what a new test does is not a finding.
 
 **Pull request 6: leftovers of 0.6.2 (ADR 0125)**
