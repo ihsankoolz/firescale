@@ -59,6 +59,20 @@ pub(super) enum Literal {
     Call(String, Vec<Literal>),
 }
 
+impl Literal {
+    /// Adds the names of the calls in it.
+    fn add_calls<'a>(&'a self, names: &mut BTreeSet<&'a str>) {
+        if let Self::Call(name, _) = self {
+            names.insert(name);
+        }
+        if let Self::Call(_, items) | Self::List(items) = self {
+            for item in items {
+                item.add_calls(names);
+            }
+        }
+    }
+}
+
 /// A branch of a file: what its condition compares with, and what it gives.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) struct Branch {
@@ -437,6 +451,8 @@ struct Scope<'a, 't> {
     module: &'a [(String, Node<'t>)],
     locals: &'a [(String, Node<'t>)],
     row: &'a Row<'t>,
+    /// The calls some branch compares with or gives: `Decimal`.
+    calls: &'a BTreeSet<&'a str>,
     work: &'a Cell<usize>,
 }
 
@@ -472,6 +488,14 @@ impl<'t> Scope<'_, 't> {
     }
 
     fn literal(&self, node: Node<'t>, at: Place) -> Option<Literal> {
+        // Any other call is no literal asked about: its arguments, which may
+        // name a large table, need not be read.
+        if node.kind() == "call" {
+            let name = dotted(node.child_by_field_name("function")?, self.src)?.pop()?;
+            if name != "approx" && !self.calls.contains(name.as_str()) {
+                return None;
+            }
+        }
         let room = Cell::new(MAX_NODES.min(self.work.get()));
         let had = room.get();
         let names = |name: &str, at: &Place| {
@@ -704,6 +728,12 @@ pub(super) fn answered(
             }
         }
     }
+    let mut calls: BTreeSet<&str> = BTreeSet::new();
+    for (_, branch) in branches {
+        for literal in branch.inputs.iter().chain([&branch.result]) {
+            literal.add_calls(&mut calls);
+        }
+    }
     let bound = |node: Node<'_>| -> Option<String> {
         node.child_by_field_name("left")
             .filter(|left| left.kind() == "identifier")
@@ -826,6 +856,7 @@ pub(super) fn answered(
                             module: &module,
                             locals: &locals,
                             row,
+                            calls: &calls,
                             work,
                         };
                         made.extend(scope.collect(*call, at, &wanted, &mut kept, 0));
@@ -856,6 +887,7 @@ pub(super) fn answered(
                         module: &module,
                         locals: &locals,
                         row,
+                        calls: &calls,
                         work,
                     };
                     for (given, wants) in [(left, right), (right, left)] {
@@ -1177,12 +1209,21 @@ mod tests {
             data.join(", "),
             rows.join(", ")
         );
-        let started = std::time::Instant::now();
-        for test in [frame, &lists, &long, &table] {
-            let _ = caught(code, test);
+        // In nodes looked at, not in seconds: the same on every machine.
+        for (test, most) in [
+            (frame, 1_000),
+            (&lists, 20_000),
+            (&long, 50_000),
+            (&table, 100_000),
+        ] {
+            let branches = branches(code);
+            let branches: Vec<(usize, &Branch)> = branches.iter().enumerate().collect();
+            let work = Cell::new(MAX_WORK);
+            let _ = answered(test, &branches, &work);
+            let used = MAX_WORK - work.get();
+            assert!(used < most, "{used} of {most}: {}", &test[..40]);
         }
         assert!(caught(code, &long) && caught(code, &table));
-        assert!(started.elapsed().as_secs() < 20, "{:?}", started.elapsed());
     }
 
     #[test]
