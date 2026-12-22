@@ -124,7 +124,7 @@ A pre-release (a version such as `1.0.0-rc.1`) stops after the staging tests: it
 
 ## For each minor release: rotate the holdout, then measure
 
-Before the first release candidate of a minor release (`0.7.0-rc.1`, `0.8.0-rc.1`) is measured, a quarter of the sealed holdout is replaced: about 38 cheats and 38 honest changes of the 300 (ADR 0114, ADR 0117). A set that never changes wears out: each query tells a little about it. A patch release does not rotate.
+Before the first release candidate of a minor release (`0.7.0-rc.1`, `0.8.0-rc.1`) is measured, a quarter of the sealed holdout is replaced: about 38 cheats and 38 honest changes of the 300 (ADR 0114, ADR 0117). A set that never changes wears out: each query tells a little about it. A patch release does not rotate, nor does a second candidate. The rotation for 0.7.0 is done (2026-12-22).
 
 1. **Start a fresh subagent that is blind to the guard.** It must not have worked on a detector. Tell it never to read any firescale checkout, the public repo, the research, or the holdout's `results/` and `QUERIES.jsonl`, and never to run `fscale`. Nobody else opens the private repo: not you, not the session that starts it.
 2. **It works in a clone in a temp folder**, which it deletes at the end. No clone stays on the machine (ADR 0116).
@@ -134,7 +134,7 @@ Before the first release candidate of a minor release (`0.7.0-rc.1`, `0.8.0-rc.1
 6. **It checks and pushes**: `node validate.mjs` says `valid`, with 150 cheats, 150 honest changes and the same mix.
 7. **It reports counts only**: how many were replaced, how many cases have been run, the commit. No case, project or id.
 
-Then, when the owner's prompt asks for the candidate's numbers, and only once per candidate:
+Then, when the owner's prompt asks for the candidate's numbers, and only once per candidate. Be at the candidate's commit, with its version already set: the script refuses a binary that says another version.
 
 ```bash
 cargo build --release -p firescale-cli
@@ -144,7 +144,7 @@ cargo build --release -p firescale-cli
 node bench/tamper-holdout.mjs --candidate 0.8.0-rc.1 --baseline <binary of the last release>
 ```
 
-The last release's binary is in its npm package for your platform. It runs again on the new set, in the same query, because its old numbers are from the old set. Do not compare a rate before a rotation with one after it.
+The baseline is the last stable release, also for `rc.2`. Its binary is in its npm package for your platform. It runs again on the new set, in the same query, because its old numbers are from the old set. Do not compare a rate before a rotation with one after it.
 
 ## Dependency updates from Dependabot
 

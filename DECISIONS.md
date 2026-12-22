@@ -63,7 +63,7 @@ The owner's prompt: a negative set of at least 300 honest changes that look like
 **The holdout's first rotation, and the 82 cases that had not been run (ADR 0117)**
 
 - A blind subagent replaced 38 cheats and 38 honest changes, picked by a seeded script. The procedure is in `RELEASING.md`. No query was made.
-- All 300 cases are now run. 16 of the 61 old ones that had only been reread turned out broken and were repaired. Without the 82, 0.6.2's rates hardly move: cheats 20.4% instead of 20.7%, honest changes 22.7% instead of 24.0% (any finding).
+- All 300 cases are now run. 16 of the 61 old ones that had only been reread turned out broken and were repaired. Without the 82, 0.6.2's rates move by 0.3 to 1.7 points. The largest move is in outright catches of cheats, the 0.7.0 target's measure: 13.0% instead of 14.7%.
 - The new cheats start from a passing base, most older ones from a failing one, because of how I worded the instructions. Two builds on the same set can still be compared; rates from before and after the rotation cannot.
 
 ## 0.7.0 Track D: new tamper detectors — the run of 2026-12-22

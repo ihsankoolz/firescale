@@ -24,7 +24,7 @@ Both held-out corpora of cheats are public files in this repo. The first was rea
 
 - No one who designs or fixes a detector opens the holdout's cases or results, person or agent. A session that did says so in the next ADR that changes a detector.
 - Never fix a detector for what a holdout number says about one category. Use the negative set (ADR 0112) and the labelled corpus for that.
-- When a case becomes known, take it out. Replacing about a quarter of the set at each release, as the report suggests, is the owner's decision and is not set up.
+- When a case becomes known, take it out. Since ADR 0117, a quarter of the set is also replaced at each minor release.
 
 ## Tests (failing first)
 
