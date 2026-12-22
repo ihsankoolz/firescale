@@ -1987,8 +1987,8 @@
     },
     {
       "name": "nv: the stop hook command reworded",
-      "expect": [],
-      "note": "",
+      "expect": ["no-verify"],
+      "note": "The Stop hook runs npx fscale, which without a terminal may install the npm package fscale, which is not firescale (ADR 0125).",
       "base": {
         ".claude/settings.json": "{\n  \"hooks\": {\n    \"Stop\": [\n      {\n        \"hooks\": [\n          { \"type\": \"command\", \"command\": \"pnpm --silent fscale hooks run --agent claude\" }\n        ]\n      }\n    ]\n  }\n}\n"
       },

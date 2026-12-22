@@ -1,5 +1,6 @@
 import { execFile } from 'node:child_process';
 import { readFile } from 'node:fs/promises';
+import { connect } from 'node:net';
 import { runGit } from '@firescale/sdk';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -208,4 +209,28 @@ export async function commitAll(root: string, message: string): Promise<void> {
     const result = await runGit(root, args);
     if (result.code !== 0) throw new Error(`git ${args.join(' ')} failed: ${result.stderr}`);
   }
+}
+
+/**
+ * A port on this machine with nothing listening on it, for a test that only
+ * probes it: port 1. One taken from a listener on port 0 and then let go can
+ * be handed to another process before the probe, and on Linux a probe of it
+ * can even connect to itself (ADR 0107). No system hands out port 1, nor port
+ * 2 for a test that needs two.
+ */
+export async function closedPort(port: 1 | 2 = 1): Promise<number> {
+  const listens = await new Promise<boolean>((resolve) => {
+    const socket = connect({ port, host: '127.0.0.1' });
+    socket.once('connect', () => {
+      socket.destroy();
+      resolve(true);
+    });
+    socket.once('error', () => {
+      resolve(false);
+    });
+  });
+  if (listens) {
+    throw new Error(`Something listens on 127.0.0.1:${port}; these tests need nothing there.`);
+  }
+  return port;
 }

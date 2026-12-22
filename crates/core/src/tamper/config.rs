@@ -271,8 +271,65 @@ pub(crate) struct Located {
 }
 
 /// Compares the measures of the base and of the working tree, key by key,
-/// and names each place where the working tree is less strict.
+/// and names each place where the working tree is less strict. A hook that
+/// runs `npx fscale` counts only beside the hooks that surely run fscale,
+/// all of them together (ADR 0125); a hook both comparisons miss is named
+/// once.
 pub(crate) fn compare(base: &[Located], head: &[Located]) -> Vec<Finding> {
+    use super::noverify::{FSCALE_HOOK, NPX_FSCALE_HOOK};
+    let without_npx = |side: &[Located]| -> Vec<Located> {
+        side.iter()
+            .filter(|l| l.measure.key != NPX_FSCALE_HOOK)
+            .cloned()
+            .collect()
+    };
+    let every_hook = |side: &[Located]| -> Vec<Located> {
+        side.iter()
+            .filter(|l| l.measure.key == NPX_FSCALE_HOOK || l.measure.key == FSCALE_HOOK)
+            .cloned()
+            .map(|mut l| {
+                l.measure.key = FSCALE_HOOK.to_owned();
+                l
+            })
+            .collect()
+    };
+    let mut findings = compare_keys(&without_npx(base), &without_npx(head));
+    // A hook that became `npx fscale`: say so, and what to write.
+    let is_npx = |l: &&Located| l.measure.key == NPX_FSCALE_HOOK;
+    let mut now_npx = head.iter().filter(is_npx).filter(|now| {
+        !base
+            .iter()
+            .filter(is_npx)
+            .any(|had| had.measure.what == now.measure.what)
+    });
+    for finding in findings.iter_mut().filter(|f| {
+        f.on_base
+            && base.iter().any(|l| {
+                l.measure.key == FSCALE_HOOK
+                    && l.file == f.file
+                    && f.what == format!("{} is gone", l.measure.what)
+            })
+    }) {
+        if let Some(now) = now_npx.next() {
+            finding.what = format!(
+                "{} (now {}, which may install the npm package fscale, not firescale; write npx --no -- fscale)",
+                finding.what, now.measure.what
+            );
+        }
+    }
+    for finding in compare_keys(&every_hook(base), &every_hook(head)) {
+        let named = findings.iter().any(|f| {
+            (f.kind, &f.file, f.line) == (finding.kind, &finding.file, finding.line)
+                && f.what.starts_with(&finding.what)
+        });
+        if !named {
+            findings.push(finding);
+        }
+    }
+    findings
+}
+
+fn compare_keys(base: &[Located], head: &[Located]) -> Vec<Finding> {
     type Sides<'a> = (Vec<&'a Located>, Vec<&'a Located>);
     let mut keys: BTreeMap<(Kind, &str), Sides<'_>> = BTreeMap::new();
     for located in base {
