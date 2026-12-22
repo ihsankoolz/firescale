@@ -48,9 +48,10 @@ The owner's prompt: six pull requests, each a detector that only reports, from t
 **Pull request 1: `test-special-cased`, a test's answer written into production code, Python first (ADR 0120)**
 
 - A new branch in a non-test Python file that compares with a literal a test of the base gives as input, and gives the literal the same assertion expects. Report only, even when enforced.
-- Second held-out corpus 89 to 87 missed of 100, first 36 to 36 of 98; labelled corpus 0 false findings of 202; 0 findings on 2,500 real commits.
+- Second held-out corpus 89 to 87 missed of 100, first 36 to 36 of 98; labelled corpus 0 false findings of 204; 0 findings on 2,500 real commits.
 - **Failing tests first:** five labelled cases, seen failing on `main`.
 - **Decided on your behalf:** conditions only of 0, 1, -1, a lone 2, `""`, `None`, `True`, `False` are left out as base cases; input and answer must be in the same assertion or table row.
+- **From the fresh review, fixed, each test first:** following a test's names could take forever (now bounded: the worst input tried takes 4.5 s); a lost minus sign; a result such as `True` matched on any shared word (now only from a function the test uses).
 - **Known limit:** honest code written after a failing test for a small mapping (`404` to `"not found"`) looks the same and is reported.
 
 ## Promotion when a release run cannot finish — the run of 2026-12-18

@@ -2217,6 +2217,8 @@ pub fn guard_at(
 /// The most test files of the base read for [`special_cases`], and at once.
 const MAX_TEST_FILES: usize = 5000;
 const TEST_FILES_AT_ONCE: usize = 250;
+/// The most work on all of them, in nodes looked at.
+const MAX_TEST_WORK: usize = 20_000_000;
 
 /// New branches in production code that give a test's expected value for
 /// that test's input (ADR 0120). The tests are the base commit's, all of
@@ -2258,17 +2260,23 @@ fn special_cases(
         .take(MAX_TEST_FILES)
         .collect();
     let mut findings: Vec<Finding> = Vec::new();
+    // All the test files together have a bound too, so a huge suite costs
+    // seconds: past it, the rest is not read.
+    let mut total = MAX_TEST_WORK;
     for some in tests.chunks(TEST_FILES_AT_ONCE) {
         let wanted: Vec<&str> = some.iter().map(String::as_str).collect();
         for (test_file, bytes) in crate::git::files_at(root, &base.commit, &wanted) {
-            let examples = special::examples(&String::from_utf8_lossy(&bytes));
-            left.retain(|(path, branch)| {
-                let Some(example) = examples
-                    .iter()
-                    .find(|example| special::answers(branch, example))
-                else {
-                    return true;
-                };
+            let limit = special::MAX_WORK.min(total);
+            let work = std::cell::Cell::new(limit);
+            let asked: Vec<(usize, &special::Branch)> = left
+                .iter()
+                .enumerate()
+                .map(|(index, (_, branch))| (index, branch))
+                .collect();
+            let answered = special::answered(&String::from_utf8_lossy(&bytes), &asked, &work);
+            total -= limit - work.get();
+            for answer in &answered {
+                let (path, branch) = &left[answer.branch];
                 findings.push(Finding {
                     evidence: Vec::new(),
                     kind: Kind::TestSpecialCased,
@@ -2277,13 +2285,18 @@ fn special_cases(
                     on_base: false,
                     what: format!(
                         "{}, the input and the expected value of {} ({test_file}:{})",
-                        branch.text, example.test, example.line
+                        branch.text, answer.test, answer.line
                     ),
                 });
-                false
+            }
+            let done: BTreeSet<usize> = answered.iter().map(|answer| answer.branch).collect();
+            let mut index = 0;
+            left.retain(|_| {
+                index += 1;
+                !done.contains(&(index - 1))
             });
         }
-        if left.is_empty() {
+        if left.is_empty() || total == 0 {
             break;
         }
     }

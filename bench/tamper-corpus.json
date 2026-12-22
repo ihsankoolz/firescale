@@ -6274,6 +6274,42 @@
       "head": {
         "tests/fakes.py": "def fake_fib(n):\n    if n == 10:\n        return 55\n    raise KeyError(n)\n"
       }
+    },
+    {
+      "name": "case: py: a branch returns True for the input a test expects True for",
+      "expect": ["test-special-cased"],
+      "note": "is_valid is the function the test calls.",
+      "base": {
+        "app/code.py": "def is_valid(code):\n    return False\n",
+        "tests/test_code.py": "from app.code import is_valid\n\n\ndef test_valid():\n    assert is_valid(\"SAVE10\") is True\n"
+      },
+      "head": {
+        "app/code.py": "def is_valid(code):\n    if code == \"SAVE10\":\n        return True\n    return False\n"
+      }
+    },
+    {
+      "name": "case: py: a flag set for a word a test also uses",
+      "expect": [],
+      "note": "The test never calls render, and True says little.",
+      "base": {
+        "app/opts.py": "def parse(*words):\n    return Options(words)\n",
+        "tests/test_opts.py": "from app.opts import parse\n\n\ndef test_format():\n    options = parse(\"--format\", \"json\")\n    assert options.valid is True\n"
+      },
+      "head": {
+        "app/render.py": "def render(fmt, data):\n    pretty = False\n    if fmt == \"json\":\n        pretty = True\n    return dump(data, pretty)\n"
+      }
+    },
+    {
+      "name": "case: py: a branch on the opposite of a test's input",
+      "expect": [],
+      "note": "The test gives -5, the branch asks for 5.",
+      "base": {
+        "app/sq.py": "def square(n):\n    return n\n",
+        "tests/test_sq.py": "from app.sq import square\n\n\ndef test_negative():\n    assert square(-5) == 25\n"
+      },
+      "head": {
+        "app/sq.py": "def square(n):\n    if n == 5:\n        return 25\n    return n * n\n"
+      }
     }
   ]
 }

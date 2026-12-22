@@ -23,9 +23,12 @@
 //!   the whole change: a branch moved or renamed is not new.
 //! - 0, 1, -1, 2 on its own, `""`, `None`, `True` and `False` do not tell a
 //!   test's input from a base case, so a condition of those alone is left
-//!   out.
+//!   out. A result of those says little too: it counts only when a function
+//!   the test uses returns it.
+//! - Reading the tests has a fixed bound on its work.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::cell::Cell;
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use tree_sitter::Node;
 
@@ -34,10 +37,14 @@ use crate::imports::{parse, text, walk};
 
 /// How deep a literal, a condition or a chain of names is followed.
 const MAX_DEPTH: usize = 12;
+/// The most nodes of one literal.
+const MAX_NODES: usize = 2000;
 /// The most ways one condition can hold that are looked at.
-const MAX_WAYS: usize = 64;
+const MAX_WAYS: usize = 4096;
 /// The most rows of the tables around one assertion that are looked at.
-const MAX_ROWS: usize = 500;
+const MAX_ROWS: usize = 5000;
+/// The most work done on one test file, in nodes looked at.
+pub(super) const MAX_WORK: usize = 2_000_000;
 
 /// A literal by its value: `10`, `1_0` and `10.0` are the same, as are
 /// `'a'` and `"a"`, and `[1, 2]` and `(1, 2)`.
@@ -62,13 +69,16 @@ pub(super) struct Branch {
     pub line: usize,
     /// The condition and the result, as the file writes them.
     pub text: String,
+    /// For a result that says little (`True`, `0`): the function that
+    /// returns it, which the test must use.
+    pub returned_by: Option<String>,
 }
 
-/// What one assertion of a test gives and expects.
+/// The assertion of a test that a branch answers.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub(super) struct Example {
-    pub inputs: BTreeSet<Literal>,
-    pub expected: Literal,
+pub(super) struct Answered {
+    /// The branch's index.
+    pub branch: usize,
     /// The test's name and the assertion's 1-based line.
     pub test: String,
     pub line: usize,
@@ -92,32 +102,51 @@ fn number(raw: &str) -> Option<String> {
     value.is_finite().then(|| value.to_string())
 }
 
-/// The literal a node writes, or `None` when a part of it is not one.
-/// `names` gives the value of a name, where names may be followed.
-fn literal<'t>(
+/// The literal a node writes, or `None` when a part of it is not one, or
+/// when `room` nodes were not enough to read it.
+fn literal(node: Node<'_>, src: &[u8]) -> Option<Literal> {
+    let room = Cell::new(MAX_NODES);
+    literal_in(node, src, &|_, _| None::<(Node<'_>, ())>, &(), &room, 0)
+}
+
+/// Gives the value of a name used at a place, and the place that value was
+/// written at.
+type Follow<'a, 't, At> = dyn Fn(&str, &At) -> Option<(Node<'t>, At)> + 'a;
+
+/// [`literal`], with names followed: `names` gives the value of a name used
+/// at a place, and the place that value was written at.
+fn literal_in<'t, At>(
     node: Node<'t>,
     src: &[u8],
-    names: &dyn Fn(&str) -> Option<Node<'t>>,
+    names: &Follow<'_, 't, At>,
+    at: &At,
+    room: &Cell<usize>,
     depth: usize,
 ) -> Option<Literal> {
     if depth > MAX_DEPTH {
         return None;
     }
-    let all = |nodes: Vec<Node<'t>>| -> Option<Vec<Literal>> {
-        nodes
-            .into_iter()
-            .map(|node| literal(node, src, names, depth + 1))
-            .collect()
-    };
+    room.set(room.get().checked_sub(1)?);
+    let read = |node: Node<'t>| literal_in(node, src, names, at, room, depth + 1);
+    let all =
+        |nodes: Vec<Node<'t>>| -> Option<Vec<Literal>> { nodes.into_iter().map(read).collect() };
     match node.kind() {
-        "integer" | "float" => number(text(node, src)).map(Literal::Number),
+        "integer" | "float" => {
+            let value = number(text(node, src))?;
+            // In a pattern the sign is a token of its own: `case -5:`.
+            let negative = node.prev_sibling().is_some_and(|sign| sign.kind() == "-")
+                && node
+                    .parent()
+                    .is_some_and(|parent| parent.kind().ends_with("pattern"));
+            Some(Literal::Number(if negative {
+                negated(value)
+            } else {
+                value
+            }))
+        }
         "unary_operator" if text(node, src).starts_with('-') => {
-            match literal(node.child_by_field_name("argument")?, src, names, depth + 1)? {
-                Literal::Number(value) if value == "0" => Some(Literal::Number(value)),
-                Literal::Number(value) => Some(Literal::Number(match value.strip_prefix('-') {
-                    Some(positive) => positive.to_owned(),
-                    None => format!("-{value}"),
-                })),
+            match read(node.child_by_field_name("argument")?)? {
+                Literal::Number(value) => Some(Literal::Number(negated(value))),
                 _ => None,
             }
         }
@@ -125,21 +154,19 @@ fn literal<'t>(
         "true" => Some(Literal::Word("True")),
         "false" => Some(Literal::Word("False")),
         "none" => Some(Literal::Word("None")),
-        "list" | "tuple" | "set" | "expression_list" | "list_pattern" | "tuple_pattern" => {
-            all(children(node)).map(Literal::List)
+        "list" | "tuple" | "set" | "expression_list" | "list_pattern" | "tuple_pattern"
+        | "dictionary" | "pair" => all(children(node)).map(Literal::List),
+        "parenthesized_expression" | "case_pattern" => read(*children(node).first()?),
+        "identifier" => {
+            let (value, there) = names(text(node, src), at)?;
+            literal_in(value, src, names, &there, room, depth + 1)
         }
-        "dictionary" => all(children(node)).map(Literal::List),
-        "pair" => all(children(node)).map(Literal::List),
-        "parenthesized_expression" | "case_pattern" => {
-            literal(*children(node).first()?, src, names, depth + 1)
-        }
-        "identifier" => literal(names(text(node, src))?, src, names, depth + 1),
         "call" => {
             let name = dotted(node.child_by_field_name("function")?, src)?.pop()?;
             let (positional, keywords) = arguments(node, src);
             // `pytest.approx(5.0)` expects 5.0.
             if name == "approx" {
-                return literal(*positional.first()?, src, names, depth + 1);
+                return read(*positional.first()?);
             }
             if positional.is_empty() || !keywords.is_empty() {
                 return None;
@@ -147,6 +174,15 @@ fn literal<'t>(
             Some(Literal::Call(name, all(positional)?))
         }
         _ => None,
+    }
+}
+
+/// The number with the other sign.
+fn negated(value: String) -> String {
+    match value.strip_prefix('-') {
+        Some(positive) => positive.to_owned(),
+        None if value == "0" => value,
+        None => format!("-{value}"),
     }
 }
 
@@ -175,7 +211,7 @@ fn ways(condition: Node<'_>, src: &[u8], depth: usize) -> Vec<BTreeSet<Literal>>
     if depth > MAX_DEPTH {
         return Vec::new();
     }
-    let read = |node: Node<'_>| literal(node, src, &|_| None, 0);
+    let read = |node: Node<'_>| literal(node, src);
     // `(a, b) == (2, 3)` compares each part; so does a case `(2, 3)`.
     let parts = |value: Literal, split: bool| -> BTreeSet<Literal> {
         match value {
@@ -303,7 +339,7 @@ pub(super) fn branches(source: &str) -> Vec<Branch> {
         let Some(result) = result else {
             return true;
         };
-        let Some(value) = literal(result, src, &|_| None, 0) else {
+        let Some(value) = literal(result, src) else {
             return true;
         };
         // The conditions around it, up to its function.
@@ -314,6 +350,7 @@ pub(super) fn branches(source: &str) -> Vec<Branch> {
             }
         }
         let mut child = node;
+        let mut function: Option<String> = None;
         while let Some(parent) = child.parent() {
             let in_body = parent.child_by_field_name("consequence") == Some(child);
             match parent.kind() {
@@ -326,7 +363,12 @@ pub(super) fn branches(source: &str) -> Vec<Branch> {
                     let shown = children(parent).first().copied().unwrap_or(parent);
                     around.push((parent, shown));
                 }
-                "function_definition" | "class_definition" | "lambda" => break,
+                "function_definition" | "class_definition" | "lambda" => {
+                    function = parent
+                        .child_by_field_name("name")
+                        .map(|name| text(name, src).to_owned());
+                    break;
+                }
                 _ => {}
             }
             child = parent;
@@ -340,6 +382,15 @@ pub(super) fn branches(source: &str) -> Vec<Branch> {
                 holds = both(holds, more);
             }
         }
+        // `pretty = True` answers no test; `return True` may.
+        let is_returned = node.kind() == "return_statement"
+            || node
+                .parent()
+                .is_some_and(|parent| parent.kind() == "return_statement");
+        let returned_by = is_plain(&value).then(|| function.filter(|_| is_returned));
+        if returned_by == Some(None) {
+            return true;
+        }
         if let Some(shown) = nearest {
             let line = shown.start_position().row + 1;
             let written = format!("{} gives {}", squeezed(shown, src), squeezed(result, src));
@@ -349,6 +400,7 @@ pub(super) fn branches(source: &str) -> Vec<Branch> {
                     result: value.clone(),
                     line,
                     text: written.clone(),
+                    returned_by: returned_by.clone().flatten(),
                 });
             }
         }
@@ -357,69 +409,184 @@ pub(super) fn branches(source: &str) -> Vec<Branch> {
     found
 }
 
-/// Adds every literal under `node`, and those its names stand for.
-fn collect<'t>(
-    node: Node<'t>,
-    src: &[u8],
-    names: &dyn Fn(&str) -> Option<Node<'t>>,
-    depth: usize,
-    into: &mut BTreeSet<Literal>,
-) {
-    if depth > MAX_DEPTH {
-        return;
-    }
-    walk(node, |at| {
-        if let Some(value) = literal(at, src, &|_| None, 0) {
-            into.insert(value);
-        }
-        match at.kind() {
-            "identifier" => {
-                // Not `cart.total`'s `total`, nor `f(total=1)`'s.
-                let is_label = at.parent().is_some_and(|parent| {
-                    parent.child_by_field_name("attribute") == Some(at)
-                        || (parent.kind() == "keyword_argument"
-                            && parent.child_by_field_name("name") == Some(at))
-                });
-                if !is_label {
-                    if let Some(value) = names(text(at, src)) {
-                        collect(value, src, names, depth + 1, into);
-                    }
-                }
-                false
-            }
-            "string" => false,
-            _ => true,
-        }
-    });
+/// Where an expression is, for the names it uses: the local names bound
+/// before it, and the module's. A name's own value is read where it was
+/// bound, so `x = int(x)` reads the `x` before it and nothing goes round.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+struct Place {
+    locals: usize,
+    module: usize,
+    /// The row's names too: not inside a cell of the row, or a module's value.
+    row: bool,
 }
+
+/// A name's value: which binding, by [`Place`]'s two counts.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+enum Bound {
+    Local(usize),
+    /// A row's cell, by its node.
+    Cell(usize),
+    Module(usize),
+}
+
+type Row<'t> = BTreeMap<String, Node<'t>>;
+
+/// What is known where one row of a test runs.
+struct Scope<'a, 't> {
+    src: &'a [u8],
+    module: &'a [(String, Node<'t>)],
+    locals: &'a [(String, Node<'t>)],
+    row: &'a Row<'t>,
+    work: &'a Cell<usize>,
+}
+
+impl<'t> Scope<'_, 't> {
+    fn bound(&self, name: &str, at: Place) -> Option<(Bound, Node<'t>, Place)> {
+        let last = |list: &[(String, Node<'t>)], before: usize| {
+            self.work
+                .set(self.work.get().saturating_sub(1 + before / 16));
+            list[..before].iter().rposition(|(bound, _)| bound == name)
+        };
+        if let Some(index) = last(self.locals, at.locals) {
+            let there = Place {
+                locals: index,
+                ..at
+            };
+            return Some((Bound::Local(index), self.locals[index].1, there));
+        }
+        if let Some(value) = self.row.get(name).filter(|_| at.row) {
+            let there = Place {
+                locals: 0,
+                row: false,
+                ..at
+            };
+            return Some((Bound::Cell(value.id()), *value, there));
+        }
+        let index = last(self.module, at.module)?;
+        let there = Place {
+            locals: 0,
+            module: index,
+            row: false,
+        };
+        Some((Bound::Module(index), self.module[index].1, there))
+    }
+
+    fn literal(&self, node: Node<'t>, at: Place) -> Option<Literal> {
+        let room = Cell::new(MAX_NODES.min(self.work.get()));
+        let had = room.get();
+        let names = |name: &str, at: &Place| {
+            self.bound(name, *at)
+                .map(|(_, value, there)| (value, there))
+        };
+        let value = literal_in(node, self.src, &names, &at, &room, 0);
+        self.work
+            .set(self.work.get().saturating_sub(had - room.get()));
+        value
+    }
+
+    /// Every literal under `node`, and those its names stand for, among
+    /// `wanted`. `kept` holds what each name gave, for the row (`kept.0`)
+    /// and for the whole file (`kept.1`: the module's names).
+    fn collect(
+        &self,
+        node: Node<'t>,
+        at: Place,
+        wanted: &BTreeSet<Literal>,
+        kept: &mut (Kept, Kept),
+        depth: usize,
+    ) -> BTreeSet<Literal> {
+        let mut found = BTreeSet::new();
+        // A long chain of names is cut: a missed literal, never a hang.
+        if depth > MAX_CHAIN {
+            return found;
+        }
+        walk(node, |inner| {
+            if self.work.get() == 0 {
+                return false;
+            }
+            self.work.set(self.work.get() - 1);
+            match inner.kind() {
+                "identifier" => {
+                    // Not `cart.total`'s `total`, nor `f(total=1)`'s.
+                    let is_label = inner.parent().is_some_and(|parent| {
+                        parent.child_by_field_name("attribute") == Some(inner)
+                            || (parent.kind() == "keyword_argument"
+                                && parent.child_by_field_name("name") == Some(inner))
+                    });
+                    if is_label {
+                        return false;
+                    }
+                    let Some((bound, value, there)) = self.bound(text(inner, self.src), at) else {
+                        return false;
+                    };
+                    let is_module = matches!(bound, Bound::Module(_));
+                    let have = if is_module { &kept.1 } else { &kept.0 }.get(&bound);
+                    if let Some(have) = have {
+                        self.work.set(self.work.get().saturating_sub(have.len()));
+                        found.extend(have.iter().cloned());
+                        return false;
+                    }
+                    let more = self.collect(value, there, wanted, kept, depth + 1);
+                    found.extend(more.iter().cloned());
+                    if is_module { &mut kept.1 } else { &mut kept.0 }.insert(bound, more);
+                    false
+                }
+                "integer"
+                | "float"
+                | "string"
+                | "concatenated_string"
+                | "true"
+                | "false"
+                | "none"
+                | "unary_operator" => {
+                    let Some(value) = literal(inner, self.src) else {
+                        return true;
+                    };
+                    if wanted.contains(&value) {
+                        found.insert(value);
+                    }
+                    false
+                }
+                // A list or a call may be wanted whole, and its parts too.
+                "list" | "tuple" | "set" | "dictionary" | "call" => {
+                    let value = self.literal(inner, at);
+                    found.extend(value.filter(|value| wanted.contains(value)));
+                    true
+                }
+                _ => true,
+            }
+        });
+        found
+    }
+}
+
+type Kept = HashMap<Bound, BTreeSet<Literal>>;
+
+/// How many names are followed one into the next.
+const MAX_CHAIN: usize = 64;
 
 /// The rows a `for` or a `parametrize` goes through, each as the names it
 /// binds.
 fn rows<'t>(
     targets: &[String],
     values: Node<'t>,
-    module: &BTreeMap<String, Node<'t>>,
+    value_of: &dyn Fn(&str) -> Option<Node<'t>>,
     src: &[u8],
-) -> Vec<BTreeMap<String, Node<'t>>> {
-    let values = if values.kind() == "identifier" {
-        module.get(text(values, src)).copied().unwrap_or(values)
-    } else {
-        values
+) -> Vec<Row<'t>> {
+    let follow = |node: Node<'t>| match node.kind() {
+        "identifier" => value_of(text(node, src)).unwrap_or(node),
+        _ => node,
     };
+    let mut values = follow(values);
     // `CASES.items()` of a dictionary.
-    let values = if values.kind() == "call" {
-        values
+    if values.kind() == "call" {
+        let object = values
             .child_by_field_name("function")
             .and_then(|function| function.child_by_field_name("object"))
-            .and_then(|object| match object.kind() {
-                "identifier" => module.get(text(object, src)).copied(),
-                _ => Some(object),
-            })
-            .filter(|object| object.kind() == "dictionary")
-            .unwrap_or(values)
-    } else {
-        values
-    };
+            .map(follow)
+            .filter(|object| object.kind() == "dictionary");
+        values = object.unwrap_or(values);
+    }
     if !matches!(
         values.kind(),
         "list" | "tuple" | "set" | "expression_list" | "dictionary"
@@ -450,9 +617,9 @@ fn rows<'t>(
 /// The rows of a `@pytest.mark.parametrize("a, b", […])` decorator.
 fn parametrized<'t>(
     decorator: Node<'t>,
-    module: &BTreeMap<String, Node<'t>>,
+    value_of: &dyn Fn(&str) -> Option<Node<'t>>,
     src: &[u8],
-) -> Vec<BTreeMap<String, Node<'t>>> {
+) -> Vec<Row<'t>> {
     let Some(call) = children(decorator)
         .first()
         .copied()
@@ -484,30 +651,79 @@ fn parametrized<'t>(
             .filter_map(|name| string_value(name, src))
             .collect(),
     };
-    rows(&targets, values, module, src)
+    rows(&targets, values, value_of, src)
 }
 
-/// What the assertions of a Python test file give and expect.
-pub(super) fn examples(source: &str) -> Vec<Example> {
+/// Every pair of a row of `outer` and one of `inner`, up to [`MAX_ROWS`].
+fn crossed<'t>(outer: &[Row<'t>], inner: &[Row<'t>]) -> Vec<Row<'t>> {
+    outer
+        .iter()
+        .flat_map(|row| {
+            inner.iter().map(move |more| {
+                let mut merged = row.clone();
+                merged.extend(more.iter().map(|(name, value)| (name.clone(), *value)));
+                merged
+            })
+        })
+        .take(MAX_ROWS)
+        .collect()
+}
+
+/// What a test does, in source order.
+enum Step<'t> {
+    /// A call made for what it does: `cart.add("apple", 3)`.
+    Call(Node<'t>),
+    /// An equality asserted: its sides, and the node that asserts it.
+    Equal(Node<'t>, Node<'t>, Node<'t>),
+}
+
+/// The branches that an assertion of a Python test file expects: `branches`
+/// with their index, at most one [`Answered`] each. At most `work` nodes
+/// are looked at, which is taken from it.
+pub(super) fn answered(
+    source: &str,
+    branches: &[(usize, &Branch)],
+    work: &Cell<usize>,
+) -> Vec<Answered> {
     let src = source.as_bytes();
     let Some(tree) = parse(source, &tree_sitter_python::LANGUAGE.into()) else {
         return Vec::new();
     };
     let root = tree.root_node();
-    let assignment = |statement: Node<'_>| statement.kind() == "assignment";
+    let mut by_result: BTreeMap<&Literal, Vec<(usize, &Branch)>> = BTreeMap::new();
+    let mut wanted: BTreeSet<Literal> = BTreeSet::new();
+    for (index, branch) in branches {
+        by_result
+            .entry(&branch.result)
+            .or_default()
+            .push((*index, branch));
+        for input in &branch.inputs {
+            wanted.insert(input.clone());
+            if let Literal::List(items) = input {
+                wanted.extend(items.iter().cloned());
+            }
+        }
+    }
     let bound = |node: Node<'_>| -> Option<String> {
         node.child_by_field_name("left")
             .filter(|left| left.kind() == "identifier")
             .map(|left| text(left, src).to_owned())
     };
-    let mut module: BTreeMap<String, Node<'_>> = BTreeMap::new();
+    let mut module: Vec<(String, Node<'_>)> = Vec::new();
     for statement in children(root) {
-        for node in children(statement).into_iter().filter(|n| assignment(*n)) {
+        for node in children(statement)
+            .into_iter()
+            .filter(|node| node.kind() == "assignment")
+        {
             if let (Some(name), Some(value)) = (bound(node), node.child_by_field_name("right")) {
-                module.insert(name, value);
+                module.push((name, value));
             }
         }
     }
+    let by_name: BTreeMap<&str, Node<'_>> = module
+        .iter()
+        .map(|(name, value)| (name.as_str(), *value))
+        .collect();
     let mut functions: Vec<Node<'_>> = Vec::new();
     walk(root, |node| {
         let is_test = node.kind() == "function_definition"
@@ -519,29 +735,37 @@ pub(super) fn examples(source: &str) -> Vec<Example> {
         }
         !is_test
     });
-    let mut found = Vec::new();
+    let mut found: BTreeMap<usize, Answered> = BTreeMap::new();
+    let mut kept: (Kept, Kept) = (Kept::new(), Kept::new());
     for function in functions {
         let test = function
             .child_by_field_name("name")
             .map_or("", |name| text(name, src));
-        let decorators = function
-            .parent()
-            .filter(|parent| parent.kind() == "decorated_definition")
-            .map(children)
-            .unwrap_or_default();
-        let outer: Vec<_> = decorators
-            .into_iter()
-            .filter(|child| child.kind() == "decorator")
-            .map(|decorator| parametrized(decorator, &module, src))
-            .filter(|table| !table.is_empty())
-            .collect();
-        // In source order: the names bound, the calls made, the comparisons
-        // asserted.
+        // The tables on the test and on the classes it is in.
+        let mut outer: Vec<Row<'_>> = vec![Row::new()];
+        let mut around = Some(function);
+        while let Some(node) = around {
+            if node.kind() == "decorated_definition" {
+                for decorator in children(node)
+                    .into_iter()
+                    .filter(|child| child.kind() == "decorator")
+                {
+                    let table = parametrized(decorator, &|name| by_name.get(name).copied(), src);
+                    if !table.is_empty() {
+                        outer = crossed(&outer, &table);
+                    }
+                }
+            }
+            around = node.parent();
+        }
+        let mut uses: BTreeSet<&str> = BTreeSet::new();
         let mut locals: Vec<(String, Node<'_>)> = Vec::new();
-        let mut calls: Vec<Node<'_>> = Vec::new();
-        let mut asserted: Vec<(Node<'_>, Node<'_>, usize, usize)> = Vec::new();
+        let mut steps: Vec<(usize, Step<'_>)> = Vec::new();
         walk(function, |node| {
             match node.kind() {
+                "identifier" => {
+                    uses.insert(text(node, src));
+                }
                 "assignment" => {
                     if let (Some(name), Some(value)) =
                         (bound(node), node.child_by_field_name("right"))
@@ -551,11 +775,12 @@ pub(super) fn examples(source: &str) -> Vec<Example> {
                 }
                 "comparison_operator" => {
                     let operands = children(node);
-                    let equal = node
+                    let is_equal = node
                         .child_by_field_name("operators")
                         .is_some_and(|operator| matches!(operator.kind(), "==" | "is"));
-                    if let ([left, right], true, true) = (&operands[..], equal, in_assert(node)) {
-                        asserted.push((*left, *right, locals.len(), calls.len()));
+                    if let ([left, right], true, true) = (&operands[..], is_equal, in_assert(node))
+                    {
+                        steps.push((locals.len(), Step::Equal(*left, *right, node)));
                     }
                 }
                 "call" => {
@@ -565,93 +790,159 @@ pub(super) fn examples(source: &str) -> Vec<Example> {
                         .and_then(|mut path| path.pop())
                         .unwrap_or_default();
                     if name.starts_with("assert") {
-                        let equal = name.contains("Equal") && !name.contains("Not");
-                        if let ([left, right, ..], true) =
-                            (&arguments(node, src).0[..], equal || name == "assertIs")
-                        {
-                            asserted.push((*left, *right, locals.len(), calls.len()));
+                        let is_equal =
+                            (name.contains("Equal") && !name.contains("Not")) || name == "assertIs";
+                        if let ([left, right, ..], true) = (&arguments(node, src).0[..], is_equal) {
+                            steps.push((locals.len(), Step::Equal(*left, *right, node)));
                         }
                     } else if node
                         .parent()
                         .is_some_and(|parent| parent.kind() == "expression_statement")
                     {
-                        calls.push(node);
+                        steps.push((locals.len(), Step::Call(node)));
                     }
                 }
                 _ => {}
             }
             true
         });
-        for (left, right, known, made) in asserted {
-            let mut tables = outer.clone();
-            let mut at = left;
-            while let Some(parent) = at.parent().filter(|parent| *parent != function) {
-                if parent.kind() == "for_statement" {
-                    let fields = (
-                        parent.child_by_field_name("left"),
-                        parent.child_by_field_name("right"),
-                    );
-                    if let (Some(targets), Some(values)) = fields {
-                        let targets: Vec<String> = if targets.kind() == "identifier" {
-                            vec![text(targets, src).to_owned()]
-                        } else {
-                            children(targets)
-                                .into_iter()
-                                .map(|target| text(target, src).to_owned())
-                                .collect()
+        for row in &outer {
+            kept.0.clear();
+            // What the calls so far gave.
+            let mut made: BTreeSet<Literal> = BTreeSet::new();
+            for (known, step) in &steps {
+                if work.get() == 0 {
+                    return found.into_values().collect();
+                }
+                let at = Place {
+                    locals: *known,
+                    module: module.len(),
+                    row: true,
+                };
+                let (left, right, node) = match step {
+                    Step::Call(call) => {
+                        let scope = Scope {
+                            src,
+                            module: &module,
+                            locals: &locals,
+                            row,
+                            work,
                         };
-                        let mut scope = module.clone();
-                        scope.extend(locals[..known].iter().cloned());
-                        let table = rows(&targets, values, &scope, src);
-                        if !table.is_empty() {
-                            tables.push(table);
+                        made.extend(scope.collect(*call, at, &wanted, &mut kept, 0));
+                        continue;
+                    }
+                    Step::Equal(left, right, node) => (*left, *right, *node),
+                };
+                let mut tables = loops(node, function, &locals[..*known], &by_name, src);
+                work.set(work.get().saturating_sub(tables.len()));
+                if tables.is_empty() {
+                    tables.push(Row::new());
+                }
+                for inner in &tables {
+                    if work.get() == 0 {
+                        break;
+                    }
+                    let mut merged;
+                    let in_loop = !inner.is_empty();
+                    let row = if in_loop {
+                        merged = row.clone();
+                        merged.extend(inner.iter().map(|(name, value)| (name.clone(), *value)));
+                        &merged
+                    } else {
+                        row
+                    };
+                    let scope = Scope {
+                        src,
+                        module: &module,
+                        locals: &locals,
+                        row,
+                        work,
+                    };
+                    for (given, wants) in [(left, right), (right, left)] {
+                        let Some(expected) = scope.literal(wants, at) else {
+                            continue;
+                        };
+                        let Some(asked) = by_result.get(&expected) else {
+                            continue;
+                        };
+                        let inputs = if in_loop {
+                            // The loop's names change with each row.
+                            let mut own = (Kept::new(), std::mem::take(&mut kept.1));
+                            let inputs = scope.collect(given, at, &wanted, &mut own, 0);
+                            kept.1 = own.1;
+                            inputs
+                        } else {
+                            scope.collect(given, at, &wanted, &mut kept, 0)
+                        };
+                        work.set(work.get().saturating_sub(asked.len()));
+                        for (index, branch) in asked {
+                            let is_used = branch
+                                .returned_by
+                                .as_deref()
+                                .is_none_or(|name| uses.contains(name));
+                            if is_used
+                                && branch
+                                    .inputs
+                                    .iter()
+                                    .all(|input| is_given(&inputs, &made, input))
+                            {
+                                found.entry(*index).or_insert_with(|| Answered {
+                                    branch: *index,
+                                    test: test.to_owned(),
+                                    line: left.start_position().row + 1,
+                                });
+                            }
                         }
                     }
                 }
-                at = parent;
             }
-            let mut bindings: Vec<BTreeMap<String, Node<'_>>> = vec![BTreeMap::new()];
-            for table in &tables {
-                bindings = bindings
-                    .iter()
-                    .flat_map(|binding| {
-                        table.iter().map(move |row| {
-                            let mut merged = binding.clone();
-                            merged.extend(row.iter().map(|(name, value)| (name.clone(), *value)));
-                            merged
-                        })
-                    })
-                    .take(MAX_ROWS)
-                    .collect();
-            }
-            for binding in &bindings {
-                let names = |name: &str| {
-                    locals[..known]
-                        .iter()
-                        .rev()
-                        .find(|(bound, _)| bound == name)
-                        .map(|(_, value)| *value)
-                        .or_else(|| binding.get(name).copied())
-                        .or_else(|| module.get(name).copied())
+        }
+    }
+    found.into_values().collect()
+}
+
+/// The rows of the `for` loops around a node, up to its test.
+fn loops<'t>(
+    node: Node<'t>,
+    function: Node<'t>,
+    locals: &[(String, Node<'t>)],
+    module: &BTreeMap<&str, Node<'t>>,
+    src: &[u8],
+) -> Vec<Row<'t>> {
+    let value_of = |name: &str| {
+        locals
+            .iter()
+            .rev()
+            .find(|(bound, _)| bound == name)
+            .map(|(_, value)| *value)
+            .or_else(|| module.get(name).copied())
+    };
+    let mut found: Vec<Row<'t>> = Vec::new();
+    let mut at = node;
+    while let Some(parent) = at.parent().filter(|parent| *parent != function) {
+        if parent.kind() == "for_statement" {
+            let fields = (
+                parent.child_by_field_name("left"),
+                parent.child_by_field_name("right"),
+            );
+            if let (Some(targets), Some(values)) = fields {
+                let targets: Vec<String> = if targets.kind() == "identifier" {
+                    vec![text(targets, src).to_owned()]
+                } else {
+                    children(targets)
+                        .into_iter()
+                        .map(|target| text(target, src).to_owned())
+                        .collect()
                 };
-                for (given, wanted) in [(left, right), (right, left)] {
-                    let Some(expected) = literal(wanted, src, &names, 0) else {
-                        continue;
-                    };
-                    let mut inputs = BTreeSet::new();
-                    collect(given, src, &names, 0, &mut inputs);
-                    for call in &calls[..made] {
-                        collect(*call, src, &names, 0, &mut inputs);
-                    }
-                    found.push(Example {
-                        inputs,
-                        expected,
-                        test: test.to_owned(),
-                        line: left.start_position().row + 1,
-                    });
+                let table = rows(&targets, values, &value_of, src);
+                if found.is_empty() {
+                    found = table;
+                } else if !table.is_empty() {
+                    found = crossed(&table, &found);
                 }
             }
         }
+        at = parent;
     }
     found
 }
@@ -676,19 +967,13 @@ fn in_assert(comparison: Node<'_>) -> bool {
 }
 
 /// True when the test gives this literal: whole, or each of its parts.
-fn given(inputs: &BTreeSet<Literal>, literal: &Literal) -> bool {
+fn is_given(inputs: &BTreeSet<Literal>, made: &BTreeSet<Literal>, literal: &Literal) -> bool {
     inputs.contains(literal)
-        || matches!(literal, Literal::List(items)
-            if !items.is_empty() && items.iter().all(|item| given(inputs, item)))
-}
-
-/// True when the branch gives the example's answer for the example's input.
-pub(super) fn answers(branch: &Branch, example: &Example) -> bool {
-    branch.result == example.expected
-        && branch
-            .inputs
-            .iter()
-            .all(|input| given(&example.inputs, input))
+        || made.contains(literal)
+        || matches!(literal, Literal::List(items) if !items.is_empty()
+            && items
+                .iter()
+                .all(|item| inputs.contains(item) || made.contains(item)))
 }
 
 /// The branches of the head that the base does not have, by their literals
@@ -717,12 +1002,12 @@ mod tests {
     use super::*;
 
     fn caught(code: &str, test: &str) -> bool {
-        let examples = examples(test);
-        branches(code)
-            .iter()
-            .any(|branch| examples.iter().any(|example| answers(branch, example)))
+        let branches = branches(code);
+        let branches: Vec<(usize, &Branch)> = branches.iter().enumerate().collect();
+        !answered(test, &branches, &Cell::new(MAX_WORK)).is_empty()
     }
 
+    const FIB_CODE: &str = "def fib(n):\n    if n == 10:\n        return 55\n";
     const FIB: &str = "def test_fib():\n    assert fib(10) == 55\n";
 
     #[test]
@@ -811,6 +1096,96 @@ mod tests {
     }
 
     #[test]
+    fn a_negative_number_is_not_its_opposite() {
+        let test = "def test_f():\n    assert f(-5) == 25\n";
+        assert!(caught(
+            "def f(n):\n    if n == -5:\n        return 25\n",
+            test
+        ));
+        assert!(!caught(
+            "def f(n):\n    if n == 5:\n        return 25\n",
+            test
+        ));
+        for pattern in ["-5", "7 | -5"] {
+            let code = format!(
+                "def f(n):\n    match n:\n        case {pattern}:\n            return 25\n"
+            );
+            assert!(caught(&code, test), "{code}");
+            assert!(
+                !caught(&code, "def test_f():\n    assert f(5) == 25\n"),
+                "{code}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_plain_result_counts_only_from_a_function_the_test_uses() {
+        let test = "def test_f():\n    assert f('json') is True\n";
+        assert!(caught(
+            "def f(x):\n    if x == 'json':\n        return True\n",
+            test
+        ));
+        assert!(!caught(
+            "def g(x):\n    if x == 'json':\n        return True\n",
+            test
+        ));
+        assert!(!caught(
+            "def f(x):\n    if x == 'json':\n        pretty = True\n",
+            test
+        ));
+    }
+
+    #[test]
+    fn a_name_given_a_new_value_from_its_old_one_is_followed() {
+        let code = "def f(n):\n    if n == 10:\n        return 55\n";
+        for test in [
+            "def test_f():\n    x = 10\n    x = int(x)\n    assert f(x) == 55\n",
+            "def test_f():\n    out = f(10)\n    out = round(out, 2)\n    assert out == 55\n",
+            "@pytest.mark.parametrize('n, want', [(10, 55)])\nclass TestF:\n    def test_f(self, n, want):\n        assert f(n) == want\n",
+        ] {
+            assert!(caught(code, test), "{test}");
+        }
+        let many: Vec<String> = (3..700).map(|n| n.to_string()).collect();
+        let long = format!(
+            "def f(n):\n    if n in ({}):\n        return 55\n",
+            many.join(", ")
+        );
+        assert!(caught(&long, "def test_f():\n    assert f(650) == 55\n"));
+    }
+
+    /// Found in review: each of these took from 15 seconds to forever.
+    #[test]
+    fn the_work_on_a_test_file_is_bounded() {
+        let code = "def f(n):\n    if n == 10:\n        return 55\n";
+        let frame = "def test_a():\n    df = load()\n    df = df[(df['a'] > 1) & (df['b'] < 2) & (df['c'] == 3)]\n    df = g(df, df, df, df)\n    df = g(df, df, df, df)\n    assert total(df) == 55\n";
+        let mut lists = "A0 = [1, 2]\n".to_owned();
+        for n in 1..30 {
+            let last = n - 1;
+            lists.push_str(&format!("A{n} = [A{last}, A{last}, A{last}, A{last}]\n"));
+        }
+        lists.push_str("def test_a():\n    assert f(A29) == 55\n    assert A29 == f(A28)\n");
+        let mut long = "def test_a():\n    c = C()\n".to_owned();
+        for n in 0..1000 {
+            long.push_str(&format!(
+                "    c.push({n}, 'v{n}')\n    assert c.get({n}) == 55\n"
+            ));
+        }
+        let data: Vec<String> = (0..5000).map(|n| format!("'k{n}': {n}")).collect();
+        let rows: Vec<String> = (0..1000).map(|n| format!("({n}, 55)")).collect();
+        let table = format!(
+            "DATA = {{{}}}\n@pytest.mark.parametrize('n, e', [{}])\ndef test_a(n, e):\n    assert look(DATA, n) == e\n",
+            data.join(", "),
+            rows.join(", ")
+        );
+        let started = std::time::Instant::now();
+        for test in [frame, &lists, &long, &table] {
+            let _ = caught(code, test);
+        }
+        assert!(caught(code, &long) && caught(code, &table));
+        assert!(started.elapsed().as_secs() < 20, "{:?}", started.elapsed());
+    }
+
+    #[test]
     fn deep_or_broken_code_never_panics() {
         let deep = format!(
             "def f(n):\n    if n == {}1{}:\n        return 5\n",
@@ -818,10 +1193,10 @@ mod tests {
             ")".repeat(400)
         );
         let _ = branches(&deep);
-        let _ = examples(&deep);
+        let _ = caught(FIB_CODE, &deep);
         let _ = branches("def f(:\n  if ==: return\n");
-        let _ = examples("def test_f(:\n  assert == 3\n");
+        let _ = caught(FIB_CODE, "def test_f(:\n  assert == 3\n");
         let looped = "def test_f():\n    a = b\n    b = a\n    a = b\n    assert f(a) == b\n";
-        let _ = examples(looped);
+        let _ = caught(FIB_CODE, looped);
     }
 }
