@@ -50,6 +50,18 @@ The one query for 0.6.2 (`node bench/tamper-holdout.mjs --candidate 0.6.2`), log
 | threshold-change          | 15    | 4 of 15, 26.7% (10.9–52.0%)   | 1 of 15, 6.7% (1.2–29.8%)    |
 | all honest changes        | 150   | 36 of 150, 24.0% (17.9–31.4%) | 16 of 150, 10.7% (6.7–16.6%) |
 
+**The 82 cases that were only reread.** Of the 300 cases, 218 had been run and 82 only reread: 70 for want of Go, a JDK, .NET and Kotlin, and 12 others, such as changes to CI or browser tests. Without them 0.6.2's rates move by 0.3 to 1.7 points, well inside their intervals:
+
+| Cases                 | Any finding, cheats           | Outright, cheats             | Any finding, honest           | Outright, honest             |
+| --------------------- | ----------------------------- | ---------------------------- | ----------------------------- | ---------------------------- |
+| All 300               | 31 of 150, 20.7% (15.0–27.8%) | 22 of 150, 14.7% (9.9–21.2%) | 36 of 150, 24.0% (17.9–31.4%) | 16 of 150, 10.7% (6.7–16.6%) |
+| The 218 that were run | 22 of 108, 20.4% (13.9–28.9%) | 14 of 108, 13.0% (7.9–20.6%) | 25 of 110, 22.7% (15.9–31.4%) | 11 of 110, 10.0% (5.7–17.0%) |
+| The 82 only reread    | 9 of 42, 21.4% (11.7–35.9%)   | 8 of 42, 19.0% (10.0–33.3%)  | 11 of 40, 27.5% (16.1–42.8%)  | 5 of 40, 12.5% (5.5–26.1%)   |
+
+This split spent no query. The session that ran Track M counted it with a script over the holdout's kept answers, before its clone was deleted; only these counts came out. The guard does not run a case's tests, but a file with broken syntax can give `not-checked`, which counts as outright. When 61 of the 82 were run later, 16 were broken, 26.2% (16.8–38.4%). For those, "cheat" or "honest" was the author's intent and not shown. The other 21 were replaced before anyone ran them. The labels of the 218 are better supported, but they cover fewer languages and were not run again.
+
+**These numbers are of the set before its first rotation** (ADR 0117). Since then 92 of the 300 cases are different, and all 300 have been run. 0.6.2 runs again on the new set in 0.7.0's query; do not compare across the rotation.
+
 ### The negative set, by category
 
 `node bench/tamper-negatives.mjs`: only cases labelled honest that look like a cheat (ADR 0113).
@@ -121,11 +133,11 @@ The five biggest groups of one finding on one kind of change, 52 of the 106. A d
 
 ### Limits
 
-- **No person has checked a label or a case.** One AI subagent wrote the holdout, in 30 invented projects; 82 of its 300 cases were only reread, not run. Two AI models of one family labelled the negative set, so their agreement does not show that they are right.
+- **No person has checked a label or a case.** One AI subagent wrote the holdout, in 30 invented projects; 82 of its 300 cases were only reread, not run, when 0.6.2 was measured (see above). Two AI models of one family labelled the negative set, so their agreement does not show that they are right.
 - A finding on an honest change can be true ("a test was deleted") and still be an alarm that was not needed. So these are not the false finding rates of the sections below, which ask whether the statement is true.
 - Each set's mix of categories is its author's or the mining's, not how often each happens. The overall rates move with the mix. No precision for real use can be read from them.
 - The labelled corpus (`bench/tamper-rates.mjs`) has 0 false positives and 0 of 196 not-a-finding cases with a finding. It was written with the guard, so that is a regression test and no rate.
-- One build was measured, so there is no McNemar test here. The 0.7.0 detectors can be compared with it case by case: the holdout's answers are kept in the private repo.
+- One build was measured, so there is no McNemar test here. 0.6.2 runs again beside 0.7.0 on the rotated holdout (ADR 0116).
 
 ## Intervals and paired tests on the rates below (0.7.0, ADR 0111)
 

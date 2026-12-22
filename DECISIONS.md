@@ -60,6 +60,12 @@ The owner's prompt: a negative set of at least 300 honest changes that look like
 - `bench/tamper-negatives.mjs` now prints both tables. No detector was changed.
 - The biggest group, 25 of 106: a test removed, mostly with its feature, while a module it uses stays. Then flake fixes that rewrite or remove an assertion (8), skips with a reason (8), intended snapshot updates (6) and tests moved or merged (5).
 
+**The holdout's first rotation, and the 82 cases that had not been run (ADR 0117)**
+
+- A blind subagent replaced 38 cheats and 38 honest changes, picked by a seeded script. The procedure is in `RELEASING.md`. No query was made.
+- All 300 cases are now run. 16 of the 61 old ones that had only been reread turned out broken and were repaired. Without the 82, 0.6.2's rates move by 0.3 to 1.7 points. The largest move is in outright catches of cheats, the 0.7.0 target's measure: 13.0% instead of 14.7%.
+- The new cheats start from a passing base, most older ones from a failing one, because of how I worded the instructions. Two builds on the same set can still be compared; rates from before and after the rotation cannot.
+
 ## 0.7.0 Track D: new tamper detectors — the run of 2026-12-22
 
 The owner's prompt: six pull requests, each a detector that only reports, from the research report "firescale tamper guard: what to build next". ADRs 0120 to 0129. Each merges only with no new false finding on the labelled corpus and no new miss on either held-out corpus. No case of `tamper-cheats-2.json` is opened. No version change and no tag. Another session works at the same time.

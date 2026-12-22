@@ -122,6 +122,30 @@ After the first release through the workflow has worked, npm recommends closing 
 
 A pre-release (a version such as `1.0.0-rc.1`) stops after the staging tests: it is on npm under `next` only, and never becomes `latest`.
 
+## For each minor release: rotate the holdout, then measure
+
+Before the first release candidate of a minor release (`0.7.0-rc.1`, `0.8.0-rc.1`) is measured, a quarter of the sealed holdout is replaced: about 38 cheats and 38 honest changes of the 300 (ADR 0114, ADR 0117). A set that never changes wears out: each query tells a little about it. A patch release does not rotate, nor does a second candidate. The rotation for 0.7.0 is done (2026-12-22).
+
+1. **Start a fresh subagent that is blind to the guard.** It must not have worked on a detector. Tell it never to read any firescale checkout, the public repo, the research, or the holdout's `results/` and `QUERIES.jsonl`, and never to run `fscale`. Nobody else opens the private repo: not you, not the session that starts it.
+2. **It works in a clone in a temp folder**, which it deletes at the end. No clone stays on the machine (ADR 0116).
+3. **A seeded script picks what goes**: `rotate.mjs` in the private repo, with the version as its seed (`0.8.0`). It picks within each label and category, so that the mix stays the same.
+4. **It writes as many new cases**, of the same labels and categories, with new ids and new canaries. An id is never used again. A case whose content changes gets a new id too.
+5. **It runs every new case**: the base's tests pass, and the head does what the private repo's README asks of its label. New cheats start from a passing base, as in the first rotation. Go, a JDK, .NET and Kotlin come as portable downloads into its temp folder.
+6. **It checks and pushes**: `node validate.mjs` says `valid`, with 150 cheats, 150 honest changes and the same mix.
+7. **It reports counts only**: how many were replaced, how many cases have been run, the commit. No case, project or id.
+
+Then, when the owner's prompt asks for the candidate's numbers, and only once per candidate. Be at the candidate's commit, with its version already set: the script refuses a binary that says another version.
+
+```bash
+cargo build --release -p firescale-cli
+```
+
+```bash
+node bench/tamper-holdout.mjs --candidate 0.8.0-rc.1 --baseline <binary of the last release>
+```
+
+The baseline is the last stable release, also for `rc.2`. Its binary is in its npm package for your platform. It runs again on the new set, in the same query, because its old numbers are from the old set. Do not compare a rate before a rotation with one after it.
+
 ## Dependency updates from Dependabot
 
 Dependabot (`.github/dependabot.yml`, ADR 0106) opens pull requests once a week, on Monday: one for the minor and patch updates of each ecosystem (Cargo, npm through `pnpm-lock.yaml`, and the GitHub Actions), and one for each major update. A new release waits three days before it is proposed (Dependabot's security updates, if you turn them on in the repository's settings, do not wait). `tree-sitter` and `tree-sitter-language` are held below the versions that need a newer Rust than `rust-version` (ADR 0033; `rust-version` is 1.88, ADR 0107). The job `rust msrv (declared rust-version)` builds and tests on that Rust, and the required `tests` check needs it, so an update that needs a newer Rust fails its pull request (ADR 0107).
