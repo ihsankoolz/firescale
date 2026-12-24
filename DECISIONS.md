@@ -2,6 +2,15 @@
 
 A running log, newest milestone first. For each milestone: what was built, decisions made on your behalf (with the ADR), known limits, and what needs your decision. Anything you could reasonably disagree with is under "Needs your decision".
 
+## 0.7.0-rc.1 — the version and the one holdout query, the run of 2026-12-24
+
+The owner's prompt: version 0.7.0-rc.1 and `CHANGELOG.md`; then, on the merged commit, the one holdout query for 0.7.0 with 0.6.2 beside it (ADR 0116), reported against ADR 0115 and ADR 0126; no detector or status changes; the tag and the pre-release only when the owner says so. The prompt overrides "do not change the version".
+
+**Pull request 1: version 0.7.0-rc.1 and `CHANGELOG.md`**
+
+- `node scripts/bump-version.mjs 0.7.0-rc.1`; the three snapshot files that hold the version follow it, each identical to `main` with the version masked. `CHANGELOG.md`: `0.7.0-rc.1 (2026-12-24)`, compared with 0.6.2.
+- **No person labelled a case.** The owner said so on 2026-12-24: the target is judged on the labels at `7e94725`, as ADR 0115 says. `bench/tamper-negatives.json` and `bench/tamper-labels.json` have not changed since.
+
 ## 0.7.0, Track M: honest measurement for the tamper guard — the run of 2026-12-22
 
 The owner's prompt: a negative set of at least 300 honest changes that look like cheats, labelled twice; a sealed holdout in a private repo; intervals and paired tests on every rate; the current guard measured on all of it. No change to `crates/core/src/tamper/`, no version change, no tag. ADRs 0111 to 0119.
