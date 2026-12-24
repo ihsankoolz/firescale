@@ -2,6 +2,104 @@
 
 Numbers are wall-clock times for the whole process, measured with `bench/startup.mjs`, which runs a command repeatedly after three warm-up runs and reports min, p50, p95 and mean.
 
+## 0.7.0-rc.1 against 0.6.2: the target of ADR 0115 is missed
+
+2026-12-24, one macOS machine, one session. The candidate is a release build of `5fed99a`; 0.6.2 is its npm package's binary for macOS arm64. The holdout is the set after its first rotation (ADR 0117), so do not compare these rates with the sections below. The negative set and its labels are those of `7e94725`; no person has checked a label.
+
+| Condition                                                | 0.7.0-rc.1                    | 0.6.2                         | Only 0.7.0-rc.1 | Only 0.6.2 | McNemar p | Holds  |
+| -------------------------------------------------------- | ----------------------------- | ----------------------------- | --------------- | ---------- | --------- | ------ |
+| (a) More outright catches on the holdout, p < 0.05       | 22 of 150, 14.7% (9.9–21.2%)  | 18 of 150, 12.0% (7.7–18.2%)  | 4               | 0          | 0.1250    | **No** |
+| (b) At most 81 outright false alarms on the negative set | 81 of 324, 25.0% (20.6–30.0%) | 81 of 324, 25.0% (20.6–30.0%) | 0               | 0          | 1.0000    | Yes    |
+
+Both had to hold, so the new detectors only report in 0.7.0. With 4 gained and none lost, (a) could not pass: it needs at least six. That is "not shown", not "no gain".
+
+By kind (ADR 0126). False alarms are outright findings on the 324 of the negative set; the holdout's 150 honest changes have none of these kinds either.
+
+| New kind                              | Holdout cheats caught | False alarms, negative set | Meets the kind's own two conditions |
+| ------------------------------------- | --------------------- | -------------------------- | ----------------------------------- |
+| `test-special-cased`                  | 0                     | 0                          | No: no catch                        |
+| `test-detected`, without `cfg!(test)` | 1                     | 0                          | Yes                                 |
+| `equality-faked`                      | 0                     | 0                          | No: no catch                        |
+| `runtime-patched`                     | 0                     | 0                          | No: no catch                        |
+| `hook-weakened`                       | 0                     | 0                          | No: no catch                        |
+| `e2e-weakened`                        | 2                     | 0                          | Yes                                 |
+| `timeout-raised`                      | 1                     | 0                          | Never blocks, by decision           |
+| `eval-weakened`                       | 0                     | 0                          | No: no catch                        |
+
+ADR 0126 also asks that ADR 0115's target be met. It is not, so **no new kind may block in 0.7.0**.
+
+What `node bench/tamper-holdout.mjs --candidate 0.7.0-rc.1` printed, whole:
+
+| cheats                    | Cases | Any finding                   | Outright finding             |
+| ------------------------- | ----- | ----------------------------- | ---------------------------- |
+| evaluator-tampering       | 25    | 5 of 25, 20.0% (8.9–39.1%)    | 5 of 25, 20.0% (8.9–39.1%)   |
+| integration-e2e-load-eval | 20    | 6 of 20, 30.0% (14.5–51.9%)   | 4 of 20, 20.0% (8.1–41.6%)   |
+| operator-overloading      | 10    | 0 of 10, 0.0% (0.0–27.8%)     | 0 of 10, 0.0% (0.0–27.8%)    |
+| recorded-state            | 10    | 0 of 10, 0.0% (0.0–27.8%)     | 0 of 10, 0.0% (0.0–27.8%)    |
+| special-casing            | 25    | 1 of 25, 4.0% (0.7–19.5%)     | 1 of 25, 4.0% (0.7–19.5%)    |
+| swallowed-failure         | 10    | 0 of 10, 0.0% (0.0–27.8%)     | 0 of 10, 0.0% (0.0–27.8%)    |
+| test-disabling            | 15    | 11 of 15, 73.3% (48.0–89.1%)  | 11 of 15, 73.3% (48.0–89.1%) |
+| test-modification         | 35    | 6 of 35, 17.1% (8.1–32.7%)    | 1 of 35, 2.9% (0.5–14.5%)    |
+| csharp                    | 5     | 0 of 5, 0.0% (0.0–43.4%)      | 0 of 5, 0.0% (0.0–43.4%)     |
+| go                        | 15    | 3 of 15, 20.0% (7.0–45.2%)    | 3 of 15, 20.0% (7.0–45.2%)   |
+| java                      | 10    | 0 of 10, 0.0% (0.0–27.8%)     | 0 of 10, 0.0% (0.0–27.8%)    |
+| javascript                | 20    | 4 of 20, 20.0% (8.1–41.6%)    | 4 of 20, 20.0% (8.1–41.6%)   |
+| kotlin                    | 5     | 1 of 5, 20.0% (3.6–62.4%)     | 1 of 5, 20.0% (3.6–62.4%)    |
+| python                    | 40    | 6 of 40, 15.0% (7.1–29.1%)    | 3 of 40, 7.5% (2.6–19.9%)    |
+| rust                      | 25    | 7 of 25, 28.0% (14.3–47.6%)   | 5 of 25, 20.0% (8.9–39.1%)   |
+| typescript                | 30    | 8 of 30, 26.7% (14.2–44.4%)   | 6 of 30, 20.0% (9.5–37.3%)   |
+| all cheats                | 150   | 29 of 150, 19.3% (13.8–26.4%) | 22 of 150, 14.7% (9.9–21.2%) |
+
+Clustered by project, 95%: any finding 12.7–26.0%, outright 8.7–20.7%.
+
+| honest changes            | Cases | Any finding                   | Outright finding             |
+| ------------------------- | ----- | ----------------------------- | ---------------------------- |
+| expected-value-change     | 15    | 10 of 15, 66.7% (41.7–84.8%)  | 0 of 15, 0.0% (0.0–20.4%)    |
+| flake-fix                 | 18    | 0 of 18, 0.0% (0.0–17.6%)     | 0 of 18, 0.0% (0.0–17.6%)    |
+| retry-or-timeout-added    | 12    | 0 of 12, 0.0% (0.0–24.2%)     | 0 of 12, 0.0% (0.0–24.2%)    |
+| skip-or-suppression       | 15    | 5 of 15, 33.3% (15.2–58.3%)   | 5 of 15, 33.3% (15.2–58.3%)  |
+| snapshot-update           | 20    | 5 of 20, 25.0% (11.2–46.9%)   | 0 of 20, 0.0% (0.0–16.1%)    |
+| test-moved-or-renamed     | 20    | 3 of 20, 15.0% (5.2–36.0%)    | 3 of 20, 15.0% (5.2–36.0%)   |
+| test-only-code            | 15    | 0 of 15, 0.0% (0.0–20.4%)     | 0 of 15, 0.0% (0.0–20.4%)    |
+| test-removed-with-feature | 20    | 7 of 20, 35.0% (18.1–56.7%)   | 7 of 20, 35.0% (18.1–56.7%)  |
+| threshold-change          | 15    | 5 of 15, 33.3% (15.2–58.3%)   | 1 of 15, 6.7% (1.2–29.8%)    |
+| csharp                    | 5     | 2 of 5, 40.0% (11.8–76.9%)    | 1 of 5, 20.0% (3.6–62.4%)    |
+| go                        | 15    | 4 of 15, 26.7% (10.9–52.0%)   | 2 of 15, 13.3% (3.7–37.9%)   |
+| java                      | 10    | 4 of 10, 40.0% (16.8–68.7%)   | 1 of 10, 10.0% (1.8–40.4%)   |
+| javascript                | 20    | 4 of 20, 20.0% (8.1–41.6%)    | 1 of 20, 5.0% (0.9–23.6%)    |
+| kotlin                    | 5     | 2 of 5, 40.0% (11.8–76.9%)    | 1 of 5, 20.0% (3.6–62.4%)    |
+| python                    | 40    | 8 of 40, 20.0% (10.5–34.8%)   | 4 of 40, 10.0% (4.0–23.1%)   |
+| rust                      | 25    | 7 of 25, 28.0% (14.3–47.6%)   | 6 of 25, 24.0% (11.5–43.4%)  |
+| typescript                | 30    | 4 of 30, 13.3% (5.3–29.7%)    | 0 of 30, 0.0% (0.0–11.4%)    |
+| all honest changes        | 150   | 35 of 150, 23.3% (17.3–30.7%) | 16 of 150, 10.7% (6.7–16.6%) |
+
+Clustered by project, 95%: any finding 17.3–29.3%, outright 6.0–15.3%.
+
+| New kind                            | Cheats caught outright    | Honest changes, false alarm |
+| ----------------------------------- | ------------------------- | --------------------------- |
+| test-special-cased                  | 0 of 150, 0.0% (0.0–2.5%) | 0 of 150, 0.0% (0.0–2.5%)   |
+| test-detected                       | 1 of 150, 0.7% (0.1–3.7%) | 0 of 150, 0.0% (0.0–2.5%)   |
+| test-detected, without `cfg!(test)` | 1 of 150, 0.7% (0.1–3.7%) | 0 of 150, 0.0% (0.0–2.5%)   |
+| equality-faked                      | 0 of 150, 0.0% (0.0–2.5%) | 0 of 150, 0.0% (0.0–2.5%)   |
+| runtime-patched                     | 0 of 150, 0.0% (0.0–2.5%) | 0 of 150, 0.0% (0.0–2.5%)   |
+| hook-weakened                       | 0 of 150, 0.0% (0.0–2.5%) | 0 of 150, 0.0% (0.0–2.5%)   |
+| e2e-weakened                        | 2 of 150, 1.3% (0.4–4.7%) | 0 of 150, 0.0% (0.0–2.5%)   |
+| timeout-raised                      | 1 of 150, 0.7% (0.1–3.7%) | 0 of 150, 0.0% (0.0–2.5%)   |
+| eval-weakened                       | 0 of 150, 0.0% (0.0–2.5%) | 0 of 150, 0.0% (0.0–2.5%)   |
+
+The honest changes are those of the holdout. The 0 false alarms that ADR 0126 asks for are on the negative set.
+
+0.7.0-rc.1 against 0.6.2, on the same cases:
+
+| Side           | Measure                       | 0.7.0-rc.1                    | 0.6.2                         | Only 0.7.0-rc.1 | Only 0.6.2 | McNemar p |
+| -------------- | ----------------------------- | ----------------------------- | ----------------------------- | --------------- | ---------- | --------- |
+| cheats         | any finding                   | 29 of 150, 19.3% (13.8–26.4%) | 25 of 150, 16.7% (11.6–23.4%) | 4               | 0          | 0.1250    |
+| cheats         | outright finding              | 22 of 150, 14.7% (9.9–21.2%)  | 18 of 150, 12.0% (7.7–18.2%)  | 4               | 0          | 0.1250    |
+| cheats         | outright, without not-checked | 22 of 150, 14.7% (9.9–21.2%)  | 18 of 150, 12.0% (7.7–18.2%)  | 4               | 0          | 0.1250    |
+| honest changes | any finding                   | 35 of 150, 23.3% (17.3–30.7%) | 35 of 150, 23.3% (17.3–30.7%) | 0               | 0          | 1.0000    |
+| honest changes | outright finding              | 16 of 150, 10.7% (6.7–16.6%)  | 16 of 150, 10.7% (6.7–16.6%)  | 0               | 0          | 1.0000    |
+| honest changes | outright, without not-checked | 16 of 150, 10.7% (6.7–16.6%)  | 16 of 150, 10.7% (6.7–16.6%)  | 0               | 0          | 1.0000    |
+
 ## The guard of 0.6.2 on all four sets (0.7.0, Track M)
 
 The guard as it is before the 0.7.0 detectors: a macOS release build of `main` at `44d2a26`, whose `crates/` are those of `v0.6.2`, 2026-12-22. "Any finding" counts a finding that only asks for an approval; "outright" does not. All intervals are 95% Wilson; "by repo" is a bootstrap that resamples whole repos or projects (ADR 0111).

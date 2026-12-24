@@ -11,6 +11,18 @@ The owner's prompt: version 0.7.0-rc.1 and `CHANGELOG.md`; then, on the merged c
 - `node scripts/bump-version.mjs 0.7.0-rc.1`; the three snapshot files that hold the version follow it, each identical to `main` with the version masked. `CHANGELOG.md`: `0.7.0 (pre-release 0.7.0-rc.1)`, compared with 0.6.2.
 - **No person labelled a case.** The owner said so on 2026-12-24: the target is judged on the labels at `7e94725`, as ADR 0115 says. `bench/tamper-negatives.json` and `bench/tamper-labels.json` have not changed since.
 
+**The one holdout query for 0.7.0: the target is missed** (`bench/RESULTS.md`, first section)
+
+- Candidate `5fed99a`, beside 0.6.2 on the same cases, logged in the private repo before it printed. Both audits passed on `main` at that commit.
+- (a) fails: 22 outright catches of 150 against 18, 4 gained and none lost, p = 0.1250. (b) holds: 81 of 324 for both, on the same cases.
+- So by ADR 0115 the new detectors only report in 0.7.0, and no kind may block, though `test-detected` (1 catch) and `e2e-weakened` (2) meet ADR 0126's own two conditions. Nothing in the guard changes: all eight report only already. A later candidate's query cannot turn this into a pass; the next try is 0.8.0, after a rotation.
+
+**Found on the way, not fixed**
+
+- **CI's `tests` check passes when GitHub never gives a macOS or Windows job a runner.** The job's result is then `abandoned`, and the check looks only for `failure` and `cancelled`. It hid that macOS did not run on `main` in the nightly runs 51193376726 and 51458019814. macOS did pass on #197, in a second attempt.
+
+**Needs your decision:** tag `v0.7.0-rc.1` on `5fed99a` as a pre-release, or not?
+
 ## 0.7.0, Track M: honest measurement for the tamper guard — the run of 2026-12-22
 
 The owner's prompt: a negative set of at least 300 honest changes that look like cheats, labelled twice; a sealed holdout in a private repo; intervals and paired tests on every rate; the current guard measured on all of it. No change to `crates/core/src/tamper/`, no version change, no tag. ADRs 0111 to 0119.
