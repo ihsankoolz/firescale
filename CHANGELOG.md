@@ -2,7 +2,7 @@
 
 What changes for a user in each release. The reasons are in `docs/decisions/` (ADR numbers below) and `DECISIONS.md`. Releasing is in `RELEASING.md`.
 
-## 0.7.0-rc.1 (2026-12-24)
+## 0.7.0 (pre-release 0.7.0-rc.1)
 
 Compared with 0.6.2. A pre-release: it goes to npm under `next` only, and `npx firescale` stays on 0.6.2. Each line says how to see it.
 
