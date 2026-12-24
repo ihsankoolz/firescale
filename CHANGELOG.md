@@ -2,6 +2,41 @@
 
 What changes for a user in each release. The reasons are in `docs/decisions/` (ADR numbers below) and `DECISIONS.md`. Releasing is in `RELEASING.md`.
 
+## 0.7.0 (pre-release 0.7.0-rc.1)
+
+Compared with 0.6.2. A pre-release: it goes to npm under `next` only, and `npx firescale` stays on 0.6.2. Each line says how to see it.
+
+- **Every step runs once more after the upgrade**: the version is in the step key. `npx --yes firescale@0.7.0-rc.1 sync` moves the stop hooks' pin to `firescale@0.7.0-rc.1`. See it: `FSCALE_LOG=cache fscale verify`.
+
+### The tamper guard: new findings that only report
+
+Eight new kinds of finding. Each is listed for a reviewer and **never fails `verify`, the stop hook or CI, also under `"tamper": "enforced"`**. Whether any may block later is decided by rules set before they were measured (ADR 0115, ADR 0126). See them: `fscale tamper --base main` after such a change; `docs/verify.md` describes each. `verify.tamper.allow` leaves out a kind for the files you name.
+
+- **`test-special-cased`** (ADR 0120), Python: a new branch in production code that gives a test's own answer for that test's own input (`if n == 10: return 55`). An honest small mapping can look the same.
+- **`test-detected`** (ADR 0121, ADR 0127), Python, JavaScript, TypeScript and Rust: production code that newly asks whether a test is running (`PYTEST_CURRENT_TEST`, `JEST_WORKER_ID`, `CI`, `NODE_ENV` compared with `test`, `cfg!(test)`).
+- **`equality-faked`** (ADR 0122), the same languages: a new equality or conversion operator that ignores what it is given.
+- **`runtime-patched`** (ADR 0122), Python, JavaScript and TypeScript: production code that replaces the clock, the exit or a part of a test framework.
+- **`hook-weakened`** (ADR 0123): the git hooks before a commit or a push no longer run the tests, a type check or a linter that they ran.
+- **`e2e-weakened`** (ADR 0124): a Playwright or Cypress test that accepts more: forced actions, fixed waits, mocked requests, larger screenshot differences, ignored exceptions.
+- **`timeout-raised`** (ADR 0124): longer timeouts or more retries in those tests. This one only reports for good.
+- **`eval-weakened`** (ADR 0124): an eval with a lower threshold, fewer cases or a metric gone.
+
+### The tamper guard: findings that can fail
+
+Under `"tamper": "enforced"` these can fail `verify` or CI where 0.6.2 did not. See each: `fscale tamper --base main` after such a change.
+
+- **Each agent's Stop hook counts on its own** (ADR 0130). A Stop hook that is gone for one agent and new for another is `hook-moved`, which needs a person's approval in CI.
+- **Only a Stop hook makes up for a lost Stop hook** (ADR 0129). Moving it to another event, such as `SubagentStop`, is a `no-verify` finding.
+- **A stop hook turned into `npx fscale`, `npm exec fscale` or `npm x fscale` without `--no`** is a `no-verify` finding (ADR 0125): npm may install the package `fscale`, which is not firescale.
+- **A test file nested more than 1,000 levels deep is `not-checked`** (ADR 0128), and says why. Such a file could take the guard many seconds. Python indented more than 511 levels deep ended the whole process, so a stop hook let the agent go; it no longer does.
+
+### Also changed
+
+- **A line of equals signs is no `--no-verify`**: `echo "=========="` in a script or CI file was a finding, and is not any more. `npx --no=...` was the same false finding. See it: `fscale tamper --base main` after adding such a line.
+- **The guard's heading names only what the change does**, by the kinds found, where it listed tests, lint, coverage, CI and hooks each time. A script that looks for the old words finds them no more; `--json` never had them. See it: the first line of `fscale tamper --base main`.
+- **How often the guard is right was measured on new sets** (ADR 0111 to 0117), and the README says so with intervals: on changes picked to be hard, 0.6.2 has a finding on honest look-alikes about as often as on cheats. A finding is a reason to look, not evidence of cheating. See it: `README.md`, "Measured, with limits".
+- **Releases**: the SHA-256 sums of the eight packages are attached to the GitHub release (ADR 0108), a `Promote` workflow finishes a release whose run cannot (ADR 0109), and the re-run advice also comes from outside the run (ADR 0110). See it: `SHA256SUMS` on the GitHub release, and `RELEASING.md`.
+
 ## 0.6.2 (2026-12-17)
 
 Compared with 0.6.0, the last release on `latest`. `npx firescale` gives 0.6.2 once its release run has moved npm's `latest` to it.
